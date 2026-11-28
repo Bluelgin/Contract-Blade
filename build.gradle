@@ -96,5 +96,21 @@ tasks.named('processResources', ProcessResources).configure {
     from('src/main/resources') {
         include 'assets/maid_weapon/**', 'licenses/**', 'modelpacks/contract-fox-1.0.1.zip'
         exclude 'assets/maid_weapon/lang/**', 'assets/maid_weapon/sounds/black_fox/epicbattle_j_*.ogg', 'licenses/black_fox_music/**'
+        // Akatsuki gameplay is deliberately deferred on 1.21.1; keep shared growth and license records.
+        exclude 'assets/maid_weapon/textures/gui/spirit/akatsuki.png'
     }
 }
+
+// Prevent deferred standalone Akatsuki content from accidentally entering the native jar.
+tasks.register('verifyDeferredNativeContent') {
+    dependsOn(tasks.named('jar'))
+    doLast {
+        def archive = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            ['assets/maid_weapon/textures/gui/spirit/akatsuki.png', 'modelpacks/contract-akatsuki-1.0.0.zip'].each { path ->
+                if (zip.getEntry(path) != null) throw new GradleException("Deferred native content in JAR: ${path}")
+            }
+        }
+    }
+}
+tasks.named('check').configure { dependsOn(tasks.named('verifyDeferredNativeContent')) }
