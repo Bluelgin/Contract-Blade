@@ -4,7 +4,7 @@
 
 本轮新增[完整玩家链路审计](audit-2026-11-28/FEATURE_FLOW_AUDIT.md)、[美术分发与许可审计](audit-2026-11-28/ART_AUDIT.md)、[逐文件及模型包内部清单](audit-2026-11-28/ASSET_INVENTORY.csv)、[真实双版本客户端隔离实验](audit-2026-11-28/EXPERIMENTS.md)和[后续玩家流程任务](audit-2026-11-28/NEXT_TASKS.md)。模型/动态图标/Shader隔离显示和重载成功，不提升生产移植状态；审计时的 Neo JAR 尚不含原版美术；本轮开发已将当前分发美术及原双狐包接入原生开发 JAR，实际运行范围见[本轮交付记录](NATIVE_GAMEPLAY_DELIVERY.md)，打包不等于执行器或渲染完整接通。旧BGM、旧重复包、独立赤月外观当前不分发，不自动恢复。此前CI已修复，共享/原生服务端通过的具体边界见审计，不再以历史失败标记作为当前阻塞。
 
-状态：**完整**＝正式入口、执行、资源及必要验证均完成；**核心未验证**＝执行路径存在但缺本轮原生验收；**部分**＝仅部分行为或开发入口；**未移植**＝没有接入新平台；**外部阻塞**＝已确认具体缺失的外部条件；**退役**须明确批准。本表没有将任何玩法标为退役，也没有将未知的依赖版本当作外部阻塞。
+状态：**完整**＝正式入口、执行、资源及必要验证均完成；**核心未验证**＝执行路径存在但缺本轮原生验收；**部分**＝仅部分行为或开发入口；**未移植**＝没有接入新平台；**外部阻塞**＝已确认具体缺失的外部条件；**退役**须明确批准。**主动延期（Deferred）**＝经作者批准，本次 1.21.1 首发不要求该功能；不是退役，也不是已完成。赤月、赤月专属魂核/限伤追偿与 Blade Tetra 联动延期；Forge 保留完整行为。其余功能仍按原验收门槛。
 
 Forge 列表示正式源码的实际实现，不代表本轮已经重新验证所有旧玩法。保留在 NeoForge 工作树的 `src/main` 不进入新版本编译或打包，因此不算已移植。以下路径以对应平台源码目录为根；同一行不能用配置存在代替执行器存在。
 
@@ -35,10 +35,10 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`, blessing service | **部分**；独立原生冷却 SavedData、免死执行存在；伤害吸收顺序与专用客户端效果需验收 |
 | 黑狐召唤/维持/模式/SA | black fox、sealed sword core 服务 | **未移植**执行器；`BlackFoxSwordCoreGrowth` 仅描述能力 |
 | 黑狐挑战/Boss/场景 | black fox boss/arena/challenge 与对应资源 | **未移植** |
-| 赤月觉醒/绯月之庭/血月暴走/残月·不归 | `system/akatsuki/AkatsukiDomainService` 等 | **未移植**执行器；`AkatsukiDomainGrowth` 仅成长资料 |
-| 空间斩/魂核/普通暴击/幻影剑 | `system/akatsuki/soul` | **未移植**原生实体与伤害链 |
-| 伤害观察/凭证/债务/限伤追偿 | `akatsuki/provenance`, `SoulDamageDebtService`, `SoulDamageEngine` 与 Mixin | **未移植**；不能直接复用 Forge 事件顺序，未知 Boss 不应追偿 |
-| 断月蚀轨/成长/完全显现演出 | soul eclipse 服务与客户端资源 | **未移植** |
+| 赤月觉醒/绯月之庭/血月暴走/残月·不归 | `system/akatsuki/AkatsukiDomainService` 等 | **主动延期（Deferred）**；当前未移植执行器；`AkatsukiDomainGrowth` 仅成长资料 |
+| 空间斩/魂核/普通暴击/幻影剑 | `system/akatsuki/soul` | **主动延期（Deferred）**；当前未移植原生实体与伤害链 |
+| 伤害观察/凭证/债务/限伤追偿 | `akatsuki/provenance`, `SoulDamageDebtService`, `SoulDamageEngine` 与 Mixin | **主动延期（Deferred）**；当前未移植；不能直接复用 Forge 事件顺序，未知 Boss 不应追偿 |
+| 断月蚀轨/成长/完全显现演出 | soul eclipse 服务与客户端资源 | **主动延期（Deferred）**；当前未移植 |
 | 万华御札轮盘/输入/符式 | `system/danmaku`, 客户端轮盘与网络 | **未移植** |
 | 幻灵剑/波次/追踪/命中间隔 | `compat/tlm/danmaku`, `DanmakuWaveSessions`, hit budget | **未移植**原生执行器；通用 verification 技能是测试用空效果，不是万华御札 |
 | 万华防御/拦截/支付/无尽联动 | `DanmakuGuardService`, combat/payment 服务 | **未移植** |
@@ -52,7 +52,8 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 模型/贴图/动画/GUI/声音/粒子/Shader | `assets/maid_weapon/*`、TLM ZIP 内部和 Java 程序化视觉；见逐文件清单 | **部分**；当前分发 assets/许可/双狐 ZIP 纳入开发 JAR，普通女仆原双狐模型、正式剑与原粉色 GUI 已实机显示；技能程序化视觉/实体动画控制、Shader 生产接线与音频试听仍缺；撤下内容不恢复 |
 | 中英文文本/手册/配方/战利品/进度 | `assets/maid_weapon/lang`, Patchouli, `data/maid_weapon` | **部分**；全量现行中英语言及手册素材打包；核心新增交互双语、原版八条配方确定性转1.21格式；手册运行加载/内容可达、其余配方/loot/进度仍缺 |
 | Touhou Little Maid | 原生 TLM 1.5.3 Forge 适配与夹具 | **部分**；固定 `1.5.3-neoforge+mc1.21.1`，直接 API；仍需全任务/装备验证 |
-| SlashBlade / Blade Tetra | 各自 compat 与 Mixin/版本门控 | **未移植**；未验证本轮 1.21.1 对应版本，不能声称兼容或虚构坐标 |
+| SlashBlade | 原生 compat 与 Mixin/版本门控 | **未移植**；1.21.1 版本已确认存在，仍需真实 API 与联动验收 |
+| Blade Tetra | Forge compat 与 Mixin/版本门控 | **主动延期（Deferred）**；未确认 Tetra/Blade Tetra 可用的 1.21.1 正式版本；不注册占位入口 |
 | Epic Fight / TaCZ | Forge 任务、投影、伤害联动 | **未移植**；Forge TACZ 历史 CI 成功不代表 NeoForge 兼容 |
 | Goety / Iron's / 其他可选联动 | `forge/compat` 与 mixin 配置实际清单 | **未移植**；仍需逐个核实发布版本和真实 API |
 | 旧武器/快照/共鸣/成长导入 | 旧 SavedData、物品 NBT、ForgeCaps | **未移植**正式导入；legacy snapshot codec 是探索性夹具，不是完整世界升级工具 |
@@ -67,4 +68,4 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 
 本轮检查到的旧 CI：#38 编译重载歧义；#39 共鸣夹具完成 OATH_NATIVE_PASS 后在辅助饰品 `disabled overrides accessory` 失败，伴随 NightConfig 文件监听重载。费用/恢复断言已走过不等于完整夹具通过。最终结果应以交付报告和新 HEAD 的运行记录为准。
 
-**当前不满足正式游玩验收条件。** 正式 ID 已用于有真实执行的基础内容，必须继续补齐全部剑灵执行器、完整装备/随行与联动、内部空间、完整客户端与资源；禁止将开发构建标记为完整产品。无实机截图、未执行和跳过的测试均不得写成通过。
+**当前不满足正式游玩验收条件。** 正式 ID 已用于有真实执行的基础内容，必须继续补齐首发范围内的白狐、黑狐及万华执行器、完整装备/随行与联动、内部空间、完整客户端与资源；禁止将开发构建标记为完整产品。无实机截图、未执行和跳过的测试均不得写成通过。
