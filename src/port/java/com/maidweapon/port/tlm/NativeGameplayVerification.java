@@ -93,6 +93,7 @@ final class NativeGameplayVerification {
   check(live!=null&&live.getUUID().equals(id)&&live.getMaidInv().getStackInSlot(0).getCount()==19&&live.getExperience()==47&&live.getModelId().equals("contract_fox:fox_white"),"formal live inventory, model or XP changed");
   live=com.maidweapon.port.projection.NativeProjectionVerification.run(p,live,rebound);
   live=com.maidweapon.port.companion.NativeGuardVerification.run(p,live,rebound);
+  live=com.maidweapon.port.mastery.NativeEmblemVerification.run(p,live,rebound);
   var illegalSlab=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("touhou_little_maid:smart_slab_empty")));
   var steal=new com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent(p,live,illegalSlab);
   net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(steal);
