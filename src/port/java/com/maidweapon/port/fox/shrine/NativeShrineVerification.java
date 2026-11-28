@@ -39,7 +39,7 @@ public final class NativeShrineVerification {
                 check(template.placeInWorld(level,origin,origin,NativeShrinePiece.settings().setBoundingBox(bounds),level.getRandom(),2),
                     "template placement failed");
             }
-            var stands=level.getEntitiesOfClass(ItemFrame.class,new AABB(origin,origin.offset(47,15,47)).inflate(2),
+            var stands=level.getEntitiesOfClass(ItemFrame.class,new AABB(net.minecraft.world.phys.Vec3.atLowerCornerOf(origin),net.minecraft.world.phys.Vec3.atLowerCornerOf(origin.offset(47,15,47))).inflate(2),
                 NativeShrineOffering::isProtected);
             check(stands.size()==1,"expected one native offering stand, found "+stands.size());
             var stand=stands.getFirst();
