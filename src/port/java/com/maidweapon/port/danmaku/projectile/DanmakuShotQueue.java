@@ -59,6 +59,9 @@ public final class DanmakuShotQueue {
 
     public static void playerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer owner)) return;
+        tickOwner(owner);
+    }
+    public static void tickOwner(ServerPlayer owner){
         List<Shot> waiting = QUEUED.get(owner.getUUID());
         if (waiting == null) return;
         var authorization = DanmakuRuntimeApi.authorizedMaid(owner);
@@ -88,6 +91,7 @@ public final class DanmakuShotQueue {
                 || countActive(owner) >= DanmakuRuntimeApi.maximumActiveOwner()) return;
         var context = DanmakuRuntimeApi.authorizedMaid(owner);
         if (context == null || !maid.equals(context)) return;
+        if(!owner.serverLevel().hasChunkAt(net.minecraft.core.BlockPos.containing(shot.position)))return;
         var bullet = new ContractDanmakuProjectile(owner.serverLevel(), owner);
         Vec3 origin = Double.isFinite(shot.rearSide)
                 ? DanmakuLaunchGeometry.launch(owner, shot.rearSide, .60)

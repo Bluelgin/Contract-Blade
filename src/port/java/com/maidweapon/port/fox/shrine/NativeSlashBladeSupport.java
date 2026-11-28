@@ -16,7 +16,11 @@ public final class NativeSlashBladeSupport {
     public static int kills(ItemStack stack){return loaded()?Api.kills(stack):0;}
     public static ItemStack newWhite(RegistryAccess registries){return loaded()?Api.newWhite(registries):ItemStack.EMPTY;}
     static void fixtureKills(ItemStack stack,int kills){if(!loaded())throw new IllegalStateException("SlashBlade missing");Api.fixtureKills(stack,kills);}
-    public static void registerOptional(){if(loaded())Api.register();}
+    public static final ResourceLocation PURIFYING_EDGE=ResourceLocation.parse("maid_weapon:purifying_edge");
+    public static void registerOptional(net.neoforged.bus.api.IEventBus bus){if(loaded())Api.register(bus);}
+    public static void ensurePurifyingEdge(ItemStack stack){if(loaded()&&NativeShrineOffering.isHomeCarrier(stack))Api.ensureEffect(stack);}
+    public static boolean hasPurifyingEdge(ItemStack stack){return loaded()&&NativeShrineOffering.isHomeCarrier(stack)&&Api.hasEffect(stack);}
+    public static double strength(ItemStack stack){return loaded()?Api.strength(stack):0;}
 
     private static final class Api {
         private static final ResourceLocation WHITE=ResourceLocation.parse("slashblade:fox_white");
@@ -42,8 +46,30 @@ public final class NativeSlashBladeSupport {
         static void fixtureKills(ItemStack stack,int kills){
             mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(stack).orElseThrow().setKillCount(kills);
         }
-        static void register(){
+        static void ensureEffect(ItemStack stack){
+            var access=mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(stack).orElseThrow();
+            if(!access.hasSpecialEffect(PURIFYING_EDGE))access.addSpecialEffect(PURIFYING_EDGE);
+        }
+        static boolean hasEffect(ItemStack stack){
+            return mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
+                .map(d->d.specialEffects().contains(PURIFYING_EDGE)).orElse(false);
+        }
+        static double strength(ItemStack stack){
+            if(stack==null||stack.isEmpty()||!(stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade)
+                ||com.maidweapon.port.projection.NativeProjection.isCopy(stack))return 0;
+            return mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
+                .map(d->d.broken()||d.sealed()?0d:NativePurifyingEdge.strength(d.baseAttackModifier(),d.refine(),d.killCount())).orElse(0d);
+        }
+        static void register(net.neoforged.bus.api.IEventBus bus){
+            bus.addListener(Api::registerEffect);
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,NativePurifyingEdge::incoming);
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,NativePurifyingEdge::beforeHealth);
+            NeoForge.EVENT_BUS.addListener(NativePurifyingEdge::stop);
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,Api::attack);
+        }
+        static void registerEffect(net.neoforged.neoforge.registries.RegisterEvent event){
+            var key=mods.flammpfeil.slashblade.registry.specialeffects.SpecialEffect.REGISTRY_KEY;
+            if(event.getRegistryKey().equals(key))event.register(key, PURIFYING_EDGE,()->new mods.flammpfeil.slashblade.registry.specialeffects.SpecialEffect(0,false,false));
         }
         static void attack(mods.flammpfeil.slashblade.event.SlashBladeEvent.BladeStandAttackEvent event){
             if(NativeShrineOffering.isProtected(event.getBladeStand()))event.setCanceled(true);

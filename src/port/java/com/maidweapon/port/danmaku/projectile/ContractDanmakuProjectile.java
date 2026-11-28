@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 /** Native TLM visuals and ordinary damage, but with hit-based volley caps and gentle homing. */
-public final class ContractDanmakuProjectile extends EntityDanmaku {
+public class ContractDanmakuProjectile extends EntityDanmaku {
     private static final boolean ACCEPTANCE = Boolean.getBoolean("contractblade.danmaku.acceptance");
     private boolean acceptanceHomingLogged;
     private int visualForm;
@@ -50,6 +50,7 @@ public final class ContractDanmakuProjectile extends EntityDanmaku {
         if(!level().isClientSide && (!(getOwner() instanceof net.minecraft.server.level.ServerPlayer owner)
             ||!DanmakuContractBinding.accepts(contractMaid,DanmakuRuntimeApi.authorizedMaid(owner))
             ||owner.level()!=level())){discard();return;}
+        if(!level().isClientSide&&tickCount>=120){discard();return;}
         super.tick();
         if (level().isClientSide || isRemoved() || homingTicks-- <= 0
                 || homingTarget == null || !(level() instanceof ServerLevel server)) return;

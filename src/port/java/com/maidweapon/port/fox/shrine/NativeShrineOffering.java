@@ -73,6 +73,7 @@ public final class NativeShrineOffering {
         if(!held.isEmpty()){hint(p,"empty_hand");return;}
         var claimed=NativeIntrinsicSpirits.claimShrineWhite(p,stand);
         if(claimed.isEmpty()){hint(p,"unavailable");return;}
+        NativeSlashBladeSupport.ensurePurifyingEdge(claimed);
         stand.setItem(ItemStack.EMPTY);data.putBoolean(TAKEN,true);
         p.setItemInHand(InteractionHand.MAIN_HAND,claimed);p.getInventory().setChanged();
     }

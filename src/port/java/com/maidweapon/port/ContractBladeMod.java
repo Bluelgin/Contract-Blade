@@ -33,7 +33,7 @@ public final class ContractBladeMod {
         com.maidweapon.port.content.NativeContent.register(bus);
         com.maidweapon.port.fox.FoxModelPackBootstrap.install();
         com.maidweapon.port.fox.shrine.NativeShrineWorldgen.register(bus);
-        com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.registerOptional();
+        com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.registerOptional(bus);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeFoxMaterialProtection::anvil);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeFoxMaterialProtection::grindstone);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeShrineOffering::interact);

@@ -55,13 +55,16 @@ public final class DanmakuCombatService {
     }
     public static void tick(PlayerTickEvent.Post event){
         if(!(event.getEntity() instanceof ServerPlayer p))return;
+        tickOwner(p);
+    }
+    static void tickOwner(ServerPlayer p){
         long now=p.level().getGameTime();
         if(p.tickCount%40==0){DanmakuHitBudget.cleanup(now);DanmakuHitPolicy.cleanup(now);}
         if(!DanmakuWaveSessions.hasPending(p)&&!DanmakuGuardService.hasSession(p))return;
         var ref=DanmakuEligibility.context(p);String key=ref==null?null:ref.ticket().toString();
         DanmakuWaveSessions.tick(p,key,now);DanmakuGuardService.tick(p,key,now);
     }
-    private static void forget(java.util.UUID id){DanmakuInputGate.forget(id);DanmakuWaveSessions.forget(id);DanmakuGuardService.forget(id);DanmakuShotQueue.remove(id);}
+    static void forget(java.util.UUID id){DanmakuInputGate.forget(id);DanmakuWaveSessions.forget(id);DanmakuGuardService.forget(id);DanmakuShotQueue.remove(id);}
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e){forget(e.getEntity().getUUID());}
     public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){forget(e.getEntity().getUUID());}
     public static void death(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){if(e.getEntity() instanceof ServerPlayer p&&!e.isCanceled())forget(p.getUUID());}
