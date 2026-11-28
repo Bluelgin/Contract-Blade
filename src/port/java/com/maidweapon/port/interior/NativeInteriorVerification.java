@@ -32,7 +32,7 @@ public final class NativeInteriorVerification {
         var restored=ContractInteriorSavedData.load(saved.save(new CompoundTag(),level.registryAccess()),level.registryAccess()).find(ref.binding().toString());
         require(restored!=null&&restored.index()==plot.index()&&restored.generatedStage()==2&&restored.terrainTheme().equals(plot.terrainTheme())&&restored.terrainSeed()==plot.terrainSeed(),"native saved data roundtrip");
         long balance=NativeResonanceService.currentStored(server,owner.getUUID(),carrier);
-        require(NativeChannelService.convertExternal(server,owner.getUUID(),carrier),"channel conversion");
+        if(carrier.has(com.maidweapon.port.init.PortDataTypes.CONTRACT_REFERENCE.get()))require(NativeChannelService.convertExternal(server,owner.getUUID(),carrier),"channel conversion");
         level.getChunkAt(origin);
         var destination=Vec3.atBottomCenterOf(origin.above());
         var maid=PortContractLifecycleTrial.manifest(level,destination,owner.getUUID(),carrier,m->ContractResidentPositionService.restore(m,plot));

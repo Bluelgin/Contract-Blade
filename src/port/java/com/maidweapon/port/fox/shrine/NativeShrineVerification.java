@@ -89,6 +89,7 @@ public final class NativeShrineVerification {
             check(NativeCompanionService.recallRequested(p,blade,live),"white final recall refused");
             NativePurifyingEdgeVerification.run(p,stranger,blade,donor);
             NativeWhiteFoxTransferVerification.run(p,stranger,blade);
+            com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
             com.mojang.logging.LogUtils.getLogger().info("NATIVE_SHRINE_PASS: nine clipped chunks, one real native stand, kill threshold, cake, foreign claim, stand attack, original home, white route, native TLM manifest/recall");
             return 1;
         }catch(Throwable failure){
