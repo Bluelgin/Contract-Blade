@@ -44,6 +44,16 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::register);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::stopped);
         bus.addListener(PortStatusNetwork::register);
+        bus.addListener(com.maidweapon.port.network.NativeDanmakuNetwork::register);
+        com.maidweapon.port.api.danmaku.DanmakuRuntimeApi.install(new com.maidweapon.port.danmaku.DanmakuRuntimeRules());
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::attack);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::damage);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::tick);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.projectile.DanmakuShotQueue::playerTick);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::logout);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::dimension);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::death);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.danmaku.DanmakuCombatService::stop);
         bus.addListener(com.maidweapon.port.network.NativeCompanionNetwork::register);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.companion.NativeGuardService::beforeDamage);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.companion.NativeGuardService::afterDamage);

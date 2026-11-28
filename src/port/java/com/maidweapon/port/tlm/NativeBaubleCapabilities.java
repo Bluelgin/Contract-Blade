@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  */
 public final class NativeBaubleCapabilities {
     public enum Ultimate { NONE,OATH,ENDLESS }
-    private record Entry(ContractReference ref,Ultimate ultimate,boolean guard,int emblemFavorability){}
+    private record Entry(ContractReference ref,Ultimate ultimate,boolean guard,int emblemFavorability,boolean danmaku){}
     private static final Map<MinecraftServer,Map<UUID,Entry>> CACHE=new WeakHashMap<>();
     private static Ultimate resolve(IItemHandler slots){
         if(slots.getSlots()>64)return Ultimate.NONE;
@@ -44,6 +44,12 @@ public final class NativeBaubleCapabilities {
     public static int storedEmblemFavorability(MinecraftServer server,ContractReference ref){
         var entry=storedEntry(server,ref);return entry==null?-1:entry.emblemFavorability();
     }
+    public static boolean storedDanmaku(MinecraftServer server,ContractReference ref){var e=storedEntry(server,ref);return e!=null&&e.danmaku();}
+    private static boolean danmaku(IItemHandler slots){
+        if(slots.getSlots()>64)return false;
+        for(int i=0;i<slots.getSlots();i++){var s=slots.getStackInSlot(i);if(!com.maidweapon.port.projection.NativeProjection.isCopy(s)&&s.is(com.maidweapon.port.content.NativeContent.MANKA.get()))return true;}
+        return false;
+    }
     private static boolean emblem(IItemHandler slots){
         if(slots.getSlots()>64)return false;
         for(int i=0;i<slots.getSlots();i++){
@@ -68,7 +74,7 @@ public final class NativeBaubleCapabilities {
             slots.deserializeNBT(server.registryAccess(),tag);
             var value=resolve(slots);
             if(cache.size()>=4096&&!cache.containsKey(ref.maid()))cache.clear();
-            var entry=new Entry(ref,value,guard(slots),emblem(slots)?store.readStoredFavorability(ref):-1);cache.put(ref.maid(),entry);return entry;
+            var entry=new Entry(ref,value,guard(slots),emblem(slots)?store.readStoredFavorability(ref):-1,danmaku(slots));cache.put(ref.maid(),entry);return entry;
         }catch(java.io.IOException|RuntimeException rejected){return null;}
     }
     private NativeBaubleCapabilities(){}

@@ -73,6 +73,7 @@ public final class PortStatusNetwork {
         if(live!=null)current=NativeResonanceService.currentLive(server,owner,live);
         var ref=NativeChannelService.displayReference(stack);
         boolean ok=current>=0&&ref!=null;
+        context.reply(NativeDanmakuNetwork.status(player));
         context.reply(new Status(ok,ok&&live!=null,ok?current:0,com.maidweapon.port.config.NativeRules.resonance().maximum(),ok?ref.ticket():null));
     }
     private static void receive(Status status,IPayloadContext context) {

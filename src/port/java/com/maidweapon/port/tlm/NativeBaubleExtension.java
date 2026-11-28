@@ -8,6 +8,7 @@ import com.maidweapon.port.init.ProbeItems;
 @LittleMaidExtension
 public final class NativeBaubleExtension implements ILittleMaid{
     @Override public void bindMaidBauble(BaubleManager manager){
+        manager.bind(com.maidweapon.port.content.NativeContent.MANKA.get(),new IMaidBauble(){});
         manager.bind(com.maidweapon.port.content.NativeContent.EMBLEM.get(),new IMaidBauble(){});
         manager.bind(com.maidweapon.port.content.NativeContent.GUARD.get(),new IMaidBauble(){});
         manager.bind(com.maidweapon.port.content.NativeContent.TASSEL.get(),new IMaidBauble(){});

@@ -69,3 +69,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 本轮检查到的旧 CI：#38 编译重载歧义；#39 共鸣夹具完成 OATH_NATIVE_PASS 后在辅助饰品 `disabled overrides accessory` 失败，伴随 NightConfig 文件监听重载。费用/恢复断言已走过不等于完整夹具通过。最终结果应以交付报告和新 HEAD 的运行记录为准。
 
 **当前不满足正式游玩验收条件。** 正式 ID 已用于有真实执行的基础内容，必须继续补齐首发范围内的白狐、黑狐及万华执行器、完整装备/随行与联动、内部空间、完整客户端与资源；禁止将开发构建标记为完整产品。无实机截图、未执行和跳过的测试均不得写成通过。
+
+### Native Manka increment
+
+Manka talisman, original altar recipe, native TLM bauble authorization, four original formations, collision hit budgets, staggered shots, guard interception, hold/tap wheel and one-byte intent are wired. No client visual packet/extra renderer parity or SlashBlade projectile provenance yet. CI and actual client acceptance pending; do not mark full.
