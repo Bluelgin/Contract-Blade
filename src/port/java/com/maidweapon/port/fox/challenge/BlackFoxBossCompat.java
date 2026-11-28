@@ -1,0 +1,47 @@
+package com.maidweapon.port.fox.challenge;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+
+/** Real original combat entity and breakable objectives; no saved bosses, spawn eggs or public entry. */
+public final class BlackFoxBossCompat{
+    private static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(Registries.ENTITY_TYPE,"maid_weapon");
+    static final DeferredHolder<EntityType<?>,EntityType<BlackFoxBossEntity>> BOSS=TYPES.register("black_fox_boss",()->EntityType.Builder.of(BlackFoxBossEntity::new,MobCategory.MONSTER).sized(.65f,1.8f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_boss"));
+    static final DeferredHolder<EntityType<?>,EntityType<BlackFoxCoreEntity>> CORE=TYPES.register("black_fox_core",()->EntityType.Builder.of(BlackFoxCoreEntity::new,MobCategory.MONSTER).sized(1.5f,1.5f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_core"));
+    static final DeferredHolder<EntityType<?>,EntityType<BlackFoxMinorCutEntity>> MINOR=TYPES.register("black_fox_minor_cut",()->EntityType.Builder.of(BlackFoxMinorCutEntity::new,MobCategory.MISC).sized(.6f,.6f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_minor_cut"));
+    public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();}
+    private static void attributes(EntityAttributeCreationEvent e){e.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().build());e.put(CORE.get(),BlackFoxCoreEntity.attributes().build());}
+    static BlackFoxBossEntity spawn(ServerPlayer player,BlockPos origin){
+        if(!Boolean.getBoolean("contractblade.shrineVerify")||BlackFoxEncounters.get(player)!=null)return null;
+        var boss=BOSS.get().create(player.serverLevel());if(boss==null)return null;
+        boss.initialize(player,origin);
+        if(!player.serverLevel().addFreshEntity(boss))return null;
+        try{if(BlackFoxEncounters.register(boss,player))return boss;}
+        catch(RuntimeException rejected){boss.discard();throw rejected;}
+        boss.discard();return null;
+    }
+    static BlackFoxCoreEntity spawnCore(BlackFoxCombatant owner,Vec3 at){
+        if(!BlackFoxEncounters.registered(owner))return null;
+        var e=CORE.get().create(owner.body().level());if(e==null)return null;
+        e.initialize(owner);e.setPos(at);return owner.body().level().addFreshEntity(e)?e:null;
+    }
+    static BlackFoxCoreEntity spawnSeal(BlackFoxCombatant owner,Vec3 at,int slot){
+        if(!BlackFoxEncounters.registered(owner))return null;
+        var e=CORE.get().create(owner.body().level());if(e==null)return null;
+        e.initializeSeal(owner,slot);e.setPos(at);return owner.body().level().addFreshEntity(e)?e:null;
+    }
+    static BlackFoxMinorCutEntity spawnMinorCut(BlackFoxCombatant owner,Vec3 at,Vec3 velocity){
+        var scope=NativeBlackCombatScope.forActor(owner.body());if(scope==null)return null;
+        var e=MINOR.get().create(owner.body().level());if(e==null)return null;
+        e.setOwner(owner.body());e.setPos(at);e.setDeltaMovement(velocity);BlackFoxAttackOrigin.stamp(e,owner.combat().fight());
+        return scope.publish(e)?e:null;
+    }
+    private BlackFoxBossCompat(){}
+}

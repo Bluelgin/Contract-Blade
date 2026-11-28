@@ -26,6 +26,8 @@ public final class ContractBladeMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,com.maidweapon.port.config.MaidWeaponConfig.SPEC,"maid_weapon-common.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,com.maidweapon.port.config.ContractRulesConfig.SPEC,"maid_weapon-server.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,com.maidweapon.port.config.OathConfig.SPEC,"maid_weapon-oath-server.toml");
+        if(com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded())
+            container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,com.maidweapon.port.fox.challenge.BlackFoxServerConfig.SPEC,"maid_weapon-black-fox-server.toml");
         PortDataTypes.COMPONENTS.register(bus);
         bus.addListener(com.maidweapon.port.projection.NativeProjection::setup);
         PortDataTypes.ATTACHMENTS.register(bus);

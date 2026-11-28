@@ -10,7 +10,8 @@
     "ProjectionEquipmentMixin",
     "FoxIngredientProtectionMixin",
     "BlackNativeTargetsMixin",
-    "BlackNativeGuardMixin"
+    "BlackNativeGuardMixin",
+    "BlackNativeProjectileTraceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

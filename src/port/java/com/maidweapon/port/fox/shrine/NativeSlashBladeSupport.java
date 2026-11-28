@@ -75,6 +75,7 @@ public final class NativeSlashBladeSupport {
         }
         static void register(net.neoforged.bus.api.IEventBus bus){
             bus.addListener(Api::registerEffect);
+            com.maidweapon.port.fox.challenge.BlackFoxBossCompat.register(bus);
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,NativePurifyingEdge::incoming);
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,NativePurifyingEdge::beforeHealth);
             NeoForge.EVENT_BUS.addListener(NativePurifyingEdge::stop);

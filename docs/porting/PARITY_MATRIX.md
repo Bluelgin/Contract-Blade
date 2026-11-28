@@ -82,3 +82,5 @@ Manka talisman, original altar recipe, native TLM bauble authorization, four ori
 - Manka: additional server acceptance fixture for all four fees, native TLM slot, collision callback, projectile publication and cancellation. Client and multiplayer stress not yet verified.
 
 - Black Fox optional combat bridge: typed registered B1–B7 state driver, native target-selector isolation and exact native Just Guard observation, per-scope projectile cleanup; optional server fixture runs real registered B1 callback. Boss actor/controller, full B chain real timing, other skills and final rewards are not enabled yet.
+
+- Black Fox server execution: original controller, phase-one and final-stand skill executors, real registered transient Boss, seal/final-core/minor-cut entities, typed native phantom/drive/visual and guard adapters. Native damage isolation, projectile origin, config difficulty and session cleanup. Disposable real-boss fixture added; no public challenge entry/rewards or full client rendering enabled. Presentation currently uses native particles and vanilla boss bar; original custom effects/render/SA remain pending.

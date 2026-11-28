@@ -1,0 +1,70 @@
+package com.maidweapon.port.fox.challenge;
+
+import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+
+/** Real registered Boss, original seal executor, real ranged entities and lethal/final-core transition. */
+public final class NativeBlackBossVerification {
+    public static void run(MinecraftServer server){
+        var level=server.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse("maid_weapon:fox_challenge")));
+        require(level!=null,"challenge dimension");
+        var p=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BlackBossFixture"));
+        var foreign=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BlackBossForeign"));
+        var origin=FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(p.getUUID()));
+        FoxChallengeArena.build(level,origin);
+        var at=FoxChallengeArena.bossSpawn(origin);
+        p.moveTo(at.getX()+.5,at.getY(),at.getZ()-3.5,0,0);
+        foreign.moveTo(p.getX()+1,p.getY(),p.getZ(),0,0);
+        p.setItemInHand(InteractionHand.MAIN_HAND,NativeSlashBladeSupport.newWhite(level.registryAccess()));
+        var boss=BlackFoxBossCompat.spawn(p,origin);
+        require(boss!=null&&level.getEntity(boss.getUUID())==boss,"native boss publication");
+        try{
+            require(NativeSlashBladeSupport.isBlack(boss.getMainHandItem()),"original black blade");
+            float hp=boss.getHealth();
+            require(!boss.hurt(foreign.damageSources().playerAttack(foreign),20)&&boss.getHealth()==hp,"foreign damage");
+            boss.combat().fight().start(BlackFoxFight.Skill.STAGGER);
+            require(boss.hurt(p.damageSources().playerAttack(p),10)&&boss.getHealth()<hp,"real authorized boss hit");
+            boss.combat().ranged().volley(p);
+            require(boss.combat().ranged().formation().mask()!=0,"original native phantom formation");
+            var bounds=new AABB(Vec3.atLowerCornerOf(origin.offset(-24,0,-24)),Vec3.atLowerCornerOf(origin.offset(25,19,25)));
+            var shots=level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,bounds,e->e.getOwner()==boss);
+            require(shots.size()>=3&&shots.stream().allMatch(boss.combat().ranged()::held),"actual held phantom swords");
+            boss.combat().ranged().clear();
+            require(shots.stream().allMatch(e->e.isRemoved()),"ranged cleanup");
+            boss.setHealth(boss.getMaxHealth()*.49f);
+            boss.combat().fight().start(BlackFoxFight.Skill.APPROACH);
+            require(boss.combat().seals().begin(p),"original seal summon");
+            for(int i=0;i<12;i++)boss.combat().fight().advance();
+            boss.combat().seals().tick(p);
+            var seals=level.getEntitiesOfClass(BlackFoxCoreEntity.class,bounds,BlackFoxCoreEntity::isSeal);
+            require(seals.size()==4&&boss.combat().seals().remaining()==4,"four real seal objectives");
+            require(!boss.hurt(p.damageSources().playerAttack(p),1000),"sealed boss damage");
+            for(var core:seals){
+                require(!core.hurt(foreign.damageSources().playerAttack(foreign),1000),"foreign seal damage");
+                require(core.hurt(p.damageSources().playerAttack(p),1000),"real seal break");
+            }
+            require(!boss.combat().seals().active()&&seals.stream().allMatch(e->e.isRemoved()),"seal array cleared");
+            boss.combat().fight().start(BlackFoxFight.Skill.STAGGER);
+            boss.invulnerableTime=0;
+            require(boss.hurt(p.damageSources().playerAttack(p),2000),"lethal boss hit");
+            require(boss.getHealth()==1&&boss.combat().corruption().finalStand()&&boss.combat().fight().skill()==BlackFoxFight.Skill.DOOM,"lethal transition");
+            var cores=level.getEntitiesOfClass(BlackFoxCoreEntity.class,bounds,e->!e.isSeal()&&!e.isRemoved());
+            require(cores.size()==1,"one actual final core");
+            require(!cores.getFirst().hurt(foreign.damageSources().playerAttack(foreign),2000),"foreign final core damage");
+            require(cores.getFirst().hurt(p.damageSources().playerAttack(p),2000),"actual final core break");
+            require(BlackFoxEncounters.defeated(boss)&&boss.combat().fight().skill()==BlackFoxFight.Skill.DEFEATED,"original defeat state");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_BOSS_PASS: registered real boss, authorized hits, native formation, four seal cores, lethal transition and real final core break; NO player reward");
+        }finally{BlackFoxEncounters.retire(boss);p.getInventory().clearContent();}
+    }
+    private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException("Native black boss fixture: "+reason);}
+    private NativeBlackBossVerification(){}
+}

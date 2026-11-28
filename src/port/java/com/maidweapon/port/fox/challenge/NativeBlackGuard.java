@@ -18,7 +18,7 @@ public final class NativeBlackGuard {
         var a=CURRENT.get();if(a!=null&&a.event==event&&event.isCanceled())a.just=true;
     }
     static Result defend(NativeBlackCombatScope scope,Entity incoming){
-        if(!scope.combo()||CURRENT.get()!=null)return Result.NONE;
+        if(!scope.valid()||CURRENT.get()!=null)return Result.NONE;
         var target=scope.challenger();var actor=scope.actor();
         var source=incoming instanceof Projectile&&!(incoming instanceof mods.flammpfeil.slashblade.entity.EntitySlashEffect)
             ?target.damageSources().indirectMagic(incoming,actor):target.damageSources().mobAttack(actor);
