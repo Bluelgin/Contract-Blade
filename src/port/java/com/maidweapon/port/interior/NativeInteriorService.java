@@ -106,7 +106,7 @@ public final class NativeInteriorService {
             if(!inside(p)){saved.session(owner,previous);return message(p,"unavailable");}
             if(live==null){
                 var destination=new Vec3(at.getX()+2.5,at.getY()+1,at.getZ()+.5);
-                live=PortContractLifecycleTrial.manifest(level,destination,owner,carrier,m->{m.setHomeModeEnable(false);m.setOrderedToSit(true);});
+                live=PortContractLifecycleTrial.manifest(level,destination,owner,carrier,m->{m.setHomeModeEnable(false);m.setOrderedToSit(true);ContractResidentPositionService.restore(m,plot);});
                 if(live==null){restore(p,session);saved.session(owner,previous);return message(p,"maid_restore_failed");}
             }
             live.setHomeModeEnable(false);live.setOrderedToSit(true);
@@ -132,6 +132,7 @@ public final class NativeInteriorService {
         if(maid==null||!maid.level().dimension().equals(DIMENSION)||!maid.getUUID().equals(session.getUUID("maid")))return false;
         var plot=ContractInteriorSavedData.get(server).find(session.getUUID("binding").toString());
         if(plot==null||!nearPlot(maid.blockPosition(),plot))return false;
+        ContractResidentPositionService.remember(maid);
         boolean wasSit=maid.isOrderedToSit(),wasHome=maid.isHomeModeEnable();
         maid.setHomeModeEnable(false);maid.setOrderedToSit(false);
         maid.getPersistentData().remove("MaidWeaponInteriorBinding");

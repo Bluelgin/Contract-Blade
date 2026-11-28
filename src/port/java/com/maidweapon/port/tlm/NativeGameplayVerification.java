@@ -119,6 +119,7 @@ final class NativeGameplayVerification {
   check(NativeResonanceService.currentStored(level.getServer(),p.getUUID(),finalWeapon)==875,"native slab round trip reset pool");
   NativeConfigurationVerification.run(p,finalWeapon);
   com.maidweapon.port.danmaku.NativeMankaVerification.run(p,finalWeapon);
+  com.maidweapon.port.interior.NativeInteriorVerification.run(p,finalWeapon);
   menu.removed(p);check(menu.slots.subList(0,4).stream().noneMatch(s->s.hasItem()),"closing menu did not clear/return contents");
   p.getInventory().clearContent();level.removeBlock(pos,false);
   com.mojang.logging.LogUtils.getLogger().info("NATIVE_FORMAL_ALTAR_PASS: native TLM slab, distance/replay denial, upgrade components, transfer/rebind, 19 diamonds, 47 XP, 875 resonance, formal companion deployment, native GUI pass-through and recall");

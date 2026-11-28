@@ -64,7 +64,7 @@ public final class ContractInteriorSavedData extends SavedData {
         if(unsupported)throw new IllegalStateException("Unsupported interior data");
         if(value==null)sessions.remove(owner);else sessions.put(owner,value.copy());setDirty();
     }
-    private static ContractInteriorSavedData load(CompoundTag tag,HolderLookup.Provider lookup){
+    static ContractInteriorSavedData load(CompoundTag tag,HolderLookup.Provider lookup){
         var data=new ContractInteriorSavedData();
         if(tag.getInt("schema")!=1){data.unsupported=true;return data;}
         try{
