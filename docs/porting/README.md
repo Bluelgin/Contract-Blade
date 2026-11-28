@@ -46,9 +46,12 @@ M0: establish toolchain and TLM API, integrity of legacy envelope.
 M1: full registry parity, all stored contract keys, true old NBT codec,
     world SavedData, datafixes and failure semantics.
 M2: TLM capture/manifest/recall/soul-talisman, identity ledger and equipment.
-M3: Resonance, oath, black/white fox, Akatsuki, Manka, interiors and client.
+M3: Resonance, oath, black/white fox, Manka, interiors and client.
+    Akatsuki, its exclusive soul/debt chain and Blade Tetra integration are
+    deferred from the 1.21.1 launch scope; Forge and shared growth stay intact.
+    See COMPATIBILITY_1_21_1.md for the dependency decision.
 M4: Optional integrations, dedicated server, client, multiplayer, golden worlds.
-M5: Finish formal registry parity and data safety gates;
+M5: Finish in-scope formal registry parity and data safety gates;
     publish beta with explicit save migration status.
 
 See SAVE_COMPATIBILITY.md, ACCEPTANCE.md and MAINTENANCE.md.
