@@ -30,7 +30,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 成长等级/技能数据重载 | `ContractMasteryData`, ability registry/reload | **部分**；`NativeMasteryData`, typed progression、bounded JSON reload；三份共享成长数据不等于三套技能执行器 |
 | 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；开发 oath/endless 饰品；正式护主结已接入并验证核心执行；同契之证正式 ID、祭坛配方转换、原生饰品权限与普通契约剑近战增伤已接线；按原版成长/好感配置、归刃票据及同目标窗口计算，不消耗共鸣；本增量新增单测/原生受击回归在 bace48b CI 46155476252 已通过；远程、可选联动及 Boss 适配仍缺 |
 | O 键完全显现/燃烧/休整/反噬 | `system/oath` 与客户端按键/同步 | **部分**；`NativeOathService`, `NativeOathData`, O 键 payload 存在；默认 O 激活/燃烧/再次 O 结束、期间 ] 不召回已真实客户端执行；完整演出、剑灵联动、多女仆与耗尽反噬实机仍缺 |
-| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **核心未验证**；原神社模板/生成、520 击杀、蛋糕供奉、空手取刀、唯一 grant 与白狐原居能力已接线；新增可选 SlashBlade 原生回归待 CI；完整迁居、剧情、SE、黑狐协同仍缺 |
+| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **核心未验证**；原神社模板/生成、520 击杀、蛋糕供奉、空手取刀、唯一 grant 与白狐原居能力已接线；新增可选 SlashBlade 原生回归待 CI；已追加缔结台白狐专用魂符迁居及配方材料保护（待新 CI），剧情、SE、黑狐协同仍缺 |
 | 白狐守护/净化/治疗/护盾/机动 | `WhiteFoxBlessingService` 与成长数据 | **部分**；`fox/NativeWhiteFoxService` 有真实执行；仍缺完整演出、原生验收与阶段区别核对 |
 | 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`, blessing service | **部分**；独立原生冷却 SavedData、免死执行存在；伤害吸收顺序与专用客户端效果需验收 |
 | 黑狐召唤/维持/模式/SA | black fox、sealed sword core 服务 | **未移植**执行器；`BlackFoxSwordCoreGrowth` 仅描述能力 |

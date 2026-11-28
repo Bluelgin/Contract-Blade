@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.maidweapon.port.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ProjectionMenuMixin", "ProjectionSlotMixin", "ProjectionHandlerMixin", "ProjectionEquipmentMixin"],
+  "mixins": ["ProjectionMenuMixin", "ProjectionSlotMixin", "ProjectionHandlerMixin", "ProjectionEquipmentMixin", "FoxIngredientProtectionMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -157,6 +157,15 @@ public final class NativeContractStore extends SavedData {
     public ContractReference beginCarrierTransfer(ContractReference ref,UUID operation) throws IOException {
         require(ref,Phase.STORED);
         if(!originMatches(ref.maid(),java.util.Optional.empty()))throw new IllegalStateException("Intrinsic origin cannot become a native soul slab");
+        return rotateStoredCarrier(ref,operation);
+    }
+    /** White Fox only; the caller must validate the actual table inputs and journal. */
+    public ContractReference beginWhiteFoxTransfer(ContractReference ref,UUID operation) throws IOException {
+        require(ref,Phase.STORED);
+        if(!originMatches(ref.maid(),java.util.Optional.of(com.maidweapon.port.fox.shrine.NativeShrineOffering.WHITE_ID)))throw new IllegalStateException("Not a White Fox origin");
+        return rotateStoredCarrier(ref,operation);
+    }
+    private ContractReference rotateStoredCarrier(ContractReference ref,UUID operation) throws IOException {
         var snapshot=readStored(ref);var next=entry(ref.maid()).copy();var ticket=UUID.randomUUID();
         next.putUUID("ticket",ticket);next.putUUID("operation",operation);
         next.putString("phase",Phase.CAPTURING.name());next.put("snapshot",snapshot);

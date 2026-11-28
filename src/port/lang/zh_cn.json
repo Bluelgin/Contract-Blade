@@ -32,5 +32,7 @@
   "maid_weapon.native.channel.denied": "无法切换，请先归刃并重新打开选择界面。",
   "maid_weapon.native.channel.hint": "切换前请先将当前女仆归刃。",
   "maid_weapon.native.channel.page": "%s / %s",
-  "maid_weapon.fox.offering.unavailable": "暂时无法建立神社契约，已保留供奉资格。"
+  "maid_weapon.fox.offering.unavailable": "暂时无法建立神社契约，已保留供奉资格。",
+  "item.maid_weapon.white_fox_seal": "白狐魂符",
+  "maid_weapon.native.fox.seal.tip": "仅可在契约缔结台迁居，无法直接显现。"
 }

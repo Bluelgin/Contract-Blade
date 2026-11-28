@@ -35,5 +35,7 @@
   "maid_weapon.native.channel.denied": "Cannot switch. Recall your maid and reopen the selection.",
   "maid_weapon.native.channel.hint": "Recall the current maid before switching.",
   "maid_weapon.native.channel.page": "%s / %s",
-  "maid_weapon.fox.offering.unavailable": "The shrine contract is unavailable; the reserved offering has been preserved."
+  "maid_weapon.fox.offering.unavailable": "The shrine contract is unavailable; the reserved offering has been preserved.",
+  "item.maid_weapon.white_fox_seal": "White Fox Soul Seal",
+  "maid_weapon.native.fox.seal.tip": "Transfer only at a Contract Binding Table. Cannot manifest directly."
 }

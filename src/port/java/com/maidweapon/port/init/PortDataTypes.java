@@ -26,7 +26,7 @@ public final class PortDataTypes {
 
     /** Server-issued shrine home identifier, not independently sufficient to authorize a spirit. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WHITE_FOX_HOME =
-        COMPONENTS.registerComponentType("white_fox_home", builder -> builder.persistent(UUIDUtil.CODEC));
+        COMPONENTS.registerComponentType("white_fox_home", builder -> builder.persistent(UUIDUtil.CODEC).networkSynchronized(net.minecraft.network.codec.StreamCodec.of((buf,value)->{buf.writeLong(value.getMostSignificantBits());buf.writeLong(value.getLeastSignificantBits());},buf->new UUID(buf.readLong(),buf.readLong()))));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> PROJECTION =
         COMPONENTS.registerComponentType("equipment_projection", builder -> builder
