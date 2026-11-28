@@ -159,7 +159,7 @@ def boot_and_verify(command, markers):
                     pass
 
 if SHRINE:
-    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS"})
+    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_PURIFYING_EDGE_PASS"})
     sys.exit(0)
 
 boot_and_verify("contractportverify", {
@@ -168,7 +168,7 @@ boot_and_verify("contractportverify", {
     "PORT_NATIVE_CHANNEL_LIFECYCLE_PASS",
     "PORT_NATIVE_ULTIMATE_BAUBLES_PASS",
     "PORT_NATIVE_PLAYER_CARRIER_PASS", "NATIVE_FORMAL_ALTAR_PASS", "NATIVE_CONFIGURATION_PASS", "NATIVE_PROJECTION_PASS", "NATIVE_GUARD_PASS",
-    "NATIVE_EMBLEM_PASS", "NATIVE_SHRINE_NO_SLASHBLADE_PASS",
+    "NATIVE_EMBLEM_PASS", "NATIVE_MANKA_PASS", "NATIVE_SHRINE_NO_SLASHBLADE_PASS",
     "PORT_NATIVE_RESTART_FIXTURE_PREPARED",
 })
 boot_and_verify("contractportverifyrestart", {"PORT_NATIVE_RESTART_PASS"})
