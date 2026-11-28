@@ -12,6 +12,7 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class NativeSlashBladeSupport {
     public static boolean loaded(){return ModList.get().isLoaded("slashblade");}
     public static boolean isWhite(ItemStack stack){return loaded()&&Api.isWhite(stack);}
+    public static boolean isBlack(ItemStack stack){return loaded()&&Api.isBlack(stack);}
     public static boolean isStand(Entity entity){return loaded()&&Api.isStand(entity);}
     public static int kills(ItemStack stack){return loaded()?Api.kills(stack):0;}
     public static ItemStack newWhite(RegistryAccess registries){return loaded()?Api.newWhite(registries):ItemStack.EMPTY;}
@@ -28,6 +29,11 @@ public final class NativeSlashBladeSupport {
             return stack!=null&&!stack.isEmpty()&&stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade
                 &&mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
                     .filter(d->"item.slashblade.fox_white".equals(d.translationKey())).isPresent();
+        }
+        static boolean isBlack(ItemStack stack){
+            return stack!=null&&!stack.isEmpty()&&stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade
+                &&mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
+                    .filter(d->"item.slashblade.fox_black".equals(d.translationKey())).isPresent();
         }
         static boolean isStand(Entity entity){return entity instanceof mods.flammpfeil.slashblade.entity.BladeStandEntity;}
         static int kills(ItemStack stack){
@@ -72,7 +78,7 @@ public final class NativeSlashBladeSupport {
             if(event.getRegistryKey().equals(key))event.register(key, PURIFYING_EDGE,()->new mods.flammpfeil.slashblade.registry.specialeffects.SpecialEffect(0,false,false));
         }
         static void attack(mods.flammpfeil.slashblade.event.SlashBladeEvent.BladeStandAttackEvent event){
-            if(NativeShrineOffering.isProtected(event.getBladeStand()))event.setCanceled(true);
+            if(NativeShrineOffering.isProtected(event.getBladeStand())||com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow.protectedStand(event.getBladeStand()))event.setCanceled(true);
         }
     }
     private NativeSlashBladeSupport(){}

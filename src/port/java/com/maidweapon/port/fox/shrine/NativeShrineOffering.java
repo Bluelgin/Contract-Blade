@@ -54,6 +54,7 @@ public final class NativeShrineOffering {
     }
     public static void interact(PlayerInteractEvent.EntityInteract event){
         if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getTarget() instanceof ItemFrame stand)||!isProtected(stand))return;
+        com.maidweapon.port.fox.challenge.NativeShrineRitualSites.observe(stand);
         // Own this interaction; ordinary blade stands remain entirely in SlashBlade.
         event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
         if(!near(p,stand)||event.getHand()!=InteractionHand.MAIN_HAND)return;

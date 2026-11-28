@@ -73,3 +73,10 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 ### Native Manka increment
 
 Manka talisman, original altar recipe, native TLM bauble authorization, four original formations, collision hit budgets, staggered shots, guard interception, hold/tap wheel and one-byte intent are wired. No client visual packet/extra renderer parity or SlashBlade projectile provenance yet. CI and actual client acceptance pending; do not mark full.
+
+### Native interior, Purifying Edge and Black Fox preparation
+
+- Interior: real dimension, five original terrain themes and monotonic ring generation, persistent binding/owner/maid plots, native resident manifest/capture and return coordinates, basic boundary/bed/drop protection. Home furniture/activity and complete client/abnormal recovery remain partial.
+- White Fox: original non-copyable native SE and direct-melee strength/health supplement, test fixture. Indirect SlashBlade damage provenance is not yet supported.
+- Black Fox: original arena generator/dimension, persistent shrine anchor, isolated arena allocator, original combat timing/skill selection/parry policies and escrow adapter. **No playable challenge entry, boss, reward or sword core has been enabled.** Runtime controller, native combo/guard/provenance, entities, renderers, SA and verified rewards remain blocking. No replacement boss or automatic grant.
+- Manka: additional server acceptance fixture for all four fees, native TLM slot, collision callback, projectile publication and cancellation. Client and multiplayer stress not yet verified.

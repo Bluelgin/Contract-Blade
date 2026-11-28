@@ -37,6 +37,9 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeFoxMaterialProtection::anvil);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeFoxMaterialProtection::grindstone);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.shrine.NativeShrineOffering::interact);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow::interact);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow::recoverInterrupted);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow::retryOnLogin);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.tlm.NativeSoulSlabService::interact);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.tlm.NativeSoulSlabService::captureInteraction);
         com.maidweapon.port.tlm.NativeIntrinsicSpirits.registerProbe();

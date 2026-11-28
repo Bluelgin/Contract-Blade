@@ -17,7 +17,7 @@ final class NativePurifyingEdgeVerification {
         mob.moveTo(p.getX()+2,p.getY(),p.getZ(),0,0);mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
         mob.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(0);
         try{
-            state.setBaseAttackModifier(20);
+            state.setBaseAttackModifier(10);
             check(p.serverLevel().addFreshEntity(mob),"target spawn");
             float expected=(float)(2+Math.max(0,NativeSlashBladeSupport.strength(donor)-NativeSlashBladeSupport.strength(blade)));
             hit(p,mob,expected+mob.getMaxHealth()*.01f);
