@@ -30,7 +30,7 @@ public final class NativeChannelScreen extends Screen {
         var player=mc.player;
         if(player==null)return;
         var stack=player.getMainHandItem();
-        if(!(stack.getItem() instanceof NativeContractSwordItem))return;
+        if(!com.maidweapon.port.item.NativeCarriers.formalWeapon(stack))return;
         var selected=NativeChannelService.displayReference(stack);
         var channels=stack.get(PortDataTypes.CONTRACT_CHANNELS.get());
         if(selected==null||channels==null||!selected.owner().equals(player.getUUID()))return;

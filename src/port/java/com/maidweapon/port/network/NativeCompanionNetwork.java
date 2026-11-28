@@ -32,7 +32,7 @@ public final class NativeCompanionNetwork {
         if(server==null||!server.isSameThread()||!player.isAlive()||player.isSpectator()
             ||player.containerMenu!=player.inventoryMenu)return;
         var carrier=player.getMainHandItem();
-        if(!(carrier.getItem() instanceof com.maidweapon.port.item.NativeContractSwordItem))return;
+        if(!com.maidweapon.port.item.NativeCarriers.formalWeapon(carrier))return;
         boolean success=!com.maidweapon.port.oath.NativeOathService.active(player)
             &&com.maidweapon.port.storage.NativeChannelService.selectByTicket(server,player.getUUID(),carrier,packet.expected(),packet.target());
         if(success)player.getInventory().setChanged();

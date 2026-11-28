@@ -28,7 +28,7 @@ public final class NativeCompanionService {
         if(next!=null&&now<next)return false;
         NEXT_REQUEST.put(owner,now+10);
         var carrier=owner.getMainHandItem();
-        if(!(carrier.getItem() instanceof NativeContractSwordItem)||!com.maidweapon.port.item.NativeCarriers.accepts(carrier))return message(owner,"hold_contract");
+        if(!com.maidweapon.port.item.NativeCarriers.formalWeapon(carrier)||!com.maidweapon.port.item.NativeCarriers.accepts(carrier))return message(owner,"hold_contract");
         var ref=NativeChannelService.displayReference(carrier);
         if(ref==null||!owner.getUUID().equals(ref.owner()))return message(owner,"hold_contract");
         try{

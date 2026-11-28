@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /** Original route definitions are available, but only server-registered acquisition
- * may grant a route. No production fox or red origin is registered by this probe.
+ * may grant a route. Shrine White Fox is the first production origin; red remains deferred.
  */
 public final class NativeGrowthBootstrap {
     public static boolean selectedOrigin(ServerPlayer p,ItemStack stack,String id){
@@ -17,7 +17,7 @@ public final class NativeGrowthBootstrap {
     public static void register(){
         // Deliberately deny production routes until their actual victory/original-home/awakening
         // providers are migrated. Datapacks cannot turn these into authorization.
-        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test"),WhiteFoxBlessingGrowth.FEATURES,
+        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")||com.maidweapon.port.fox.shrine.NativeShrineOffering.originalHome(p,s)),WhiteFoxBlessingGrowth.FEATURES,
             WhiteFoxBlessingGrowth.PARAMETERS,WhiteFoxBlessingGrowth.fallback());
         ContractAbilityRegistry.register(BlackFoxSwordCoreGrowth.ABILITY,(p,s)->false,BlackFoxSwordCoreGrowth.FEATURES,
             BlackFoxSwordCoreGrowth.PARAMETERS,BlackFoxSwordCoreGrowth.fallback());

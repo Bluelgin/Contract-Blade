@@ -26,9 +26,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import static com.maidweapon.port.fox.WhiteFoxGuardRuntime.Action.*;
 
-/** Actual white fox support mechanics for an explicitly granted DEV white origin.
- * Original shrine victory, SlashBlade original-home residency and black synergy
- * remain separate production gates. Never grants production acquisition.
+/** White fox support mechanics for the authorized shrine home or isolated DEV origin.
+ * The ability query checks the original home and native world ledger; optional black synergy and SE remain pending.
  */
 public final class NativeWhiteFoxService {
     private static final ResourceLocation MOVE=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","white_guard");

@@ -1,0 +1,49 @@
+package com.maidweapon.port.fox.shrine;
+
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+
+/** Optional class-loading boundary. Native persistent blade component, never legacy ForgeCaps/NBT. */
+public final class NativeSlashBladeSupport {
+    public static boolean loaded(){return ModList.get().isLoaded("slashblade");}
+    public static boolean isWhite(ItemStack stack){return loaded()&&Api.isWhite(stack);}
+    public static boolean isStand(Entity entity){return loaded()&&Api.isStand(entity);}
+    public static int kills(ItemStack stack){return loaded()?Api.kills(stack):0;}
+    public static ItemStack newWhite(RegistryAccess registries){return loaded()?Api.newWhite(registries):ItemStack.EMPTY;}
+    public static void registerOptional(){if(loaded())Api.register();}
+
+    private static final class Api {
+        private static final ResourceLocation WHITE=ResourceLocation.parse("slashblade:fox_white");
+        static boolean isWhite(ItemStack stack){
+            return stack!=null&&!stack.isEmpty()&&stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade
+                &&mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
+                    .filter(d->"item.slashblade.fox_white".equals(d.translationKey())).isPresent();
+        }
+        static boolean isStand(Entity entity){return entity instanceof mods.flammpfeil.slashblade.entity.BladeStandEntity;}
+        static int kills(ItemStack stack){
+            if(stack==null||stack.isEmpty()||!(stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade)
+                ||com.maidweapon.port.projection.NativeProjection.isCopy(stack))return 0;
+            return mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)
+                .map(d->Math.max(0,d.killCount())).orElse(0);
+        }
+        static ItemStack newWhite(RegistryAccess registries){
+            var registry=registries.registryOrThrow(mods.flammpfeil.slashblade.registry.slashblade.SlashBladeDefinition.REGISTRY_KEY);
+            var definition=registry.get(WHITE);
+            if(definition==null)return ItemStack.EMPTY;
+            var blade=definition.getBlade(registries);
+            return isWhite(blade)?blade:ItemStack.EMPTY;
+        }
+        static void register(){
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,Api::attack);
+        }
+        static void attack(mods.flammpfeil.slashblade.event.SlashBladeEvent.BladeStandAttackEvent event){
+            if(NativeShrineOffering.isProtected(event.getBladeStand()))event.setCanceled(true);
+        }
+    }
+    private NativeSlashBladeSupport(){}
+}

@@ -24,6 +24,10 @@ public final class PortDataTypes {
         COMPONENTS.registerComponentType("contract_channels", builder -> builder
             .persistent(ContractChannels.CODEC).networkSynchronized(ContractChannels.STREAM_CODEC));
 
+    /** Server-issued shrine home identifier, not independently sufficient to authorize a spirit. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> WHITE_FOX_HOME =
+        COMPONENTS.registerComponentType("white_fox_home", builder -> builder.persistent(UUIDUtil.CODEC));
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> PROJECTION =
         COMPONENTS.registerComponentType("equipment_projection", builder -> builder
             .persistent(com.mojang.serialization.Codec.BOOL).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL));

@@ -50,6 +50,9 @@ neoForge {
 }
 dependencies {
     implementation 'maven.modrinth:touhou-little-maid:1.5.3-neoforge+mc1.21.1'
+    // API pin for optional SlashBlade; ordinary builds/servers still run without the mod.
+    compileOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
+    if (project.hasProperty('nativeSlashBlade')) runtimeOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -93,6 +96,14 @@ tasks.register('generateNativeResources') {
 tasks.named('processResources', ProcessResources).configure {
     dependsOn('generateNativeResources')
     from(nativeGeneratedResources)
+    // 1.21 uses singular structure template folder; retain the authored source bytes.
+    from('src/main/resources/data/maid_weapon/structures') {
+        include 'shinkitsu_shrine.nbt'
+        into 'data/maid_weapon/structure'
+    }
+    from('src/main/resources') {
+        include 'data/maid_weapon/worldgen/structure/shinkitsu_shrine.json', 'data/maid_weapon/worldgen/structure_set/shinkitsu_shrine.json', 'data/maid_weapon/tags/worldgen/biome/has_shinkitsu_shrine.json'
+    }
     from('src/main/resources') {
         include 'assets/maid_weapon/**', 'licenses/**', 'modelpacks/contract-fox-1.0.1.zip'
         exclude 'assets/maid_weapon/lang/**', 'assets/maid_weapon/sounds/black_fox/epicbattle_j_*.ogg', 'licenses/black_fox_music/**'

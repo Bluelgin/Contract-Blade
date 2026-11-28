@@ -23,3 +23,7 @@ Blade Tetra：本轮查询仓库当前第一页分支与最新 Release；[v1.5.9
 - Tetra 官方 [CurseForge 文件列表](https://www.curseforge.com/minecraft/mc-mods/tetra/files/all) 与 [Modrinth 项目](https://modrinth.com/mod/tetra) 未显示可用的 1.21.1 正式发行；结合上面的 Blade Tetra 核对，赤月及其专属魂核、限伤追偿、Blade Tetra 联动主动延期，而非要求重造前置。不能由此推断未来无移植。
 - SlashBlade 已有 1.21.1 NeoForge 版本（见上表），继续保留黑狐和 SlashBlade 适配目标。白狐、万华、内部空间与普通契约全部继续推进。
 - 仅 NeoForge 首发范围改变：Forge 与共享成长资源保持原样，不为延期功能创建空壳注册/配方或加载执行器。正式手册接入时须隐藏延期入口；待真实前置与 API 验证后独立恢复。
+
+## 2026-11-28 shrine increment (pending CI)
+
+Source API checked at [SlashBlade 2.2.1 source](https://github.com/0999312/SlashBlade_Resharped/tree/85655d2034fa) and [2.2.2 source](https://github.com/0999312/SlashBlade_Resharped/tree/7da7094765fdd9a0ed4576157f977ea972970b32). Both declare NeoForge 21.1.228 minimum. 2.2.1 Modrinth version ID IEvIPjvJ is the compile-only pin; opt-in `-PnativeSlashBlade` adds it to runtime. No unconditional external class loading on the core path; actual 2.2.2 runtime compatibility is not yet verified. The development build raises its NeoForge minimum to 21.1.228. No Tetra dependency added.

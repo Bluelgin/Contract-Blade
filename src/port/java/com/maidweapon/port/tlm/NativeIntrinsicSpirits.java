@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Server-only origin registration and one-shot grant creation. No arbitrary client spirit ID.
  * Addon grants must be allocated by their own real awakening transaction and reused on retry.
- * This probe accepts only its own carrier, not production weapon registry IDs.
+ * Production shrine grants use an independently verified stand and payer.
  */
 public final class NativeIntrinsicSpirits {
     public static final ResourceLocation PROBE_ID=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","spirit");
@@ -43,6 +43,23 @@ public final class NativeIntrinsicSpirits {
             maid->{}));
         register(new Definition(WHITE_TEST_ID,"White Fox (DEV)",
             (p,carrier)->p.getMainHandItem().is(ProbeItems.WHITE_FOX_CRYSTAL.get())||p.getOffhandItem().is(ProbeItems.WHITE_FOX_CRYSTAL.get()),maid->{}));
+    }
+    /** Only the real reserved native shrine stand may mint a production White Fox.
+     * The deterministic stand UUID is the one-shot grant; a copied blade cannot grant again.
+     * Publication to the actual main hand remains the caller's responsibility.
+     */
+    public static ItemStack claimShrineWhite(ServerPlayer p,net.minecraft.world.entity.decoration.ItemFrame stand){
+        if(!com.maidweapon.port.fox.shrine.NativeShrineOffering.canClaim(p,stand)
+            ||!com.maidweapon.port.fox.FoxModelPackBootstrap.isRegistered(com.maidweapon.port.fox.FoxModelPackBootstrap.WHITE_MODEL))return ItemStack.EMPTY;
+        var original=stand.getItem();
+        if(original.has(PortDataTypes.WHITE_FOX_HOME.get())||original.has(PortDataTypes.CONTRACT_REFERENCE.get())
+            ||original.has(PortDataTypes.CONTRACT_CHANNELS.get()))return ItemStack.EMPTY;
+        var blade=original.copyWithCount(1);
+        var grant=stand.getUUID();
+        blade.set(PortDataTypes.WHITE_FOX_HOME.get(),grant);
+        var definition=new Definition(com.maidweapon.port.fox.shrine.NativeShrineOffering.WHITE_ID,"白狐",(owner,stack)->false,
+            maid->maid.setModelId(com.maidweapon.port.fox.FoxModelPackBootstrap.WHITE_MODEL));
+        return create(p.serverLevel(),p.getUUID(),blade,definition,grant)?blade:ItemStack.EMPTY;
     }
     public static boolean createForGrant(ServerPlayer p,ItemStack carrier,ResourceLocation id,UUID grant){
         if(p==null||p.getServer()==null||!p.getServer().isSameThread()||!p.isAlive()||p.isSpectator()

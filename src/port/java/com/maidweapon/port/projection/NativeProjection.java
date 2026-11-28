@@ -20,6 +20,7 @@ public final class NativeProjection {
         ItemStack copy = source.copyWithCount(1);
         copy.remove(PortDataTypes.CONTRACT_REFERENCE.get());
         copy.remove(PortDataTypes.CONTRACT_CHANNELS.get());
+        copy.remove(PortDataTypes.WHITE_FOX_HOME.get());
         copy.set(PortDataTypes.PROJECTION.get(), true);
         return copy;
     }
