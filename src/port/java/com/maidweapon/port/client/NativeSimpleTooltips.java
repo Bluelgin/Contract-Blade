@@ -23,6 +23,9 @@ public final class NativeSimpleTooltips {
             event.getToolTip().add(Component.translatable("maid_weapon.native.tip.projection").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
+        if(com.maidweapon.port.fox.shrine.NativeWhiteFoxTransfer.isSeal(stack)){
+            line(event.getToolTip(),"maid_weapon.native.fox.seal.tip");return;
+        }
         if(com.maidweapon.port.item.NativeCarriers.formalWeapon(stack)&&NativeChannelService.displayReference(stack)!=null){
             var viewer=net.minecraft.client.Minecraft.getInstance().player;
             var ref=NativeChannelService.displayReference(stack);

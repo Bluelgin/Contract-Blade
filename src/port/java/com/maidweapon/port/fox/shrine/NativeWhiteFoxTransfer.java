@@ -19,14 +19,14 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class NativeWhiteFoxTransfer {
     public static boolean isSeal(ItemStack stack){
-        return stack!=null&&!stack.isEmpty()&&stack.is(NativeContent.WHITE_FOX_SEAL.get());
+        return stack!=null&&!stack.isEmpty()&&NativeContent.WHITE_FOX_SEAL.isBound()&&stack.is(NativeContent.WHITE_FOX_SEAL.get());
     }
     public static boolean selectedWhite(ItemStack stack){
         var c=stack.get(PortDataTypes.CONTRACT_CHANNELS.get());
         return c!=null&&c.selectedIntrinsic().filter(NativeShrineOffering.WHITE_ID::equals).isPresent();
     }
     public static boolean carriesWhite(ItemStack stack){
-        if(stack==null||stack.isEmpty())return false;
+        if(stack==null||stack.isEmpty()||!PortDataTypes.CONTRACT_CHANNELS.isBound())return false;
         var c=stack.get(PortDataTypes.CONTRACT_CHANNELS.get());
         return c!=null&&c.intrinsic().stream().anyMatch(i->i.id().equals(NativeShrineOffering.WHITE_ID));
     }

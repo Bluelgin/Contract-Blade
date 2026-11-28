@@ -74,6 +74,9 @@ public final class NativeShrineVerification {
             check(NativeChannelService.selected(level.getServer(),stranger.getUUID(),blade)==null,"foreign authority");
             check(ContractAbilityProgressionService.query(p,blade,WhiteFoxBlessingGrowth.ID).status()
                 ==ContractAbilityProgressionService.Status.READY,"white blessing origin not connected");
+            // Move to an unobstructed position; the shrine stand itself is inside authored geometry.
+            p.moveTo(origin.getX()+8.5,origin.getY()+19,origin.getZ()+8.5,0,0);
+            level.getChunkAt(p.blockPosition());
             check(NativeCompanionService.manifestRequested(p,blade),"white fox manifest refused");
             var live=NativeChannelService.selectedLive(level.getServer(),p.getUUID(),blade);
             check(live!=null&&live.getModelId().equals(FoxModelPackBootstrap.WHITE_MODEL),"white fox native model/identity missing");
@@ -84,6 +87,7 @@ public final class NativeShrineVerification {
             live=NativeChannelService.selectedLive(level.getServer(),p.getUUID(),blade);
             check(live!=null&&live.getMaidInv().getStackInSlot(0).getCount()==3,"white inventory lost");
             check(NativeCompanionService.recallRequested(p,blade,live),"white final recall refused");
+            NativeWhiteFoxTransferVerification.run(p,stranger,blade);
             com.mojang.logging.LogUtils.getLogger().info("NATIVE_SHRINE_PASS: nine clipped chunks, one real native stand, kill threshold, cake, foreign claim, stand attack, original home, white route, native TLM manifest/recall");
             return 1;
         }catch(Throwable failure){
