@@ -17,3 +17,9 @@ Blade Tetra：本轮查询仓库当前第一页分支与最新 Release；[v1.5.9
 正式 Forge 还存在 TripleMagic、WanFaJieTong、TLM Native Power、SlashBlade 派生项目和 Boss 专用适配。它们没有在本轮完成版本与 API 核验，继续标为未移植/待核实，不能计为兼容通过。
 
 当前 NeoForge 构建只有 TLM 为必需第三方依赖；本轮未添加这些可选 Mod 的无条件类加载。无可选 Mod 的原生服务端 smoke 才能证明该组合可启动，不能代替逐项联动验收。
+
+## 2026-11-28 首发范围决定（作者批准）
+
+- Tetra 官方 [CurseForge 文件列表](https://www.curseforge.com/minecraft/mc-mods/tetra/files/all) 与 [Modrinth 项目](https://modrinth.com/mod/tetra) 未显示可用的 1.21.1 正式发行；结合上面的 Blade Tetra 核对，赤月及其专属魂核、限伤追偿、Blade Tetra 联动主动延期，而非要求重造前置。不能由此推断未来无移植。
+- SlashBlade 已有 1.21.1 NeoForge 版本（见上表），继续保留黑狐和 SlashBlade 适配目标。白狐、万华、内部空间与普通契约全部继续推进。
+- 仅 NeoForge 首发范围改变：Forge 与共享成长资源保持原样，不为延期功能创建空壳注册/配方或加载执行器。正式手册接入时须隐藏延期入口；待真实前置与 API 验证后独立恢复。
