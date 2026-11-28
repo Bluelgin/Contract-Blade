@@ -210,6 +210,13 @@ public final class NativeContractStore extends SavedData {
             throw new IllegalStateException("Malformed bauble inventory");
         return baubles.copy();
     }
+    /** Narrow immutable native TLM favorability, never read from a client or carrier. */
+    public int readStoredFavorability(ContractReference ref) {
+        require(ref,Phase.STORED);
+        var snapshot=entry(ref.maid()).getCompound("snapshot");
+        if(!snapshot.contains("MaidFavorability",Tag.TAG_INT))return -1;
+        return Math.max(0,Math.min(384,snapshot.getInt("MaidFavorability")));
+    }
     public void completeCapture(ContractReference ref, UUID op) {
         finish(ref, op, Phase.CAPTURING, Phase.STORED);
     }

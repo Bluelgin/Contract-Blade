@@ -33,7 +33,10 @@ public final class NativeSimpleTooltips {
         }
         String lore;Consumer<List<Component>> details;
         boolean oath=stack.is(NativeContent.OATH_RING.get()),endless=stack.is(NativeContent.ENDLESS.get());
-        if(stack.is(NativeContent.GUARD.get())){
+        if(stack.is(NativeContent.EMBLEM.get())){
+            lore="maid_weapon.tooltip.support.emblem.lore";
+            details=lines->{line(lines,"maid_weapon.tooltip.projection.slot");line(lines,"maid_weapon.tooltip.support.emblem.effect");line(lines,"maid_weapon.tooltip.support.emblem.condition");};
+        }else if(stack.is(NativeContent.GUARD.get())){
             lore="maid_weapon.tooltip.support.guard.lore";
             details=lines->{line(lines,"maid_weapon.tooltip.projection.slot");line(lines,"maid_weapon.tooltip.support.guard.effect");line(lines,"maid_weapon.tooltip.support.guard.condition");};
         }else if(stack.is(NativeContent.TASSEL.get())||stack.is(NativeContent.RIBBON.get())||stack.is(NativeContent.KNOT.get())||oath||endless){

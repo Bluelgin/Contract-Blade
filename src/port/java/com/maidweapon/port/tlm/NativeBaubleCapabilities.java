@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  */
 public final class NativeBaubleCapabilities {
     public enum Ultimate { NONE,OATH,ENDLESS }
-    private record Entry(ContractReference ref,Ultimate ultimate,boolean guard){}
+    private record Entry(ContractReference ref,Ultimate ultimate,boolean guard,int emblemFavorability){}
     private static final Map<MinecraftServer,Map<UUID,Entry>> CACHE=new WeakHashMap<>();
     private static Ultimate resolve(IItemHandler slots){
         if(slots.getSlots()>64)return Ultimate.NONE;
@@ -40,6 +40,19 @@ public final class NativeBaubleCapabilities {
     public static boolean liveGuard(EntityMaid maid){return maid!=null&&guard(maid.getMaidBauble());}
     public static Ultimate stored(MinecraftServer server,ContractReference ref){var entry=storedEntry(server,ref);return entry==null?Ultimate.NONE:entry.ultimate();}
     public static boolean storedGuard(MinecraftServer server,ContractReference ref){var entry=storedEntry(server,ref);return entry!=null&&entry.guard();}
+    /** -1 denies growth if the equipped emblem or native favorability is unavailable. */
+    public static int storedEmblemFavorability(MinecraftServer server,ContractReference ref){
+        var entry=storedEntry(server,ref);return entry==null?-1:entry.emblemFavorability();
+    }
+    private static boolean emblem(IItemHandler slots){
+        if(slots.getSlots()>64)return false;
+        for(int i=0;i<slots.getSlots();i++){
+            var stack=slots.getStackInSlot(i);
+            if(!com.maidweapon.port.projection.NativeProjection.isCopy(stack)
+                &&stack.is(com.maidweapon.port.content.NativeContent.EMBLEM.get()))return true;
+        }
+        return false;
+    }
     private static Entry storedEntry(MinecraftServer server,ContractReference ref){
         if(server==null||ref==null||!server.isSameThread())return null;
         try{
@@ -55,7 +68,7 @@ public final class NativeBaubleCapabilities {
             slots.deserializeNBT(server.registryAccess(),tag);
             var value=resolve(slots);
             if(cache.size()>=4096&&!cache.containsKey(ref.maid()))cache.clear();
-            var entry=new Entry(ref,value,guard(slots));cache.put(ref.maid(),entry);return entry;
+            var entry=new Entry(ref,value,guard(slots),emblem(slots)?store.readStoredFavorability(ref):-1);cache.put(ref.maid(),entry);return entry;
         }catch(java.io.IOException|RuntimeException rejected){return null;}
     }
     private NativeBaubleCapabilities(){}

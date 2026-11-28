@@ -72,6 +72,8 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(NativeOathService::death);
         NeoForge.EVENT_BUS.addListener(NativeOathService::stop);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.recovery.NativeCheckpointService::stop);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, com.maidweapon.port.mastery.NativeEmblemCombat::incoming);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.mastery.NativeEmblemCombat::stop);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NativeCombatCredits::damaged);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NativeCombatCredits::death);
         NeoForge.EVENT_BUS.addListener(NativeTlmRoundTripCommand::register);
