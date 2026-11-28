@@ -14,7 +14,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 普通女仆捕获/显现/归刃 | `system/contract/ContractLifecycleService` | **部分**；正式武器配方→TLM 原生魂符捕获→契约台→基础交互早期已实机；当前恢复原 `]` 显现/32 格内归刃，右键交给 TLM GUI；原生夹具覆盖身份、物品与余额；完整异常恢复仍缺 |
 | UUID、主人与账本权威 | `ContractCarrierData`, `ContractRecoveryJournal` | **部分**；`storage/NativeContractStore`、组件/附件/日志已通过原生生命周期、旧票拒绝与正常重启夹具；完整异常退出/多世界/正式入口验收未完 |
 | 多契约通道 | `ContractChannelStorage`, `IntrinsicSpiritOriginData` | **部分**；`NativeChannelService` 支持封存选择和开发物品循环；显现中拒绝切换，正式契约剑已接入可改键 `[` 的分页选择界面、当前/目标票据绑定和服务端全封存校验；新增负向夹具待当前 HEAD CI，尚无真实客户端截图 |
-| 内置剑灵来源 | `IntrinsicSpiritOriginData`、白狐/黑狐祭坛获得路径 | **部分**；确定性 grant 账本与开发预设；水晶不是正式获得方式 |
+| 内置剑灵来源 | `IntrinsicSpiritOriginData`、白狐/黑狐祭坛获得路径 | **部分**；确定性 grant 账本与开发预设；神社白狐已接入真实供奉 grant（待新 CI）；水晶不是正式获得方式 |
 | 解绑/重新绑定/魂符迁居 | `ContractInteractionService`, transfer 服务 | **部分**；普通契约由正式契约台导出原生魂符、旋转票据、重绑、正常释放/再次原生捕获已执行服务端负向夹具；内置剑灵迁居仍缺 |
 | 紧急恢复/遗失武器/女仆重生 | `ContractAnomalyRecoveryService`, `ContractCarrierLossService`, rebirth 服务 | **部分**；诊断、检查点、已加载实体协调；未确认状态保持隔离，尚无完整恢复玩法 |
 | 正常停服/重启 | Forge 原生恢复夹具 | **部分**；原生双次启动持久化夹具通过；普通正式玩家存档/客户端停止后重进已实机；迁居提取/重绑保留 UUID/binding 及原外观；显现中重启通过已有唯一实体+附件+账本+精确 live ticket+原 MANIFEST 日志作本会话实证授权，不生成实体；无证据、未知 Schema 和未完成事务保持隔离 |
@@ -30,7 +30,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 成长等级/技能数据重载 | `ContractMasteryData`, ability registry/reload | **部分**；`NativeMasteryData`, typed progression、bounded JSON reload；三份共享成长数据不等于三套技能执行器 |
 | 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；开发 oath/endless 饰品；正式护主结已接入并验证核心执行；同契之证正式 ID、祭坛配方转换、原生饰品权限与普通契约剑近战增伤已接线；按原版成长/好感配置、归刃票据及同目标窗口计算，不消耗共鸣；本增量新增单测/原生受击回归在 bace48b CI 46155476252 已通过；远程、可选联动及 Boss 适配仍缺 |
 | O 键完全显现/燃烧/休整/反噬 | `system/oath` 与客户端按键/同步 | **部分**；`NativeOathService`, `NativeOathData`, O 键 payload 存在；默认 O 激活/燃烧/再次 O 结束、期间 ] 不召回已真实客户端执行；完整演出、剑灵联动、多女仆与耗尽反噬实机仍缺 |
-| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **未移植**正式获得；临时 white crystal 仅用于夹具 |
+| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **核心未验证**；原神社模板/生成、520 击杀、蛋糕供奉、空手取刀、唯一 grant 与白狐原居能力已接线；新增可选 SlashBlade 原生回归待 CI；完整迁居、剧情、SE、黑狐协同仍缺 |
 | 白狐守护/净化/治疗/护盾/机动 | `WhiteFoxBlessingService` 与成长数据 | **部分**；`fox/NativeWhiteFoxService` 有真实执行；仍缺完整演出、原生验收与阶段区别核对 |
 | 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`, blessing service | **部分**；独立原生冷却 SavedData、免死执行存在；伤害吸收顺序与专用客户端效果需验收 |
 | 黑狐召唤/维持/模式/SA | black fox、sealed sword core 服务 | **未移植**执行器；`BlackFoxSwordCoreGrowth` 仅描述能力 |
@@ -52,7 +52,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 模型/贴图/动画/GUI/声音/粒子/Shader | `assets/maid_weapon/*`、TLM ZIP 内部和 Java 程序化视觉；见逐文件清单 | **部分**；当前分发 assets/许可/双狐 ZIP 纳入开发 JAR，普通女仆原双狐模型、正式剑与原粉色 GUI 已实机显示；技能程序化视觉/实体动画控制、Shader 生产接线与音频试听仍缺；撤下内容不恢复 |
 | 中英文文本/手册/配方/战利品/进度 | `assets/maid_weapon/lang`, Patchouli, `data/maid_weapon` | **部分**；全量现行中英语言及手册素材打包；核心新增交互双语、原版八条配方确定性转1.21格式；手册运行加载/内容可达、其余配方/loot/进度仍缺 |
 | Touhou Little Maid | 原生 TLM 1.5.3 Forge 适配与夹具 | **部分**；固定 `1.5.3-neoforge+mc1.21.1`，直接 API；仍需全任务/装备验证 |
-| SlashBlade | 原生 compat 与 Mixin/版本门控 | **未移植**；1.21.1 版本已确认存在，仍需真实 API 与联动验收 |
+| SlashBlade | 原生 compat 与 Mixin/版本门控 | **部分**；2.2.1 compileOnly/可选运行，原生持久 blade state、命名刀注册与刀架保护已接入；2.2.2 运行、通用拔刀剑契约、SE 与材料防损仍待验收 |
 | Blade Tetra | Forge compat 与 Mixin/版本门控 | **主动延期（Deferred）**；未确认 Tetra/Blade Tetra 可用的 1.21.1 正式版本；不注册占位入口 |
 | Epic Fight / TaCZ | Forge 任务、投影、伤害联动 | **未移植**；Forge TACZ 历史 CI 成功不代表 NeoForge 兼容 |
 | Goety / Iron's / 其他可选联动 | `forge/compat` 与 mixin 配置实际清单 | **未移植**；仍需逐个核实发布版本和真实 API |

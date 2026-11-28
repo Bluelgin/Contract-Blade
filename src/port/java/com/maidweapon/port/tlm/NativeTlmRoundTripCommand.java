@@ -42,6 +42,10 @@ public final class NativeTlmRoundTripCommand {
         event.getDispatcher().register(Commands.literal("contractportverify")
             .requires(source -> source.hasPermission(4))
             .executes(ctx -> run(ctx.getSource())));
+        if(Boolean.getBoolean("contractblade.shrineVerify"))
+            event.getDispatcher().register(Commands.literal("contractportverifyshrine")
+                .requires(source->source.hasPermission(4))
+                .executes(ctx->com.maidweapon.port.fox.shrine.NativeShrineVerification.run(ctx.getSource().getLevel())));
         event.getDispatcher().register(Commands.literal("contractportverifyrestart")
             .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
     }
@@ -89,6 +93,11 @@ public final class NativeTlmRoundTripCommand {
             require(again.contains(EntityMaid.MAID_INVENTORY_TAG), "Second snapshot lacks inventory");
             require(again.contains(EntityMaid.MAID_BAUBLE_INVENTORY_TAG), "Second snapshot lacks baubles");
             LOGGER.info("PORT_NATIVE_TLM_ROUNDTRIP_PASS: UUID, owner, 23 diamonds, bauble, favorability, XP, model, foreign custom data");
+            if(!com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()){
+                var shrine=context.getLevel().getStructureManager().get(net.minecraft.resources.ResourceLocation.parse("maid_weapon:shinkitsu_shrine")).orElseThrow();
+                require(shrine.getSize().getX()==47&&shrine.getSize().getZ()==47,"Shrine template unavailable without optional dependency");
+                LOGGER.info("NATIVE_SHRINE_NO_SLASHBLADE_PASS: optional mod absent, template loads without external class linkage");
+            }
             verifyWorldTransfer(context.getLevel());
             verifyChannelLifecycle(context.getLevel());
             verifyUltimateBaubles(context.getLevel());

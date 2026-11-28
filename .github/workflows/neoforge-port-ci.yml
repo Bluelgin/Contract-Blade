@@ -38,6 +38,11 @@ jobs:
       - name: Verify isolated dedicated server and actual clean restart
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: python3 tools/porting/smoke_server.py
+      - name: Verify optional SlashBlade shrine and White Fox acquisition
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          CONTRACT_PORT_SLASHBLADE: '1'
+        run: python3 tools/porting/smoke_server.py
       - name: Upload diagnostics (NEVER publish as a gameplay release)
         if: always()
         uses: actions/upload-artifact@v4
@@ -65,5 +70,7 @@ jobs:
           path: |
             run/native-gameplay-ci-server/logs/
             run/native-gameplay-ci-server/crash-reports/
+            run/native-shrine-ci-server/logs/
+            run/native-shrine-ci-server/crash-reports/
           retention-days: 7
           if-no-files-found: warn

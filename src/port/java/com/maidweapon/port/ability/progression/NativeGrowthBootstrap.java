@@ -15,8 +15,8 @@ public final class NativeGrowthBootstrap {
         return channels!=null&&channels.selectedIntrinsic().filter(r->r.toString().equals(id)).isPresent();
     }
     public static void register(){
-        // Deliberately deny production routes until their actual victory/original-home/awakening
-        // providers are migrated. Datapacks cannot turn these into authorization.
+        // White Fox requires the server-owned original-home ledger. Black and red remain denied.
+        // Datapacks cannot turn growth definitions into authorization.
         ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")||com.maidweapon.port.fox.shrine.NativeShrineOffering.originalHome(p,s)),WhiteFoxBlessingGrowth.FEATURES,
             WhiteFoxBlessingGrowth.PARAMETERS,WhiteFoxBlessingGrowth.fallback());
         ContractAbilityRegistry.register(BlackFoxSwordCoreGrowth.ABILITY,(p,s)->false,BlackFoxSwordCoreGrowth.FEATURES,

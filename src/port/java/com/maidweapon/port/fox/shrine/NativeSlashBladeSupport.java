@@ -15,6 +15,7 @@ public final class NativeSlashBladeSupport {
     public static boolean isStand(Entity entity){return loaded()&&Api.isStand(entity);}
     public static int kills(ItemStack stack){return loaded()?Api.kills(stack):0;}
     public static ItemStack newWhite(RegistryAccess registries){return loaded()?Api.newWhite(registries):ItemStack.EMPTY;}
+    static void fixtureKills(ItemStack stack,int kills){if(!loaded())throw new IllegalStateException("SlashBlade missing");Api.fixtureKills(stack,kills);}
     public static void registerOptional(){if(loaded())Api.register();}
 
     private static final class Api {
@@ -37,6 +38,9 @@ public final class NativeSlashBladeSupport {
             if(definition==null)return ItemStack.EMPTY;
             var blade=definition.getBlade(registries);
             return isWhite(blade)?blade:ItemStack.EMPTY;
+        }
+        static void fixtureKills(ItemStack stack,int kills){
+            mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(stack).orElseThrow().setKillCount(kills);
         }
         static void register(){
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,Api::attack);

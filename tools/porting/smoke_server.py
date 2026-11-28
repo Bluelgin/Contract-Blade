@@ -13,7 +13,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WORLD = ROOT / "run" / "native-gameplay-ci-server"
+SHRINE = os.environ.get("CONTRACT_PORT_SLASHBLADE") == "1"
+WORLD = ROOT / "run" / ("native-shrine-ci-server" if SHRINE else "native-gameplay-ci-server")
 WORLD.mkdir(parents=True, exist_ok=True)
 # Keep RCON on the local disposable CI server; never expose or log credentials.
 with socket.socket() as reserved:
@@ -82,7 +83,10 @@ def rcon_command(command):
 def boot_and_verify(command, markers):
     output = queue.Queue()
     print(f"Launching isolated NeoForge + TLM: {command}", flush=True)
-    proc = subprocess.Popen(["./gradlew", "--no-daemon", "runServer", "-PnativeServerDirectory=run/native-gameplay-ci-server"], cwd=ROOT,
+    args = ["./gradlew", "--no-daemon", "runServer", f"-PnativeServerDirectory={WORLD.relative_to(ROOT)}"]
+    if SHRINE:
+        args += ["-PnativeSlashBlade", "-PnativeShrineVerification"]
+    proc = subprocess.Popen(args, cwd=ROOT,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, bufsize=1, start_new_session=True)
 
@@ -128,7 +132,7 @@ def boot_and_verify(command, markers):
                 continue
             if line is None:
                 break
-            if "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line:
+            if "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line or "NATIVE_SHRINE_FAIL" in line:
                 raise RuntimeError("Native verification failed")
             missing = {marker for marker in missing if marker not in line}
         if missing:
@@ -154,12 +158,17 @@ def boot_and_verify(command, markers):
                 except ProcessLookupError:
                     pass
 
+if SHRINE:
+    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS"})
+    sys.exit(0)
+
 boot_and_verify("contractportverify", {
     "PORT_NATIVE_TLM_ROUNDTRIP_PASS",
     "PORT_NATIVE_TLM_WORLD_TRANSFER_PASS",
     "PORT_NATIVE_CHANNEL_LIFECYCLE_PASS",
     "PORT_NATIVE_ULTIMATE_BAUBLES_PASS",
     "PORT_NATIVE_PLAYER_CARRIER_PASS", "NATIVE_FORMAL_ALTAR_PASS", "NATIVE_CONFIGURATION_PASS", "NATIVE_PROJECTION_PASS", "NATIVE_GUARD_PASS",
+    "NATIVE_EMBLEM_PASS", "NATIVE_SHRINE_NO_SLASHBLADE_PASS",
     "PORT_NATIVE_RESTART_FIXTURE_PREPARED",
 })
 boot_and_verify("contractportverifyrestart", {"PORT_NATIVE_RESTART_PASS"})
