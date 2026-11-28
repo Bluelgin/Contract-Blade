@@ -90,6 +90,7 @@ public final class NativeShrineVerification {
             NativePurifyingEdgeVerification.run(p,stranger,blade,donor);
             NativeWhiteFoxTransferVerification.run(p,stranger,blade);
             com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
+            com.maidweapon.port.fox.challenge.NativeBlackComboVerification.run(level.getServer());
             com.mojang.logging.LogUtils.getLogger().info("NATIVE_SHRINE_PASS: nine clipped chunks, one real native stand, kill threshold, cake, foreign claim, stand attack, original home, white route, native TLM manifest/recall");
             return 1;
         }catch(Throwable failure){
