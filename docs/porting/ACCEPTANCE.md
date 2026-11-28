@@ -32,11 +32,12 @@ Unchecked = NOT demonstrated by source presence. Do not publish the probe.
 - [ ] Soul talisman, broken sword, emergency recovery
 - [ ] Unauthorized clients cannot mutate contracts
 
-## M3: feature parity
+## M3: in-scope feature parity
 - [ ] Native resonance unit + server integration on current head (payment, owner, duplicate attempt, live/stored balance continuity)
 - [ ] Native resonance tick, progression, config, oath/waiver, events, HUD and old pool migration
 - [ ] Resonance, oath, projection, mastery
-- [ ] White Fox, Black Fox and Akatsuki
+- [ ] White Fox and Black Fox
+- Akatsuki / its soul-core and damage-debt chain / Blade Tetra integration: **Deferred** by owner decision, not a launch gate. Forge behavior and shared growth data retained. See COMPATIBILITY_1_21_1.md.
 - [ ] Manka and independent ability systems
 - [ ] Interiors, shrines, recipes, models, language and rendering
 - [ ] Optional mods tested or safely unsupported
