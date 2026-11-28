@@ -139,5 +139,20 @@ public final class NativeChannelService {
             return true;
         }catch(java.io.IOException|RuntimeException rejected){return false;}
     }
+    /** Client choice is a pair of opaque tickets, never an origin ID or a new reference.
+     * Revalidate the whole carrier and reject stale screen selections.
+     */
+    public static boolean selectByTicket(MinecraftServer server,UUID owner,ItemStack stack,UUID expected,UUID target) {
+        if(expected==null||target==null||expected.equals(target)||!valid(server,owner,stack))return false;
+        var channels=stack.get(PortDataTypes.CONTRACT_CHANNELS.get());
+        if(channels==null)return false;
+        var current=selected(server,owner,stack);
+        if(current==null||!expected.equals(current.ticket()))return false;
+        if(channels.external().filter(r->target.equals(r.ticket())).isPresent())
+            return select(server,owner,stack,Optional.empty());
+        for(var channel:channels.intrinsic())
+            if(target.equals(channel.reference().ticket()))return select(server,owner,stack,Optional.of(channel.id()));
+        return false;
+    }
     private NativeChannelService(){}
 }

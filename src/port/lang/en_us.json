@@ -24,5 +24,15 @@
   "button.maid_weapon.inject": "Bind",
   "button.maid_weapon.extract": "Extract",
   "gui.maid_weapon.film_recipe": "Weapon + soul spell",
-  "maid_weapon.native.tip.projection": "Projection · Cannot be taken or bound."
+  "maid_weapon.native.tip.projection": "Projection · Cannot be taken or bound.",
+  "key.maid_weapon.select_channel": "Select contract channel",
+  "maid_weapon.native.channel.title": "Contract channels",
+  "maid_weapon.native.channel.tip": "Select channel: %s",
+  "maid_weapon.native.channel.external": "Ordinary contract",
+  "maid_weapon.native.channel.intrinsic": "Spirit: %s",
+  "maid_weapon.native.channel.current": "%s (selected)",
+  "maid_weapon.native.channel.changed": "Contract channel changed.",
+  "maid_weapon.native.channel.denied": "Cannot switch. Recall your maid and reopen the selection.",
+  "maid_weapon.native.channel.hint": "Recall the current maid before switching.",
+  "maid_weapon.native.channel.page": "%s / %s"
 }

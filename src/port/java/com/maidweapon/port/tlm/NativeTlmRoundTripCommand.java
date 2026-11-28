@@ -294,6 +294,7 @@ public final class NativeTlmRoundTripCommand {
             require(entries.size()==2&&entries.stream().anyMatch(e->e.live()!=null)&&entries.stream().anyMatch(e->e.live()==null),"Live and dormant recovery entries not resolved independently");
             require(NativeResonanceService.recoverLive(server,OWNER,a,5)==880,"Live resonance recovery failed");
             require(!NativeChannelService.select(server,OWNER,carrier,java.util.Optional.of(spiritId)),"Switched while live");
+            require(!NativeChannelService.selectByTicket(server,OWNER,carrier,NativeChannelService.displayReference(carrier).ticket(),intrinsic.ticket()),"UI switched while live");
             require(PortContractLifecycleTrial.manifest(level,pos,OWNER,stale)==null,"Duplicate channel spawned");
             require(!PortContractLifecycleTrial.capture(level,a,OWNER,"ProbeOwner",new ItemStack(ProbeItems.CONTRACT_CARRIER.get())),
                 "Empty carrier stole live channel lease");
@@ -302,7 +303,12 @@ public final class NativeTlmRoundTripCommand {
             require(NativeChannelService.selected(server,OWNER,stale)==null,"Old copied channel remained authorized");
             require(NativeChannelService.recoveryEntries(server,OWNER,stale).isEmpty(),"Stale channel recovered resources");
             require(NativeChannelService.selectedLive(server,OWNER,stale)==null,"Old copied channel retained live authority");
-            require(NativeChannelService.cycle(server,OWNER,carrier),"Intrinsic channel selection failed");
+            var current=NativeChannelService.displayReference(carrier);
+            require(!NativeChannelService.selectByTicket(server,OWNER,carrier,UUID.randomUUID(),intrinsic.ticket()),"Stale UI selection accepted");
+            require(!NativeChannelService.selectByTicket(server,UUID.randomUUID(),carrier,current.ticket(),intrinsic.ticket()),"Foreign UI selection accepted");
+            require(!NativeChannelService.selectByTicket(server,OWNER,carrier,current.ticket(),UUID.randomUUID()),"Unknown UI target accepted");
+            require(NativeChannelService.selectByTicket(server,OWNER,carrier,current.ticket(),intrinsic.ticket()),"Ticket-bound UI selection failed");
+            require(!NativeChannelService.selectByTicket(server,OWNER,carrier,current.ticket(),intrinsic.ticket()),"Old screen replay accepted");
             require(NativeResonanceService.currentStored(server,OWNER,carrier)==1000,"Intrinsic pool not independent");
             b=PortContractLifecycleTrial.manifest(level,pos.above(),OWNER,carrier);
             require(b!=null&&bu.equals(b.getUUID()),"Intrinsic fixture manifestation failed");

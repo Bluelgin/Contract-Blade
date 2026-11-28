@@ -21,5 +21,15 @@
   "key.categories.maid_weapon": "契约之刃",
   "maid_weapon.native.mastery.upgraded": "契约熟练度已升至 %s 级",
   "maid_weapon.native.tip.transfer": "在契约缔结台使用魂符可迁移普通女仆契约。",
-  "maid_weapon.native.tip.projection": "装备投影 · 无法取出或用于缔结契约。"
+  "maid_weapon.native.tip.projection": "装备投影 · 无法取出或用于缔结契约。",
+  "key.maid_weapon.select_channel": "选择契约通道",
+  "maid_weapon.native.channel.title": "契约通道",
+  "maid_weapon.native.channel.tip": "选择通道：%s",
+  "maid_weapon.native.channel.external": "普通女仆契约",
+  "maid_weapon.native.channel.intrinsic": "剑灵：%s",
+  "maid_weapon.native.channel.current": "%s（当前）",
+  "maid_weapon.native.channel.changed": "契约通道已切换。",
+  "maid_weapon.native.channel.denied": "无法切换，请先归刃并重新打开选择界面。",
+  "maid_weapon.native.channel.hint": "切换前请先将当前女仆归刃。",
+  "maid_weapon.native.channel.page": "%s / %s"
 }

@@ -29,6 +29,10 @@ public final class NativeSimpleTooltips {
             var status=viewer==null?null:com.maidweapon.port.network.PortStatusNetwork.cached(viewer);
             if(status!=null&&status.authorized()&&ref.ticket().equals(status.ticket())&&viewer.getUUID().equals(ref.owner()))
                 line(event.getToolTip(),status.manifested()?"maid_weapon.tooltip.recall_companion":"maid_weapon.tooltip.call_companion",ContractCompanionKeys.CALL.getTranslatedKeyMessage());
+            var channels=stack.get(com.maidweapon.port.init.PortDataTypes.CONTRACT_CHANNELS.get());
+            if(viewer!=null&&viewer.getUUID().equals(ref.owner())&&channels!=null
+                &&channels.intrinsic().size()+(channels.external().isPresent()?1:0)>1)
+                line(event.getToolTip(),"maid_weapon.native.channel.tip",ContractCompanionKeys.CHANNELS.getTranslatedKeyMessage());
             return;
         }
         String lore;Consumer<List<Component>> details;

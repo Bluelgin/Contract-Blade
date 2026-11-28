@@ -19,6 +19,26 @@ public final class NativeCompanionNetwork {
         public static final StreamCodec<ByteBuf,Call> CODEC=StreamCodec.of((buffer,value)->{},buffer->new Call());
         @Override public Type<Call> type(){return TYPE;}
     }
+    public record SelectChannel(java.util.UUID expected,java.util.UUID target) implements CustomPacketPayload {
+        public static final Type<SelectChannel> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(ContractBladeMod.ID,"select_channel"));
+        public static final StreamCodec<ByteBuf,SelectChannel> CODEC=StreamCodec.of((b,v)->{
+            b.writeLong(v.expected.getMostSignificantBits());b.writeLong(v.expected.getLeastSignificantBits());
+            b.writeLong(v.target.getMostSignificantBits());b.writeLong(v.target.getLeastSignificantBits());
+        },b->new SelectChannel(new java.util.UUID(b.readLong(),b.readLong()),new java.util.UUID(b.readLong(),b.readLong())));
+        @Override public Type<SelectChannel> type(){return TYPE;}
+    }
+    private static void select(ServerPlayer player,SelectChannel packet){
+        var server=player.getServer();
+        if(server==null||!server.isSameThread()||!player.isAlive()||player.isSpectator()
+            ||player.containerMenu!=player.inventoryMenu)return;
+        var carrier=player.getMainHandItem();
+        if(!(carrier.getItem() instanceof com.maidweapon.port.item.NativeContractSwordItem))return;
+        boolean success=!com.maidweapon.port.oath.NativeOathService.active(player)
+            &&com.maidweapon.port.storage.NativeChannelService.selectByTicket(server,player.getUUID(),carrier,packet.expected(),packet.target());
+        if(success)player.getInventory().setChanged();
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(success?
+            "maid_weapon.native.channel.changed":"maid_weapon.native.channel.denied"),true);
+    }
     private static final Map<ServerPlayer,Long> LAST_CALL=new WeakHashMap<>();
     private static synchronized boolean accept(ServerPlayer player){
         long now=System.nanoTime();Long previous=LAST_CALL.get(player);
@@ -26,7 +46,11 @@ public final class NativeCompanionNetwork {
         LAST_CALL.put(player,now);return true;
     }
     public static void register(RegisterPayloadHandlersEvent event){
-        event.registrar("2").executesOn(HandlerThread.NETWORK).playToServer(Call.TYPE,Call.CODEC,(packet,context)->{
+        var registrar=event.registrar("3").executesOn(HandlerThread.NETWORK);
+        registrar.playToServer(SelectChannel.TYPE,SelectChannel.CODEC,(packet,context)->{
+            if(context.player() instanceof ServerPlayer player&&accept(player))context.enqueueWork(()->select(player,packet));
+        });
+        registrar.playToServer(Call.TYPE,Call.CODEC,(packet,context)->{
             if(context.player() instanceof ServerPlayer player&&accept(player))
                 context.enqueueWork(()->NativeCompanionService.toggle(player));
         });

@@ -13,7 +13,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 契约缔结台及 GUI | `init/ModBlocks`, `ModMenus`, 配方序列化器与 shrine 模块 | **部分**；正式 `maid_weapon:maid_injector` block/menu/recipe 与原四槽 GUI 已接入；真实客户端已缔结，原生服务端覆盖迁居/重绑；剑灵特殊注入仍缺 |
 | 普通女仆捕获/显现/归刃 | `system/contract/ContractLifecycleService` | **部分**；正式武器配方→TLM 原生魂符捕获→契约台→基础交互早期已实机；当前恢复原 `]` 显现/32 格内归刃，右键交给 TLM GUI；原生夹具覆盖身份、物品与余额；完整异常恢复仍缺 |
 | UUID、主人与账本权威 | `ContractCarrierData`, `ContractRecoveryJournal` | **部分**；`storage/NativeContractStore`、组件/附件/日志已通过原生生命周期、旧票拒绝与正常重启夹具；完整异常退出/多世界/正式入口验收未完 |
-| 多契约通道 | `ContractChannelStorage`, `IntrinsicSpiritOriginData` | **部分**；`NativeChannelService` 支持封存选择和开发物品循环；显现中拒绝切换，缺正式 UI |
+| 多契约通道 | `ContractChannelStorage`, `IntrinsicSpiritOriginData` | **部分**；`NativeChannelService` 支持封存选择和开发物品循环；显现中拒绝切换，正式契约剑已接入可改键 `[` 的分页选择界面、当前/目标票据绑定和服务端全封存校验；新增负向夹具待当前 HEAD CI，尚无真实客户端截图 |
 | 内置剑灵来源 | `IntrinsicSpiritOriginData`、白狐/黑狐祭坛获得路径 | **部分**；确定性 grant 账本与开发预设；水晶不是正式获得方式 |
 | 解绑/重新绑定/魂符迁居 | `ContractInteractionService`, transfer 服务 | **部分**；普通契约由正式契约台导出原生魂符、旋转票据、重绑、正常释放/再次原生捕获已执行服务端负向夹具；内置剑灵迁居仍缺 |
 | 紧急恢复/遗失武器/女仆重生 | `ContractAnomalyRecoveryService`, `ContractCarrierLossService`, rebirth 服务 | **部分**；诊断、检查点、已加载实体协调；未确认状态保持隔离，尚无完整恢复玩法 |
@@ -28,7 +28,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 无尽契约饰品与槽权限 | `ContractBaubleEffects`、TLM 原生槽注册 | **部分**；正式 `endless_contract`/`oath_ring` 已绑定真实 TLM 权限；原生配置和槽判定已有夹具；三种投影前置已接入；全部祭坛合成及可选投影适配仍缺，不能宣称正常获得闭环 |
 | 配置数值兼容 | `MaidWeaponConfig`, `ContractRulesConfig`、各专用 config | **部分**；三份原版声明配置已适配 NeoForge；共鸣上限/单位/恢复、击杀奖励/成长定制、oath 燃烧/反噬与快照限制使用加载值，原生自定义配置夹具通过；其余配置及调用方仍缺 |
 | 成长等级/技能数据重载 | `ContractMasteryData`, ability registry/reload | **部分**；`NativeMasteryData`, typed progression、bounded JSON reload；三份共享成长数据不等于三套技能执行器 |
-| 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；开发 oath/endless 饰品；正式护主结已接入并验证核心执行；同契之证正式 ID、祭坛配方转换、原生饰品权限与普通契约剑近战增伤已接线；按原版成长/好感配置、归刃票据及同目标窗口计算，不消耗共鸣；本增量新增单测/原生受击回归，当前 HEAD 尚待 CI；远程、可选联动及 Boss 适配仍缺 |
+| 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；开发 oath/endless 饰品；正式护主结已接入并验证核心执行；同契之证正式 ID、祭坛配方转换、原生饰品权限与普通契约剑近战增伤已接线；按原版成长/好感配置、归刃票据及同目标窗口计算，不消耗共鸣；本增量新增单测/原生受击回归在 bace48b CI 46155476252 已通过；远程、可选联动及 Boss 适配仍缺 |
 | O 键完全显现/燃烧/休整/反噬 | `system/oath` 与客户端按键/同步 | **部分**；`NativeOathService`, `NativeOathData`, O 键 payload 存在；默认 O 激活/燃烧/再次 O 结束、期间 ] 不召回已真实客户端执行；完整演出、剑灵联动、多女仆与耗尽反噬实机仍缺 |
 | 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **未移植**正式获得；临时 white crystal 仅用于夹具 |
 | 白狐守护/净化/治疗/护盾/机动 | `WhiteFoxBlessingService` 与成长数据 | **部分**；`fox/NativeWhiteFoxService` 有真实执行；仍缺完整演出、原生验收与阶段区别核对 |
