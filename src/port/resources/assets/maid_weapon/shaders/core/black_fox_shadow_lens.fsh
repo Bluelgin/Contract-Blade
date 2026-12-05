@@ -3,7 +3,11 @@ uniform sampler2D Scene;
 uniform sampler2D SceneDepth;
 uniform sampler2D Weave;
 uniform sampler2D Firmament;
+uniform sampler2D InkBrush;
 uniform vec3 SkyBeat;
+uniform vec3 InkAnchor;
+uniform vec4 InkPose;
+uniform vec3 InkCut;
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
 uniform vec3 Normal;
@@ -70,6 +74,48 @@ vec3 sampleBehind(vec2 src, vec3 unbent) {
     // Don't pull the silhouette of a close character across distant architecture.
     if(texture(SceneDepth,src).r < .982) return unbent;
     return texture(Scene,src).rgb;
+}
+vec4 dryBrush(vec2 q) {
+    if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,vec2(1.)))) return vec4(0.);
+    vec4 paint=texture(InkBrush,q);
+    vec2 edge=min(q,1.-q);
+    paint.a*=smoothstep(.0,.038,min(edge.x,edge.y));
+    return paint;
+}
+vec3 stampInk(vec3 original,vec3 ray,float limit) {
+    if(InkPose.z<.001)return original;
+    float toward=dot(ray,Normal);
+    if(abs(toward)<.034)return original;
+    float d=dot(InkAnchor,Normal)/toward;
+    if(d<2.7 || d>limit+.32)return original;
+    vec3 p=ray*d-InkAnchor;
+    vec2 k=vec2(dot(p,vec3(Normal.z,0.,-Normal.x)),p.y);
+    float cr=cos(InkPose.w),sr=sin(InkPose.w);
+    vec2 local=vec2(cr*k.x+sr*k.y,-sr*k.x+cr*k.y);
+    vec2 q=vec2(.5+local.x/InkPose.x*InkCut.z,.5-local.y/InkPose.y);
+    vec4 mainPaint=dryBrush(q);
+    vec3 color=original;
+    if(InkCut.y>.008) {
+        // The two traces start at different times and shear independently, rather than outline the same card.
+        vec2 r=q+vec2(-.15,.14)+(q.y-.5)*vec2(.24,-.045);
+        vec4 trailing=dryBrush(r);
+        float grain=texture(Weave,fract(q*vec2(1.7,1.3)+ImpulseSeed)).g;
+        color=mix(color,mix(vec3(.085,.028,.089),trailing.rgb,.28),
+                  trailing.a*InkCut.y*smoothstep(.27,.72,grain)*.76);
+        if(InkCut.y>.32) {
+            vec4 rising=dryBrush(q+vec2(.18,-.10)+(q.x-.4)*vec2(.095,.21));
+            color=mix(color,rising.rgb*vec3(.59,.48,.66),rising.a*InkCut.y*.36);
+        }
+    }
+    if(mainPaint.a>.001) {
+        float amount=mainPaint.a*InkPose.z;
+        // The high-contrast drawing is local to the ink silhouette and never a full-screen strobe.
+        float white=smoothstep(.12,.79,max(mainPaint.r,max(mainPaint.g,mainPaint.b)));
+        vec3 paper=mix(vec3(.013,.010,.021),vec3(.83,.72,.58),white);
+        vec3 paint=mix(mainPaint.rgb,paper,InkCut.x);
+        color=mix(color,paint,amount);
+    }
+    return color;
 }
 void main(){
     vec2 ndc=uv*2-1;
@@ -147,5 +193,5 @@ void main(){
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }
-    fragColor=vec4(color,1);
+    fragColor=vec4(stampInk(color,ray,limit),1);
 }

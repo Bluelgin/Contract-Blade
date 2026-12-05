@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL30;
 final class BlackFoxShadowLens {
     private static final ResourceLocation WEAVE=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
     private static final ResourceLocation FIRMAMENT=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_ink_firmament.png");
+    private static final ResourceLocation INK=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_ink_impact.png");
     private static ShaderInstance shader;
     private static TextureTarget copy;
     private static boolean failed;
@@ -31,7 +32,8 @@ final class BlackFoxShadowLens {
         }
     }
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
-                     float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky) {
+                     float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
+                     BlackFoxImpactPose pose,Vec3 inkOrigin,float handed) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -55,6 +57,10 @@ final class BlackFoxShadowLens {
             shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             shader.setSampler("Firmament",mc.getTextureManager().getTexture(FIRMAMENT).getId());
             shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
+            if(pose.opacity()>.0001f) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
+            shader.safeGetUniform("InkAnchor").set((float)inkOrigin.x,(float)inkOrigin.y,(float)inkOrigin.z);
+            shader.safeGetUniform("InkPose").set(pose.width(),pose.spanY(),pose.opacity(),pose.roll()*handed);
+            shader.safeGetUniform("InkCut").set(pose.contrast()*distortion,pose.echo(),handed);
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
             shader.safeGetUniform("Distortion").set(distortion);

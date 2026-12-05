@@ -59,8 +59,12 @@ public final class BlackFoxShadowVisual {
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long impulse=cast(basin,fox.shadowStartedAt());
         var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
+        var impact=BlackFoxImpactPose.at(stage,age);
+        float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
+        Vec3 ink=fox.shadowCenter().add(-Math.sin(yaw)*impact.forward(),impact.height(),Math.cos(yaw)*impact.forward())
+                .add(Math.cos(yaw)*impact.lateral()*handed,0,Math.sin(yaw)*impact.lateral()*handed).subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky);
+                basin,impulse,sky,impact,ink,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -179,7 +183,6 @@ public final class BlackFoxShadowVisual {
                         4+grain(scatter,33+i)*18,3+grain(scatter,91+i)*6,12,t+i*12,
                         .36*build*veil*(.45+.55*smooth(24,55,t)));
             if(after>=-12 && after<=45) {
-                jaws(map,after,t,scatter);
                 for(int i=0;i<10;i++) {
                     double localBeat=after-2-grain(scatter,104+i)*14;
                     if(localBeat<0) continue;
@@ -225,83 +228,6 @@ public final class BlackFoxShadowVisual {
             m.tri(center-w*.62,y+.38,back+l*.22,center-w*.15,h+.79,back-l*.21,center+w*.77,y+.28,back+l*.71,
                     LILAC,0,a*.42,0);
         }
-    }
-    private static void jaws(Mesh mesh,double time,double clock,long seed) {
-        double held=.08+.14*smooth(-12,-4,time);
-        double visible=time<0 ? .62*smooth(-12,-4,time) : (1-smooth(15,41,time));
-        if(visible<.001)return;
-        int n=58;
-        for(int j=0;j<n;j++) {
-            double u=j*2.0/n-1,v=(j+1)*2.0/n-1;
-            double x=u*22.1,w=v*22.1;
-            double h0=jawHeight(u,time,held,seed),h1=jawHeight(v,time,held,seed);
-            double z0=jawDepth(u,time,seed),z1=jawDepth(v,time,seed);
-            double y0=.23+.36*tide(seed+92,u*5.3),y1=.23+.36*tide(seed+92,v*5.3);
-            mesh.quad(x,y0,z0,w,y1,z1,w,h1,z1+1.45,x,h0,z0+1.45,INK,.57*visible,.26*visible);
-            double flare=tide(seed+312,u*6.2+time*.045);
-            double lip=.11+.48*flare*flare;
-            if(flare>.35) mesh.quad(x,h0-lip,z0+1.38,w,h1-lip,z1+1.38,w,h1,z1+1.46,x,h0,z0+1.46,
-                    time<0 || flare<.57 ? VIOLET : LILAC,(.27+.68*flare)*visible,.63*visible);
-            if(time>=0) {
-                double branch=1.2+3.2*tide(seed+76,u*4.6+clock*.019);
-                mesh.quad(x,h0-.18,z0+1.45,w,h1-.18,z1+1.45,
-                        w,h1+branch,z1+4.8,x,h0+branch,z0+4.8,PLUM,.39*visible,0);
-                if(grain(seed,901+j)>.91) {
-                    double chunk=.13+.35*grain(seed,422+j);
-                    double vy=h0+.47+Math.sin(j*.79+clock*.32)*2.2, vx=x+Math.sin(clock*.4+j)*.65;
-                    mesh.tri(vx-chunk,vy-chunk,z0+2.1,vx+chunk,vy,z0+3,
-                            vx,vy+chunk*1.55,z0+2.6,LILAC,.03*visible,.44*visible,.06*visible);
-                }
-            }
-        }
-        if(time<0)return;
-        // Long and short ink claws are hand-grouped around empty spaces, rather than a fence of triangles.
-        double[] lobes={-19,-14.7,-12.1,-5.7,-3.9,2.7,8.1,11.2,17.6,20.1};
-        for(int k=0;k<lobes.length;k++) {
-            double x=lobes[k]+1.65*(grain(seed,911+k)-.5),u=x/22.1;
-            double lag=grain(seed,781+k)*8.5;
-            if(time<lag) continue;
-            double rise=smooth(lag,lag+4,time);
-            double height=jawHeight(u,time,held,seed);
-            double z=jawDepth(u,time,seed)+.95;
-            double width=.44+1.36*grain(seed,109+k), curl=(grain(seed,349+k)-.5)*3.4;
-            double drop=(1.1+grain(seed,466+k)*5.2)*rise*(1-smooth(15,34,time));
-            for(int i=0;i<9;i++) {
-                double t=i/9.0,next=(i+1)/9.0;
-                double w=width*(1-t*t),end=width*(1-next*next);
-                double cx=x+t*t*curl,xx=x+next*next*curl;
-                double y=Math.max(.25,height-drop*t),yy=Math.max(.25,height-drop*next);
-                double zz=z-1.27*t*t,zn=z-1.27*next*next;
-                double a=visible*(.94-.51*t);
-                mesh.quad(cx-w,y,zz,cx+w,y,zz,xx+end,yy,zn,xx-end,yy,zn,NIGHT,a,.92*a);
-                if(grain(seed,217+k)>.3)mesh.quad(cx-w,y,zz-.025,cx-w+.26*w,y,zz-.025,
-                        xx-end+.26*end,yy,zn-.025,xx-end,yy,zn-.025,VIOLET,a*.73,a*.30);
-            }
-        }
-        for(int side:new int[]{-1,1}) {
-            double u=side*.32, cx=side*(6.7+.65*grain(seed,499+side));
-            double y=jawHeight(u,time,held,seed)*.64,z=jawDepth(u,time,seed)-.18;
-            double intensity=visible*smooth(side<0 ? 1:4,side<0 ? 7:10,time);
-            mesh.tri(cx-2.1,y+.36,z,cx+2.1,y+side*.25,z,cx+side*.3,y-.33,z-.35,GOLD,
-                    .10*intensity,.17*intensity,.91*intensity);
-            mesh.tri(cx-.35,y+.38,z,cx+.40,y+.33,z,cx,y-.32,z-.38,ICE,.7*intensity,.7*intensity,intensity);
-        }
-        for(int k=0;k<6;k++) {
-            double delay=grain(seed,702+k)*10;
-            double x=(grain(seed,684+k)-.5)*40;
-            if(time>=delay && time<31)
-                claw(new Mesh(mesh.b,mesh.point(x,0,MAW_SEAM+.3),mesh.yaw,0),time-delay,
-                        7+12*grain(seed,677+k),1.5+1.9*grain(seed,63+k),2.4,grain(seed,237+k)*4);
-        }
-    }
-    private static double jawDepth(double u,double time,long seed) {
-        return 2.3+5.3*(1-u*u)+4.7*(tide(seed+74,u*3.8+time*.033)-.5)
-                +9.5*(1-smooth(0,11,time));
-    }
-    private static double jawHeight(double u,double time,double held,long seed) {
-        double lag=tide(seed+144,u*3.0)*6.0;
-        double rise=time<0 ? held : (.23+.77*smooth(lag,lag+4.4,time))*(1-.68*smooth(5+lag,27+lag,time));
-        return .29+(4.7+4.55*Math.pow(1-Math.abs(u),.68)+2.55*(tide(seed,u*4.9)-.42))*rise;
     }
     private static void tails(Mesh mesh,double t,double power,boolean unbound) {
         int points=22;

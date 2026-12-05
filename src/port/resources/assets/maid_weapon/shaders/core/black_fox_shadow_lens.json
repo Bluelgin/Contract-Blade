@@ -13,6 +13,9 @@
     },
     {
       "name": "Firmament"
+    },
+    {
+      "name": "InkBrush"
     }
   ],
   "uniforms": [
@@ -135,6 +138,37 @@
         0.21,
         0,
         0
+      ]
+    },
+    {
+      "name": "InkAnchor",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "InkPose",
+      "type": "float",
+      "count": 4,
+      "values": [
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "InkCut",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        1
       ]
     }
   ]
