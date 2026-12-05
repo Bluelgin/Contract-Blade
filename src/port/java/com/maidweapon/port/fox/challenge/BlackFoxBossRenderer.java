@@ -45,6 +45,14 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
         float[] tint = spiritTint(entity != null && entity.phaseTwo(), entity != null
                 && entity.motion() == BlackFoxFight.Motion.DEFEATED,
                 entity == null ? 0 : entity.level().getGameTime() - entity.motionStartedAt() + partialTick);
+        boolean shadow = entity != null && entity.shadowMode();
+        if(shadow) {
+            float flash=entity.shadowPattern()==BlackFoxShadowPattern.RELEASE
+                    ? Math.max(0,1-entity.shadowAge(partialTick)/95f) : 1;
+            tint=new float[]{.94f,.91f,1f,flash};
+            // Local minimum light for model details only. The arena stays dark.
+            light=Math.max(light,net.minecraft.client.renderer.LightTexture.pack(11,8));
+        }
         RenderType spirit = bodyType();
         boolean dimension = entity != null && entity.skill() == BlackFoxFight.Skill.DIMENSION_STRIKE;
         float bodyAlpha = dimension ? BlackFoxDimensionTimeline.bodyAlpha(entity.skillAge(partialTick)) : 1;
@@ -54,7 +62,7 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
             stack.translate(0, -1.5 * (1-bodyAlpha), 0);
         super.render(model, entity, partialTick, spirit, stack, buffers, buffers.getBuffer(spirit), light, overlay,
                 red * tint[0], green * tint[1], blue * tint[2], alpha * tint[3] * bodyAlpha);
-        if (bodyAlpha > .5f) renderEquipment(model, entity, stack, buffers, light, partialTick);
+        if (!shadow && bodyAlpha > .5f) renderEquipment(model, entity, stack, buffers, light, partialTick);
         stack.popPose();
     }
     static RenderType bodyType() { return RenderType.entityTranslucent(BlackFoxBossResources.TEXTURE); }

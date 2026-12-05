@@ -25,7 +25,7 @@ public final class BlackFoxBossCompat{
         "black_fox_sword_core_visual",()->EntityType.Builder.of(BlackFoxSwordCoreVisualEntity::new,MobCategory.MISC)
             .sized(.2f,.2f).clientTrackingRange(12).updateInterval(2).noSave().noSummon().fireImmune()
             .build("maid_weapon:black_fox_sword_core_visual"));
-    public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();NativeBlackFoxSwordArt.register(bus);}
+    public static void register(IEventBus bus){TYPES.register(bus);BlackFoxShadowSound.EVENTS.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();NativeBlackFoxSwordArt.register(bus);}
     private static void attributes(EntityAttributeCreationEvent event) {
         // SlashBlade 2.2.1 reads this otherwise player-only attribute on every native B attack.
         event.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().add(Attributes.SWEEPING_DAMAGE_RATIO).build());
@@ -44,6 +44,7 @@ public final class BlackFoxBossCompat{
         if (BlackFoxEncounters.get(player) != null) return null;
         var boss=BOSS.get().create(player.serverLevel());if(boss==null)return null;
         boss.initialize(player,origin);
+        if(shrineTrial) boss.enableShadow();
         if(!player.serverLevel().addFreshEntity(boss))return null;
         try{if(BlackFoxEncounters.register(boss,player,shrineTrial))return boss;}
         catch(RuntimeException rejected){boss.discard();throw rejected;}
@@ -53,6 +54,11 @@ public final class BlackFoxBossCompat{
         if(!BlackFoxEncounters.registered(owner))return null;
         var e=CORE.get().create(owner.body().level());if(e==null)return null;
         e.initialize(owner);e.setPos(at);return owner.body().level().addFreshEntity(e)?e:null;
+    }
+    static BlackFoxCoreEntity spawnTether(BlackFoxCombatant owner,Vec3 at){
+        if(!BlackFoxEncounters.registered(owner))return null;
+        var e=CORE.get().create(owner.body().level()); if(e==null)return null;
+        e.initializeTether(owner); e.setPos(at); return owner.body().level().addFreshEntity(e)?e:null;
     }
     static BlackFoxCoreEntity spawnSeal(BlackFoxCombatant owner,Vec3 at,int slot){
         if(!BlackFoxEncounters.registered(owner))return null;

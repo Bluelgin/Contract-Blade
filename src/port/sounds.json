@@ -58,5 +58,35 @@
         "preload": true
       }
     ]
+  },
+  "black_fox.shadow.cue": {
+    "subtitle": "maid_weapon.fox.shadow.cue",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/trace",
+        "attenuation_distance": 38,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.snap": {
+    "subtitle": "maid_weapon.fox.shadow.snap",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/tear_three",
+        "attenuation_distance": 38,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.seal": {
+    "subtitle": "maid_weapon.fox.shadow.seal",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/stable",
+        "attenuation_distance": 38,
+        "preload": true
+      }
+    ]
   }
 }

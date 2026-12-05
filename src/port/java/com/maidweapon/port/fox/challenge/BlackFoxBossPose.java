@@ -90,6 +90,52 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
                 root.setPositionX(0); root.setPositionY(0); root.setPositionZ(0);
             }
         }
+        if (model != null && entity.shadowMode()) poseShadow(model.bones());
         return updated;
+    }
+
+    private void poseShadow(java.util.Map<String,com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoBone> bones) {
+        var p=entity.shadowPattern();
+        float partial=net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        var t=entity.shadowAge(partial);
+        double pull=0, twist=0, spread=0;
+        switch (p) {
+            case SWEEP -> { pull=ramp(0,18,t)*(1-ramp(24,38,t)); twist=pull*.92; spread=pull*.47; }
+            case SNARE -> { pull=ramp(0,20,t)*(1-ramp(32,54,t)); twist=pull*.31; spread=pull*.60; }
+            case MAW -> {
+                pull=ramp(0,32,t)*(1-ramp(54,84,t)); twist=pull*-.86;
+                spread=.22+1.03*ramp(0,45,t);
+            }
+            case UNBOUND -> { pull=ramp(7,27,t); spread=1.36*pull; twist=pull*.75; }
+            case TETHER -> { pull=.73; spread=.64; twist=-.32; }
+            case RELEASE -> { spread=.54*(1-ramp(9,48,t)); pull=.64*(1-ramp(0,56,t)); }
+            default -> spread=entity.shadowUnbound()?.36:.14;
+        }
+        double breath=Math.sin((entity.level().getGameTime()+partial)*.115);
+        if (p!=BlackFoxShadowPattern.IDLE) {
+            motion(bones,"UpperBody",-.26*pull,twist*.30,twist*.12);
+            motion(bones,"LeftArm",-.99*pull,twist*.17,-.18-.79*pull);
+            motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,twist*.54,.12+.62*pull);
+            motion(bones,"LeftForeArm",-.46*pull,0,.62*pull);
+            motion(bones,"RightForeArm",-.72*pull,0,-.46*pull);
+            motion(bones,"Head",.14*pull,twist*-.33,.06*breath*pull);
+        }
+        motion(bones,"Tail",-.35*spread+.09*breath,0,.045*breath);
+        motion(bones,"LeftSpirit_Tail",-.39*spread+.07*breath,-.57*spread,-.45*spread);
+        motion(bones,"RightSpirit_Tail",-.43*spread-.05*breath,.57*spread,.45*spread);
+        motion(bones,"Tail2",.13*spread,.12*breath,.06*breath);
+        motion(bones,"LeftSpirit_Tail2",.25*spread,-.19*spread,.09*breath);
+        motion(bones,"RightSpirit_Tail2",.25*spread,.19*spread,.09*breath);
+    }
+    private static double ramp(double a,double b,double t) {
+        double u=Math.clamp((t-a)/(b-a),0,1);
+        return u*u*(3-2*u);
+    }
+    private static void motion(java.util.Map<String,com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoBone> bones,
+                               String name,double x,double y,double z) {
+        var bone=bones.get(name);
+        if(bone==null)return;
+        var r=bone.geoBone().rotation();
+        bone.setRotation((float)(r.x+x),(float)(r.y+y),(float)(r.z+z));
     }
 }

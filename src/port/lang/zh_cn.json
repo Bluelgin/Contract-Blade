@@ -62,5 +62,15 @@
   "maid_weapon.fox.ritual.declined": "已拒绝黑狐试炼邀请。",
   "maid_weapon.fox.ritual.crossed": "已跨过裂缝。等队友一起通过，或退回裂缝前撤回准备。",
   "maid_weapon.fox.ritual.stable": "裂缝已经稳定。可以跨过去了。",
-  "maid_weapon.fox.ritual.too_early": "裂缝尚未稳定。退到裂缝前，等它稳住再跨。"
+  "maid_weapon.fox.ritual.too_early": "裂缝尚未稳定。退到裂缝前，等它稳住再跨。",
+  "maid_weapon.fox.shadow.stage.0": "试影",
+  "maid_weapon.fox.shadow.stage.1": "尾影失控",
+  "maid_weapon.fox.shadow.stage.2": "斩断影线",
+  "maid_weapon.fox.shadow.awake": "她举起空手，尾影却先动了。",
+  "maid_weapon.fox.shadow.unbound": "她抓不住自己的影子了。看脚下的边线！",
+  "maid_weapon.fox.shadow.tether": "斩断她身旁发亮的影线。",
+  "maid_weapon.fox.shadow.tether_name": "束缚黑狐的影线",
+  "maid_weapon.fox.shadow.cue": "尾影聚拢",
+  "maid_weapon.fox.shadow.snap": "狐影吞合",
+  "maid_weapon.fox.shadow.seal": "影线崩断"
 }

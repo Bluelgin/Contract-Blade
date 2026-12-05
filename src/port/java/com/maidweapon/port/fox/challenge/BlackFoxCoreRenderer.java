@@ -14,6 +14,7 @@ final class BlackFoxCoreRenderer extends EntityRenderer<BlackFoxCoreEntity> {
     }
     @Override public void render(BlackFoxCoreEntity core, float yaw, float partial, PoseStack stack,
                                  MultiBufferSource buffers, int light) {
+        if (core.shadowTether()) return; // Its visible knot is rendered with the shared depth-tested ink.
         if (core.isSeal()) {
             stack.pushPose(); stack.translate(0, .75, 0);
             var owner = core.level().getEntity(core.ownerId());

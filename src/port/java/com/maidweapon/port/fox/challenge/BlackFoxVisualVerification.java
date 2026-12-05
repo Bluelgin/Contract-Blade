@@ -10,6 +10,22 @@ final class BlackFoxVisualVerification {
     static void register(RegisterCommandsEvent event) {
         if (!Boolean.getBoolean("contractblade.shrineVerify")
                 || !Boolean.getBoolean("contractblade.hostClaimVerify")) return;
+        event.getDispatcher().register(Commands.literal("contractportshadowvisual")
+                .requires(source -> source.hasPermission(2) && Boolean.getBoolean("contractblade.shadowVisualVerify"))
+                .executes(context -> {
+                    var host=context.getSource().getPlayerOrException();
+                    if(!BlackFoxIntegratedClaimVerification.fixture(host)) return 0;
+                    var server=host.getServer(); var arena=server.getLevel(BlackFoxReturnPoint.ARENA);
+                    if(arena==null || BlackFoxEncounters.get(host)!=null) return 0;
+                    var origin=FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(host.getUUID()));
+                    FoxChallengeArena.build(arena,origin);
+                    host.teleportTo(arena,origin.getX()+.5,origin.getY()+1,origin.getZ()+3.5,0,0);
+                    var boss=BlackFoxBossCompat.spawn(host,origin);
+                    if(boss==null) return 0;
+                    boss.enableShadow();
+                    LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_VISUAL_READY");
+                    return 1;
+                }));
         event.getDispatcher().register(Commands.literal("contractportverifycorevisual")
                 .requires(source -> source.hasPermission(2)).executes(context -> {
                     var host = context.getSource().getPlayerOrException();

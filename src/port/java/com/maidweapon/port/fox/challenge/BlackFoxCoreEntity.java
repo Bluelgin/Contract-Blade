@@ -15,9 +15,17 @@ public final class BlackFoxCoreEntity extends Monster {
             net.minecraft.network.syncher.SynchedEntityData.defineId(BlackFoxCoreEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> OWNER_ID =
             net.minecraft.network.syncher.SynchedEntityData.defineId(BlackFoxCoreEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> TETHER =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(BlackFoxCoreEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private BlackFoxCombatant encounter;
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder); builder.define(SEAL_SLOT, -1); builder.define(OWNER_ID, -1);
+        super.defineSynchedData(builder); builder.define(SEAL_SLOT, -1); builder.define(OWNER_ID, -1); builder.define(TETHER,false);
+    }
+    public boolean shadowTether() { return entityData.get(TETHER); }
+    void initializeTether(BlackFoxCombatant owner) {
+        initialize(owner); entityData.set(OWNER_ID,owner.body().getId()); entityData.set(TETHER,true);
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(1); setHealth(1); setGlowingTag(false);
+        setCustomName(net.minecraft.network.chat.Component.translatable("maid_weapon.fox.shadow.tether_name"));
     }
     public int sealSlot() { return entityData.get(SEAL_SLOT); }
     public int ownerId() { return entityData.get(OWNER_ID); }

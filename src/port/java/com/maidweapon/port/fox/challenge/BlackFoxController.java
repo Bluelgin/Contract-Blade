@@ -44,6 +44,10 @@ public final class BlackFoxController {
         seals = new BlackFoxSealArray(actor);
     }
     public BlackFoxNativeCombo nativeCombo() { return nativeCombo; }
+    private BlackFoxShadowFight shadow() {
+        return actor instanceof BlackFoxBossEntity fox ? fox.shadowFight() : null;
+    }
+    boolean shadowMode() { return shadow()!=null; }
     public void damageAccepted() {
         fight.wakeFaster();
     }
@@ -70,6 +74,15 @@ public final class BlackFoxController {
     void hideBar(ServerPlayer player) { bar.removePlayer(player); }
     public void showBar(ServerPlayer player) { bar.addPlayer(player); updateBar(player, true); }
     private void updateBar(ServerPlayer player, boolean force) {
+        if (shadowMode()) {
+            int style = corruption.finalStand() ? 2 : shadow().unbound() ? 1 : 0;
+            if (force || displayedStyle != style) {
+                displayedStyle=style;
+                bar.setName(Component.translatable("entity.maid_weapon.black_fox_boss")
+                        .append("  ·  ").append(Component.translatable("maid_weapon.fox.shadow.stage."+style)));
+            }
+            return;
+        }
         int style = fight.offBalance() ? 2 : fight.phaseTwo() ? 1 : 0;
         int marks = fight.offBalance() ? BlackFoxBalance.REQUIRED : balance.progress();
         int remaining = seals.remaining();
@@ -84,6 +97,7 @@ public final class BlackFoxController {
     }
     public BlackFoxCorruption corruption() { return corruption; }
     public float damageTaken(float amount) {
+        if (shadowMode()) return shadow().recovering() ? amount : amount*.65f;
         return fight.phaseTwo() && fight.skill() != BlackFoxFight.Skill.STAGGER ? amount * .7f : amount;
     }
     public boolean protects(ServerPlayer player) {
@@ -105,6 +119,16 @@ public final class BlackFoxController {
         if (fight.skill() == BlackFoxFight.Skill.DEFEATED) {
             boss().setDeltaMovement(Vec3.ZERO); fight.advance(); synchronize();
             if (fight.finished()) BlackFoxEncounters.retire(actor);
+            return;
+        }
+        if (shadowMode()) {
+            fight.advance();
+            if (corruption.finalStand()) corruption.tickShadowTether();
+            else shadow().tick(player);
+            bar.setProgress(corruption.finalStand() ? 0 : Math.max(0,boss().getHealth()/boss().getMaxHealth()));
+            updateBar(player,false);
+            synchronize();
+            actions.clamp();
             return;
         }
         if (!engaged) {
@@ -147,6 +171,7 @@ public final class BlackFoxController {
         return actions.parryProjectile(player, incoming);
     }
     public boolean intercept(DamageSource source) {
+        if(shadowMode()) return corruption.finalStand() || shadow().blocks();
         if(corruption.finalStand()) return true;
         if (seals.active()) {
             if (boss().level().getGameTime() - blockedFeedback >= 8 && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
@@ -183,15 +208,24 @@ public final class BlackFoxController {
     private void lastStand() {
         if(corruption.finalStand() || fight.skill()==BlackFoxFight.Skill.DEFEATED) return;
         seals.close(); balance.clear(); phaseOne.close(); nativeCombo.stop();
-        if(!fight.phaseTwo()) { fight.beginFinalStand(); corruption.begin(); }
+        if(!fight.phaseTwo()) {
+            fight.beginFinalStand();
+            if (!shadowMode()) corruption.begin();
+        }
         // Keep the body alive internally while presenting its combat health as exhausted.
         boss().setHealth(1); bar.setProgress(0);
         var target=player();
-        if(target!=null) corruption.startUltimate(target);
+        if(target!=null) {
+            if (shadowMode()) {
+                shadow().phase(BlackFoxShadowPattern.TETHER);
+                corruption.startShadowTether();
+            } else corruption.startUltimate(target);
+        }
     }
     void finishDefeat() {
         if (fight.skill() == BlackFoxFight.Skill.DEFEATED) return;
         fight.start(BlackFoxFight.Skill.DEFEATED);
+        if (shadowMode()) shadow().phase(BlackFoxShadowPattern.RELEASE);
         seals.close();
         phaseOne.close();
         corruption.close();
@@ -205,6 +239,12 @@ public final class BlackFoxController {
         BlackFoxEffects.tell(boss(), true); synchronize();
     }
     private void synchronize() {
+        if (shadowMode()) {
+            actor.sync(fight.skill()==BlackFoxFight.Skill.DEFEATED ? BlackFoxFight.Motion.DEFEATED
+                    : boss().getDeltaMovement().horizontalDistance()>.05 ? BlackFoxFight.Motion.WALK
+                    : BlackFoxFight.Motion.READY, shadow().unbound());
+            return;
+        }
         var motion = fight.nativeComboSkill() ? nativeCombo.motion()
                 : fight.skill() == BlackFoxFight.Skill.APPROACH && engaged
                 && boss().getDeltaMovement().horizontalDistance() > .05 ? BlackFoxFight.Motion.WALK : fight.motion();

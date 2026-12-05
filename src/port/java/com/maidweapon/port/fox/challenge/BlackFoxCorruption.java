@@ -160,6 +160,26 @@ public final class BlackFoxCorruption {
         player.displayClientMessage(Component.translatable("maid_weapon.fox.boss.core"), true);
         actor.body().playSound(SoundEvents.WITHER_SPAWN, .6f, .6f);
     }
+    void startShadowTether() {
+        if(finalStand) return;
+        finalStand=true; clearHazards(); fight.start(BlackFoxFight.Skill.DOOM);
+        actor.body().setDeltaMovement(Vec3.ZERO);
+        spawnShadowTether();
+        for (var member:BlackFoxEncounters.members(actor))
+            member.displayClientMessage(Component.translatable("maid_weapon.fox.shadow.tether"),true);
+    }
+    private void spawnShadowTether() {
+        double yaw = Math.toRadians(actor.body().getYRot());
+        var offset = new Vec3(Math.cos(yaw)*1.75, .35, Math.sin(yaw)*1.75);
+        var at = actor.body().position().add(offset);
+        var local=at.subtract(center());
+        if (Math.abs(local.x)>22.5 || Math.abs(local.z)>22.5) at=actor.body().position().add(offset.scale(-1)).add(0,.7,0);
+        core=BlackFoxBossCompat.spawnTether(actor,at);
+    }
+    void tickShadowTether() {
+        actor.body().setDeltaMovement(Vec3.ZERO);
+        if ((core==null || core.isRemoved()) && fight.age()%20==0) spawnShadowTether();
+    }
     private void ultimate(ServerPlayer player) {
         hover(center().add(0, 2.5, 0));
         if (core == null || core.isRemoved()) {
@@ -193,7 +213,7 @@ public final class BlackFoxCorruption {
     private void broken() {
         if (core != null) core.discard(); core = null;
         clearHazards(); actions.nativeCombo().stop();
-        actor.body().playSound(SoundEvents.GLASS_BREAK, 1, .6f);
+        actor.body().playSound(actor.combat().shadowMode() ? BlackFoxShadowSound.RELEASE.get() : SoundEvents.GLASS_BREAK, 1, .72f);
         actor.combat().finishDefeat();
     }
     private void clearHazards() { ranged.clear(); rifts.clear(); }

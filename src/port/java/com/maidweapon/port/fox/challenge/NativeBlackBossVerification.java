@@ -74,6 +74,39 @@ public final class NativeBlackBossVerification {
             if (!boss.isRemoved()) BlackFoxEncounters.retire(boss);
             p.getInventory().clearContent();
         }
+        shadow(level,origin);
+    }
+
+    private static void shadow(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos origin) {
+        var owner=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ShadowOwner"));
+        var guest=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ShadowGuest"));
+        var foreign=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ShadowForeign"));
+        var center=Vec3.atBottomCenterOf(origin).add(0,1,0);
+        owner.moveTo(center.x,center.y,center.z+6,0,0);
+        guest.moveTo(center.x,center.y,center.z-6,0,0);
+        foreign.moveTo(center.x+1,center.y,center.z+6,0,0);
+        var fox=BlackFoxBossCompat.spawn(owner,origin);
+        require(fox!=null,"register test shadow duel");
+        try {
+            fox.enableShadow();
+            BlackFoxEncounters.addGuests(fox,java.util.List.of(guest));
+            require(fox.getMainHandItem().isEmpty(),"shadow boss wields no sword");
+            require(BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.MAW,center,0).equals(java.util.List.of(owner)),
+                    "authoritative danger half includes the host but neither the safe guest nor the collocated outsider");
+            require(BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.MAW,center,Math.PI).equals(java.util.List.of(guest)),
+                    "authoritative opposite half includes the guest");
+            require(fox.hurt(owner.damageSources().playerAttack(owner),2000),"no specific blade required to expose tether");
+            var knot=level.getEntitiesOfClass(BlackFoxCoreEntity.class,fox.getBoundingBox().inflate(4),BlackFoxCoreEntity::shadowTether);
+            require(knot.size()==1 && fox.shadowPattern()==BlackFoxShadowPattern.TETHER,"ground-level tether, not a barrage");
+            var target=knot.getFirst();
+            require(!target.hurt(foreign.damageSources().playerAttack(foreign),1000)
+                    && target.hurt(guest.damageSources().playerAttack(guest),4)
+                    && fox.shadowPattern()==BlackFoxShadowPattern.RELEASE && BlackFoxEncounters.defeated(fox),
+                    "guest can break tether, foreign cannot; release persists");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_PASS: server selects host and guest by the same footprint; outsider excluded; guest releases tether");
+        } finally {
+            if(!fox.isRemoved()) BlackFoxEncounters.retire(fox);
+        }
     }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException("Native black boss fixture: "+reason);}
     private NativeBlackBossVerification(){}
