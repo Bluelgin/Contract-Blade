@@ -102,7 +102,7 @@ CONTRACT_PORT_ESCROW_CRASH=1 CONTRACT_PORT_ESCROW_STAGES=victory-replace,victory
 ## Original blade player claim (trial only)
 
 Eligible victory stands remain protected from vanilla pickup. An empty inventory
-slot and the original owner are required to start the dedicated-server handoff.
+slot and the original owner are required to start the handoff on a dedicated server or as the integrated world host.
 The existing custody journal writes a claim intent with the selected slot.
 The server confirms the exact stand is empty in the entity region before
 publishing the unlocked original to inventory, calls the native player save,
@@ -116,8 +116,7 @@ occupied, or evidence suggests both files contain the original, stop rather
 than overwrite or supply another blade. Full inventory rejects before any
 source mutation. Neighboring items remain untouched. A completed receipt
 cannot be replayed; stale original stand images remain protected. New claims
-require the experimental setting, and single-player/integrated servers are
-not opened by this change.
+require the experimental setting. An integrated LAN guest cannot start the trial or claim; the integrated host uses both player save sources.
 
 The fault fixture exercises the native player data file with FakePlayer, real
 process halts and subsequent boots. It does not substitute for connected
@@ -156,4 +155,35 @@ with commands enabled, then run `/contractportverifyhostcheckpoint`. The
 fixture places 17 named amethyst shards in a vacant slot only in that world.
 Look for `NATIVE_BLACK_INTEGRATED_CHECKPOINT_PASS`, then reopen and verify the
 same slot. This checks the real client/host save path, not escrow crash recovery,
-and does not enable single-player blade pickup.
+and does not itself exercise single-player blade pickup.
+
+
+## Integrated-host crash/reopen acceptance
+
+Use an empty disposable survival world named `CBHostClaimFixture` with commands,
+the pinned dependencies and the packaged development JAR. Launch with
+`-Dcontractblade.experimentalBlackFoxTravel=true` and
+`-Dcontractblade.hostClaimVerify=true`. The command and fault injection are
+only available to the connected integrated owner in this exact fixture world.
+
+1. Run `/contractportverifyhostclaim prepare`. It places two native stands,
+   completes White Fox's offering and drives the existing victory fixture
+   through the real last core. Save and quit, then make two separate copies of
+   the same prepared world. Do not use this on a gameplay world.
+2. In one copy, run `/contractportverifyhostclaim stand`; in the other run
+   `/contractportverifyhostclaim player`. Each launches the ordinary protected
+   stand handoff and abruptly halts the JVM with exit 86. The former stops
+   after the stand is durably empty but before inventory mutation; the latter
+   stops after both native player save sources are durable but before issuing
+   the final receipt.
+3. Reopen each copy with the same actual player and run
+   `/contractportverifyhostclaim recover`. The log must show
+   `NATIVE_BLACK_HOST_CLAIM_PASS`. Reopen again and rerun that command.
+   Check that the same original occupies slot 0 with the native SA unlocked,
+   slot 1 retains the unrelated original stack, and neither the stand nor
+   receipt can grant a second blade.
+
+This covers process interruption on the integrated host. The fixture drives
+the Boss rather than supplying a real player's combat input. It does not
+substitute for a connected end-to-end shrine playthrough or physical power-loss
+testing, and the default gameplay entry remains disabled.

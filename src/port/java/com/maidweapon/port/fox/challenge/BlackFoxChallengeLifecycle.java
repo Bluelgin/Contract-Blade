@@ -62,6 +62,8 @@ final class BlackFoxChallengeLifecycle {
     }
 
     private static ItemFrame eligibleStand(ServerPlayer player, BlockPos bed) {
+        // Don't take a guest's blade before the guest has a supported final handoff.
+        if (!NativeBlackFoxEscrow.supportsClaim(player)) return null;
         var escrow = NativeBlackFoxEscrow.get(player.getServer());
         ItemFrame found = null;
         for (BlockPos pos : NativeShrineRitualSites.nearby(player.serverLevel(), bed)) {
@@ -207,6 +209,7 @@ final class BlackFoxChallengeLifecycle {
 
     private static void commands(RegisterCommandsEvent event) {
         BlackFoxHostCheckpointVerification.register(event);
+        BlackFoxIntegratedClaimVerification.register(event);
         event.getDispatcher().register(Commands.literal("foxchallenge")
                 .then(Commands.literal("leave").executes(context ->
                         leave(context.getSource().getPlayerOrException()) ? 1 : 0)));

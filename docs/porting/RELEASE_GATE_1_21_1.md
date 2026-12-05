@@ -16,7 +16,7 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | Interior | Real native dimension, plot generation and resident save/restore exist. Verify real player travel, capacity/invalid carriers and safe exit after death or disconnect. |
 | Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
 | Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. Real connected-client play, outstanding mastery reactions and attack variants, and original Sword Core presentation are still required. |
-| Black Fox handoff | Trial-only native stand-to-inventory handoff is implemented with exact ownership, full-inventory refusal, durable readback and crash-recovery probes. Final connected-client acceptance (including recovery) and default access are still pending. |
+| Black Fox handoff | Trial-only stand-to-inventory handoff uses the same journal on dedicated servers and the integrated world host. Integrated recovery requires both login save sources. LAN guests and default access remain gated; full shrine-to-SA play is still pending. |
 | Black Fox visuals and end-to-end | Dev renderers are substitutes. Port and verify original body/poses, skill/terminal core clarity and client release. A connected client must sleep at the shrine, beat the encounter, receive the original blade, then cast the granted SA and reload. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
 
@@ -40,4 +40,4 @@ same-tick fee protection and actor/projectile cleanup are checked by the
 
 Integrated world host saves require separate proof: the vanilla login path
 prioritizes `level.dat / Data / Player` over the UUID player file. Confirming
-only the latter must not authorize an integrated host claim. A separate adapter verifies both files; keep integrated claims gated until the complete transfer and crash-recovery flow passes.
+only the latter must not authorize an integrated host claim. The adapter verifies both files before the claim receipt. See the integrated-host test in [Black Fox travel](BLACK_FOX_TRAVEL.md).

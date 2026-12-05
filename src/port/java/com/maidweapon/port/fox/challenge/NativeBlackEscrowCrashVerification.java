@@ -91,6 +91,13 @@ final class NativeBlackEscrowCrashVerification {
         }
     }
 
+    static void armHost(ServerPlayer host, String stage) {
+        if (!BlackFoxIntegratedClaimVerification.fixture(host)
+                || !Set.of("claim-stand-durable","claim-player-durable").contains(stage))
+            throw new IllegalArgumentException("Unsupported integrated fault fixture");
+        synchronized (ARMED) { ARMED.put(host.getServer(), stage); }
+    }
+
     static void boundary(MinecraftServer server, String boundary) {
         String stage;
         synchronized (ARMED) {

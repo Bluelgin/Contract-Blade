@@ -354,14 +354,19 @@ public final class NativeBlackFoxEscrow {
                 .findFirst().orElse(null);
     }
 
-    /** Experimental pickup. Commit intent before moving the only copy, then confirm both files. */
+    static boolean supportsClaim(ServerPlayer player) {
+        var server = player.getServer();
+        return server != null && (server.isDedicatedServer() || server.isSingleplayerOwner(player.getGameProfile()));
+    }
+
+    /** Experimental pickup. Commit intent before moving the only copy, then confirm the native checkpoints. */
     boolean pickup(ServerPlayer player, ItemFrame stand, boolean fixture, boolean canStart) {
         var server = player.getServer();
         var owner = player.getUUID();
         var ticket = claimForOwner(owner);
         if (ticket == null || invalid || inFlight.containsKey(owner) || !ticket.identifies(stand)
                 || !ticket.operation.equals(marker(stand)) || stand.isRemoved() || stand.level() != player.level()
-                || !NativeSlashBladeSupport.isStand(stand) || !server.isDedicatedServer()
+                || !NativeSlashBladeSupport.isStand(stand) || !supportsClaim(player)
                 || ticket.claim != null && ticket.claim.delivered
                 || !player.isAlive() || player.isSpectator() || player.isCreative()
                 || !fixture && (server.getPlayerList().getPlayer(owner) != player || player.distanceToSqr(stand) > 64)
@@ -385,7 +390,7 @@ public final class NativeBlackFoxEscrow {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             var stack = player.getInventory().getItem(i);
             if (!ticket.stand.equals(stack.get(PortDataTypes.BLACK_FOX_HOME.get()))) continue;
-            if (i != slot || stack.getCount() != 1 || !ItemStack.isSameItemSameComponents(stack, delivery)) return false;
+            if (i != slot || stack.getCount() != 1 || !samePlayerDelivery(stack, delivery)) return false;
             present++;
         }
         if (present > 1 || present != 0 && originalOnStand
@@ -443,12 +448,27 @@ public final class NativeBlackFoxEscrow {
         }
     }
 
+    /** Native inventory ticks can advance the held blade between login and stand-chunk recovery.
+     * Ignore only SlashBlade's transient combo/target clock; every durable component must still match. */
+    static boolean samePlayerDelivery(ItemStack observed, ItemStack expected) {
+        if (ItemStack.isSameItemSameComponents(observed, expected)) return true;
+        if (observed.isEmpty() || expected.isEmpty() || observed.getItem() != expected.getItem()) return false;
+        var transientType = net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(
+                net.minecraft.resources.ResourceLocation.parse("slashblade:blade_runtime_state")).orElse(null);
+        if (transientType == null) return false;
+        var actualCopy = observed.copy();
+        var expectedCopy = expected.copy();
+        actualCopy.remove(transientType);
+        expectedCopy.remove(transientType);
+        return ItemStack.isSameItemSameComponents(actualCopy, expectedCopy);
+    }
+
     private static boolean proofOfDelivery(ServerPlayer player, ItemFrame stand, Ticket ticket, int slot,
                                            ItemStack delivery) {
         if (stand.isRemoved() || !stand.getItem().isEmpty() || !ticket.operation.equals(marker(stand))
                 || !player.containerMenu.getCarried().isEmpty()) return false;
         var current = player.getInventory().getItem(slot);
-        if (current.getCount() != 1 || !ItemStack.isSameItemSameComponents(current, delivery)) return false;
+        if (current.getCount() != 1 || !samePlayerDelivery(current, delivery)) return false;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             if (i != slot && ticket.stand.equals(player.getInventory().getItem(i).get(PortDataTypes.BLACK_FOX_HOME.get())))
                 return false;
