@@ -26,6 +26,20 @@ final class BlackFoxShadowFight {
         begin(next,center(),yaw);
     }
     void release(Vec3 knot) { begin(RELEASE,knot,yaw); }
+    void holdPossessed() {
+        if(unbound) {
+            var site=center().add(0,BlackFoxPossessionBeat.HOVER,0);
+            fox.setPos(site.x,site.y,site.z);
+            fox.setDeltaMovement(Vec3.ZERO);
+        }
+    }
+    void settlePurified() {
+        if(unbound) {
+            float age=(float)(now()-start);
+            var site=center().add(0,BlackFoxPossessionBeat.HOVER*(1-BlackFoxDomainBeat.smooth(1,18,age)),0);
+            fox.setPos(site.x,site.y,site.z);
+        }
+    }
     private void begin(BlackFoxShadowPattern next, Vec3 at, double rotation) {
         pattern=next; start=now(); anchor=at; yaw=rotation;
         fox.syncShadow(next,at,(float)yaw,start,unbound);
@@ -44,24 +58,26 @@ final class BlackFoxShadowFight {
         var pos=target.position();
         if (!unbound && pattern==IDLE && fox.getHealth() <= fox.getMaxHealth()*.5f) {
             unbound=true; turn=0;
-            // Lock the origin of the visual spill at her actual feet, facing the challenger at the phase change.
+            // Sync the start point once. Her return to the center is visible, then the same site stays fixed.
             var from=fox.position();
             var look=pos.subtract(from);
             double direction=look.horizontalDistanceSqr()<.001 ? yaw : Math.atan2(-look.x,look.z);
-            begin(UNBOUND,new Vec3(from.x,center().y,from.z),direction);
+            begin(UNBOUND,from,direction);
             message("maid_weapon.fox.shadow.unbound");
             return;
         }
         if (pattern==UNBOUND) {
-            // The shadow moves first; she holds the same stance through this non-damaging beat.
+            var site=BlackFoxPossessionBeat.position(anchor,center(),age);
+            fox.setPos(site.x,site.y,site.z);
             fox.setDeltaMovement(Vec3.ZERO);
-            face(anchor.add(-Math.sin(yaw),0,Math.cos(yaw)));
+            face(site.add(-Math.sin(yaw),0,Math.cos(yaw)));
             if(age>=pattern.length) choose(pos);
             return;
         }
+        holdPossessed();
         if (pattern==IDLE) {
             face(pos);
-            if (fox.distanceToSqr(target)>3.4*3.4) approach(pos,.27);
+            if (!unbound && fox.distanceToSqr(target)>3.4*3.4) approach(pos,.27);
             else fox.setDeltaMovement(Vec3.ZERO);
             if(age>=pattern.length) choose(pos);
             return;
@@ -70,7 +86,6 @@ final class BlackFoxShadowFight {
         fox.setDeltaMovement(Vec3.ZERO);
         if (pattern==SWEEP || pattern==HUNT) face(anchor.add(-Math.sin(yaw),0,Math.cos(yaw)));
         else if (pattern==MAW && age<pattern.impact-9) {
-            approach(center(),.48);
             face(center().add(-Math.sin(yaw)*13,0,Math.cos(yaw)*13));
         }
         if (age==pattern.impact) impact();
@@ -92,8 +107,8 @@ final class BlackFoxShadowFight {
     private void impact() {
         var level=(ServerLevel)fox.level();
         // For this visual iteration the casts are deliberately silent. Existing entrance and reward audio are separate.
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, anchor.x, anchor.y+.35, anchor.z,
-                pattern==MAW ? 30 : 11, pattern==MAW ? 4 : 1.5, .45, 1.5, .045);
+        if(pattern!=MAW) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                anchor.x, anchor.y+.35, anchor.z,11,1.5,.45,1.5,.045);
         resolveHit(fox,pattern,anchor,yaw);
     }
     static java.util.List<ServerPlayer> targets(BlackFoxBossEntity fox,BlackFoxShadowPattern pattern,Vec3 anchor,double yaw) {

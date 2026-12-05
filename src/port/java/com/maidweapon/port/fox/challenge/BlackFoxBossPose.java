@@ -108,8 +108,12 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
                 pull=ramp(0,32,t)*(1-ramp(54,84,t)); twist=pull*-.86;
                 spread=.22+1.03*ramp(0,45,t);
             }
-            case UNBOUND -> { pull=ramp(12,32,t)*(1-.77*ramp(36,44,t))+.53*ramp(46,52,t);
-                spread=1.18*ramp(15,38,t); twist=.74*pull; }
+            case UNBOUND -> {
+                var b=BlackFoxPossessionBeat.at(t);
+                pull=.54*b.admit()+.88*b.reject()+.74*b.forced();
+                spread=.4*b.admit()+1.24*b.reject()+1.41*b.forced()+.23*b.charge();
+                twist=.43*b.admit()-.79*b.reject()+.61*b.forced();
+            }
             case TETHER -> { pull=.54+.21*ramp(4,20,t); spread=.36; twist=-.40; }
             case RELEASE -> { spread=.32*(1-ramp(9,43,t)); pull=.52*(1-ramp(5,50,t)); }
             default -> spread=entity.shadowUnbound()?.36:.14;
@@ -118,11 +122,14 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
         if (p!=BlackFoxShadowPattern.IDLE) {
             motion(bones,"UpperBody",-.26*pull,twist*.30,twist*.12);
             motion(bones,"LeftArm",-.99*pull,twist*.17,-.18-.79*pull);
-            motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,twist*.54,.12+.62*pull);
+            double throwOff=p==BlackFoxShadowPattern.UNBOUND ? BlackFoxPossessionBeat.at(t).reject() : 0;
+            motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,
+                    twist*.54-.73*throwOff,.12+.62*pull+.66*throwOff);
             motion(bones,"LeftForeArm",-.46*pull,0,.62*pull);
             motion(bones,"RightForeArm",-.72*pull,0,-.46*pull);
             double nod=p==BlackFoxShadowPattern.UNBOUND
-                    ? .32*ramp(6,24,t)-.75*ramp(46,52,t)+.21*ramp(53,59,t)
+                    ? .40*ramp(20,35,t)-.59*ramp(41,46,t)+.33*ramp(49,56,t)
+                      -.76*ramp(65,68,t)+.50*ramp(73,88,t)
                     : p==BlackFoxShadowPattern.TETHER?.28*ramp(3,16,t)
                     : p==BlackFoxShadowPattern.RELEASE?.23*(1-ramp(19,42,t)):0;
             motion(bones,"Head",.14*pull+nod,twist*-.33,.06*breath*pull);

@@ -141,125 +141,102 @@
       ]
     },
     {
-      "name": "InkAnchor",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "InkPose",
-      "type": "float",
-      "count": 4,
-      "values": [
-        1,
-        1,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "InkCut",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "name": "EarAnchor",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "EarPose",
-      "type": "float",
-      "count": 4,
-      "values": [
-        1,
-        1,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "TailAnchor",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "TailPose",
-      "type": "float",
-      "count": 4,
-      "values": [
-        1,
-        1,
-        0,
-        0
-      ]
-    },
-    {
       "name": "HuntOrigin",
       "type": "float",
       "count": 3,
-      "values": [0, 0, 0]
+      "values": [
+        0,
+        0,
+        0
+      ]
     },
     {
       "name": "HuntField",
       "type": "float",
       "count": 4,
-      "values": [-20, 0, 0, 0]
+      "values": [
+        -20,
+        0,
+        0,
+        0
+      ]
     },
     {
       "name": "DomainTide",
       "type": "float",
       "count": 4,
-      "values": [-8, 0, 0, 0]
+      "values": [
+        -8,
+        0,
+        0,
+        0
+      ]
     },
     {
       "name": "DomainFill",
       "type": "float",
       "count": 1,
-      "values": [0]
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Collapse",
+      "type": "float",
+      "count": 4,
+      "values": [
+        0,
+        0,
+        0,
+        -60
+      ]
+    },
+    {
+      "name": "Possession",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "TideOrigin",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "BodyAt",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "BodyRight",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1,
+        0
+      ]
     },
     {
       "name": "Mind",
       "type": "float",
-      "count": 4,
-      "values": [0, 0, 0, 0]
-    },
-    {
-      "name": "MindFox",
-      "type": "float",
       "count": 3,
-      "values": [0, 0, 0]
-    },
-    {
-      "name": "BrushFlow",
-      "type": "float",
-      "count": 3,
-      "values": [0, 0, 0]
-    },
-    {
-      "name": "TailReveal",
-      "type": "float",
-      "count": 1,
       "values": [
+        0,
+        0,
         0
       ]
     }

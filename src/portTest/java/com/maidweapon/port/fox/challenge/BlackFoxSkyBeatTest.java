@@ -7,7 +7,7 @@ import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
 class BlackFoxSkyBeatTest {
     @Test void theSkyOpensWithThePhaseAndReturnsAfterRelease() {
         assertTrue(BlackFoxSkyBeat.at(IDLE,1,false).open()<.3);
-        assertEquals(1,BlackFoxSkyBeat.at(UNBOUND,55,true).open());
+        assertEquals(1,BlackFoxSkyBeat.at(UNBOUND,UNBOUND.length-1,true).open());
         assertEquals(1,BlackFoxSkyBeat.at(FOLD,20,true).open());
         assertTrue(BlackFoxSkyBeat.at(RELEASE,85,true).open()<.3);
     }

@@ -106,7 +106,12 @@ public final class NativeBlackBossVerification {
             require(Math.abs(fox.shadowCenter().x-feet.x)<.0001
                     && Math.abs(fox.shadowCenter().z-feet.z)<.0001
                     && fox.position().equals(feet) && fox.getDeltaMovement().lengthSqr()==0,
-                    "domain grows from her feet while her real entity holds its ground");
+                    "the return to center starts at her real feet");
+            fox.setDeltaMovement(1,.23,-1);
+            fox.shadowFight().holdPossessed();
+            var hover=Vec3.atBottomCenterOf(origin).add(0,1.02+BlackFoxPossessionBeat.HOVER,0);
+            require(fox.position().distanceToSqr(hover)<.0001 && fox.getDeltaMovement().lengthSqr()==0,
+                    "the possessed entity pins to a melee-height hover at the center");
             require(BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.UNBOUND,feet,0).isEmpty()
                     && owner.getHealth()==ownerHealth && guest.getHealth()==guestHealth,
                     "the domain transition has no player hit");

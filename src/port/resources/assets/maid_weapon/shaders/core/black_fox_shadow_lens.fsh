@@ -5,20 +5,15 @@ uniform sampler2D Weave;
 uniform sampler2D Firmament;
 uniform sampler2D InkBrush;
 uniform vec3 SkyBeat;
-uniform vec3 InkAnchor;
-uniform vec4 InkPose;
-uniform vec3 InkCut;
-uniform vec3 EarAnchor;
-uniform vec4 EarPose;
-uniform vec3 TailAnchor;
-uniform vec4 TailPose;
-uniform float TailReveal;
-uniform vec3 BrushFlow;
 uniform vec3 HuntOrigin; // camera-relative, never rotates with the camera
 uniform vec4 DomainTide; // reach, inrush, shock, settled
 uniform float DomainFill;
-uniform vec4 Mind;    // landscape, gaze, recovery, eyelid
-uniform vec3 MindFox; // fixed arena-local position, shared with the near threads
+uniform vec3 Mind;    // landscape, embedded mark, recovery
+uniform vec4 Collapse; // brace, hard cut, wake, age
+uniform vec3 TideOrigin;
+uniform vec3 BodyAt;
+uniform vec2 BodyRight;
+uniform vec3 Possession;
 uniform vec4 HuntField;  // relative age, ink-front distance, gather, pressure
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
@@ -87,7 +82,7 @@ float huntFog(vec3 viewPos,float density){
 // of three broad tongues prevents it from reading as a circular HUD vignette.
 vec2 domainSurface(vec3 viewPos) {
     if(DomainTide.w>=.9999)return vec2(1.,0.);
-    vec3 from=viewPos-HuntOrigin;
+    vec3 from=viewPos-TideOrigin;
     vec2 p=from.xz;
     float r=length(p);
     float lobes=abs(p.x*.76+p.y*.65)*.52+sin(p.x*.35)*1.8;
@@ -102,7 +97,7 @@ vec2 domainSurface(vec3 viewPos) {
     return vec2(colorIn,edge*(.33+.67*detail.r)*(.49+.51*seam));
 }
 float domainFog(vec3 viewPos,float density){
-    vec3 p=viewPos-HuntOrigin;
+    vec3 p=viewPos-TideOrigin;
     float r=length(p.xz);
     if(p.y<-.1 || p.y>6.8) return density;
     float drawIn=(1.-smoothstep(.12,1.35,p.y))*smoothstep(3.,14.,r)*DomainTide.y;
@@ -160,54 +155,6 @@ vec4 dryBrush(vec2 q) {
     paint.a*=smoothstep(.0,.038,min(edge.x,edge.y));
     return paint;
 }
-vec2 inkProject(vec3 anchor,vec4 pose,vec3 ray,float invToward,float limit) {
-    float d=dot(anchor,Normal)*invToward;
-    if(d<2.55 || d>limit+.30) return vec2(77.);
-    vec3 p=ray*d-anchor;
-    vec2 k=vec2(dot(p,vec3(Normal.z,0.,-Normal.x)),p.y);
-    float c=cos(pose.w),s=sin(pose.w);
-    return vec2(.5+(c*k.x+s*k.y)/pose.x*InkCut.z,.5-(-s*k.x+c*k.y)/pose.y);
-}
-bool projected(vec2 q){return q.x<76.;}
-
-// Feathered source masks partition the original, unedited brush texture.
-// The diagonal threshold keeps the ear bases with the face and the torn left sweep with the tail.
-vec3 rigMask(vec2 q) {
-    float body=smoothstep(.49,.68,q.x+.126*(.53-q.y));
-    float muzzle=smoothstep(.43,.61,q.y+.13*(q.x-.70));
-    return vec3(body*muzzle,body*(1.-muzzle),1.-body);
-}
-// Two uneven brush marks on the hanging tail plane. Using the same weave as the arena
-// leaves broken, fibrous edges rather than new sprites, a radial ring or a full-screen flash.
-vec3 brushWake(vec3 scene,vec2 q) {
-    float action=max(BrushFlow.x,max(BrushFlow.y,BrushFlow.z));
-    if(action<.002 || q.x<-.25 || q.x>1.05 || q.y<-.2 || q.y>1.08) return scene;
-    float recede=smoothstep(3.,36.,Beat);
-    float intake=smoothstep(-24.,-5.,Beat);
-    vec2 grain=texture(Weave,fract(q*vec2(1.23,1.92)+ImpulseSeed+
-                       vec2(.35*intake-.34*recede,.18*recede))).rg;
-    float x=q.x;
-    float fork=sin((x+.05)*5.5+ImpulseSeed.x)*.106+grain.r*.065;
-    float y0=.66-.25*x+fork+.105*recede-.15*(1.-intake)*BrushFlow.x;
-    float y1=.36+.22*x*x-fork*.68-.12*recede;
-    float tear=sin(x*15.+grain.g*4.)*.018;
-    float d0=abs(q.y-y0-tear);
-    float d1=abs(q.y-y1+tear*.61);
-    float reach=smoothstep(-.19,.29,x)*(1.-smoothstep(.50,.96,x));
-    float holes=smoothstep(.23,.72,grain.g*.72+grain.r*.28);
-    float pull=BrushFlow.x*(.68+.32*sin(x*13.-intake*6.+grain.r*2.));
-    float dry=BrushFlow.z*(.46+.54*holes);
-    float swell=(.062+.10*dry)*(.69+.31*grain.r);
-    float wash=reach*((1.-smoothstep(.023,swell,d0))*(pull*.43+dry*.72)
-                     +(1.-smoothstep(.014,swell*.55,d1))*dry*.49);
-    // The rust-colored core stays narrow and brief; it breaks into irregular fibers behind the muzzle.
-    float fiber=(1.-smoothstep(.004,.021+grain.r*.013,d0))*holes*reach;
-    float splinter=(1.-smoothstep(.003,.011+grain.r*.009,d1))*holes*reach;
-    float raw=BrushFlow.y*(.72*fiber+.28*splinter)+dry*(.25*fiber+.37*splinter)+pull*.13*fiber;
-    vec3 ink=mix(vec3(.038,.025,.068),vec3(.28,.126,.24),holes);
-    scene=mix(scene,ink,min(.55,wash));
-    return scene+vec3(.51,.24,.157)*raw*(.56+.44*Distortion);
-}
 float ghostGate(vec3 dir, vec3 eye, vec3 at, float size, vec2 normal) {
     vec2 tangent=vec2(normal.y,-normal.x);
     float den=dot(dir.xz,normal);
@@ -243,26 +190,6 @@ vec3 innerWorld(vec3 ray) {
     wall+=art*vec3(.22,.19,.45)*(.37+.60*blank);
     wall+=vec3(.143,.103,.218)*basin*(.36+.64*n.g);
     wall+=vec3(.102,.127,.22)*pale*(.39+.61*n.r);
-    // The old hand-drawn MAW head, held at a distant world plane rather than glued to the view.
-    if(Mind.y>.001 && ray.z>.046) {
-        float d=(MindFox.z-CameraLocal.z)/ray.z;
-        if(d>8.) {
-            vec3 p=CameraLocal+ray*d-MindFox;
-            vec2 q=vec2(.675+p.x/62.5,.515-p.y/37.);
-            vec4 paint=dryBrush(q);
-            float face=smoothstep(.37,.62,q.x+.085*(.57-q.y));
-            float surface=paint.a*face*Mind.y;
-            if(surface>.001) {
-                float lamp=smoothstep(.34,.81,max(paint.r,max(paint.g,paint.b)));
-                vec3 blue=vec3(.061,.038,.117)+paint.rgb*vec3(.72,.56,.83)*
-                          mix(1.,.14,lamp*(1.-Mind.w));
-                vec3 sharp=mix(blue*.96,vec3(.88,.66,.56),lamp*.78*Mind.w);
-                wall=mix(wall,sharp,min(.98,surface));
-                float air=smoothstep(-.14,.10,e)*(1.-smoothstep(.12,.42,e));
-                wall+=vec3(.017,.002,.033)*air*surface;
-            }
-        }
-    }
     // Her home survives only as a few incomplete, colored silhouettes, not the real arena walls.
     // Side memories face the other approach so turning around never exposes the original exterior.
     float nearGate=ghostGate(ray,CameraLocal,vec3(-8.4,-.68,35.),6.55,vec2(0.,1.));
@@ -272,50 +199,19 @@ vec3 innerWorld(vec3 ray) {
     vec3 memory=mix(vec3(.37,.243,.43),vec3(.47,.306,.40),Mind.z);
     return mix(wall,memory,gates*.88);
 }
-vec3 stampInk(vec3 scene,vec3 ray,float limit) {
-    if(max(InkPose.z,max(EarPose.z,TailPose.z))<.001)return scene;
-    float toward=dot(ray,Normal);
-    if(abs(toward)<.034)return scene;
-    vec2 h=inkProject(InkAnchor,InkPose,ray,1./toward,limit);
-    vec2 e=inkProject(EarAnchor,EarPose,ray,1./toward,limit);
-    vec2 t=inkProject(TailAnchor,TailPose,ray,1./toward,limit);
-
-    // Pin both joins around their shared roots. A tip moves on its own plane, not an exploded sticker.
-    if(InkPose.z>.001&&projected(h)&&projected(e)) {
-        float root=smoothstep(.31,.64,e.y);
-        e=mix(e,h,root*.96*smoothstep(0.,.17,InkPose.z));
-    }
-    if(InkPose.z>.001&&projected(h)&&projected(t)) {
-        float root=smoothstep(.35,.68,t.x);
-        t=mix(t,h,root*.97*smoothstep(0.,.17,InkPose.z));
-    }
-    if(projected(t)) {
-        float freely=smoothstep(.08,.48,.49-t.x);
-        vec2 noise=texture(Weave,fract(t*vec2(1.4,1.9)+vec2(Clock*.034,-Clock*.017)+ImpulseSeed)).rg;
-        t+=(noise-.5)*vec2(.074,.053)*freely;
-    }
-
-    if(projected(t)) scene=brushWake(scene,t);
-    vec4 head=dryBrush(h);
-    vec4 ears=dryBrush(e);
-    vec4 tail=dryBrush(t);
-    float headA=head.a*rigMask(h).x*InkPose.z;
-    float earA=ears.a*rigMask(e).y*EarPose.z;
-    // Reveal travels toward the face first; after impact the remaining wash retracts in the same direction.
-    float irregular=texture(Weave,fract(t*vec2(2.1,1.2)+ImpulseSeed)).r;
-    float tailEdge=TailReveal*.73 + .075*(irregular-.5);
-    // Dry from the front inward with ragged lengthwise fibers instead of a straight alpha wipe.
-    float dryGrain=(1.-smoothstep(.20,.61,irregular))*.086*BrushFlow.z;
-    float tailA=tail.a*rigMask(t).z*TailPose.z*(1.-smoothstep(tailEdge-.10,tailEdge+.05,t.x+dryGrain));
-    float total=headA+earA+tailA;
-    if(total<.001)return scene;
-
-    float eye=smoothstep(.30,.81,max(head.r,max(head.g,head.b)));
-    vec3 baseHead=mix(head.rgb,head.rgb*(.22+.78*InkCut.y),eye);
-    vec3 paper=mix(vec3(.013,.010,.021),vec3(.83,.72,.58),eye);
-    vec3 face=mix(baseHead,paper,InkCut.x);
-    vec3 pigment=(headA*face+earA*ears.rgb+tailA*tail.rgb)/total;
-    return mix(scene,pigment,min(total,.985));
+vec3 embeddedInk(vec3 color,vec3 point) {
+    vec3 p=point-BodyAt;
+    vec2 along=vec2(-BodyRight.y,BodyRight.x);
+    float depthSide=dot(p.xz,along);
+    float side=dot(p.xz,BodyRight);
+    // Sample only pixels belonging to the body-sized world volume. No floating billboard.
+    if(Mind.y<.002 || dot(p.xz,p.xz)>.51 || depthSide<-.06 || p.y<.65 || p.y>2.02)return color;
+    vec2 q=vec2(.675+side*.61,.545-(p.y-1.38)*.52);
+    vec4 paint=dryBrush(q);
+    float body=(1.-smoothstep(.24,.57,abs(side)))*(1.-smoothstep(.28,.43,abs(p.y-1.38)));
+    float marks=smoothstep(.33,.82,max(paint.r,max(paint.g,paint.b)));
+    vec3 tint=mix(vec3(.13,.035,.23),vec3(.68,.40,.75),marks);
+    return mix(color,tint,paint.a*body*Mind.y*(.28+.53*marks));
 }
 void main(){
     vec2 ndc=uv*2-1;
@@ -413,7 +309,7 @@ void main(){
         }
         float value=dot(color,vec3(.27,.58,.15));
         vec3 cold=color*vec3(.47,.52,.86)+vec3(.032,.014,.087)*( .62+.46*value);
-        float y=point.y-HuntOrigin.y;
+        float y=point.y-TideOrigin.y;
         float worldTexture=texture(Weave,fract((CameraLocal.xz+point.xz)*.061+BasinSeed)).r;
         cold+=vec3(.018,.012,.026)*worldTexture;
         float solid=1.-smoothstep(.34,3.12,y);
@@ -441,6 +337,41 @@ void main(){
         }
     }
 
+    if(Collapse.x+Collapse.y+Collapse.z>.002) {
+        vec3 base=ray*limit-HuntOrigin;
+        float side=dot(base,vec3(Normal.z,0.,-Normal.x));
+        float inHalf=dot(base,Normal);
+        float edgeNoise=texture(Weave,fract(vec2(side*.09,base.y*.17)+ImpulseSeed)).g;
+        float affected=(smoothstep(.55,1.32,inHalf))*(1.-smoothstep(23.3,25.1,abs(side)));
+        float torn=1.-smoothstep(.08,1.68,abs(inHalf-(.64+.31*edgeNoise)));
+        float band=1.-smoothstep(2.,28.,max(0.,inHalf));
+        if(affected>.001 || torn>.001) {
+            float low=1.-smoothstep(.40,3.3,base.y);
+            float weight=affected*(.48+.52*band);
+            if(Collapse.y>.003 && Distortion>.004) {
+                float warp=Collapse.y*weight*screenEdge*Distortion;
+                vec2 n=vec2((edgeNoise-.46)*.062,-.047+.014*sin(side*.39));
+                vec2 bend=n*warp;
+                vec3 stage;
+                if(depth>=.999997 && Mind.x>.025)
+                    stage=innerWorld(normalize(unproject((uv+bend)*2.-1.,.91)));
+                else stage=.65*sampleBehind(uv+bend,color)+.35*sampleBehind(uv+bend*.37,color);
+                color=mix(color,stage,min(.86,warp*1.71));
+            }
+            color=mix(color,color*vec3(.46,.37,.71)+vec3(.031,.014,.063),
+                weight*(.36*Collapse.x+.77*Collapse.y+.51*Collapse.z));
+            float broken=smoothstep(.28,.65,edgeNoise);
+            color+=vec3(.32,.17,.54)*torn*(.66*Collapse.y+.36*Collapse.z)*low*broken;
+        }
+    }
+    if(Possession.y+Possession.z>.002 && depth<.999997) {
+        vec3 p=ray*limit-TideOrigin;
+        float distance=length(p.xz)+max(0.,p.y)*.66;
+        float power=Possession.y*.46+Possession.z;
+        float light=power*(1.-smoothstep(1.5,15.,distance));
+        color=color*(1.+.42*light)+vec3(.11,.039,.24)*light;
+    }
+
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.
     float end=max(0.,limit-3.);
     if (end>4.0) {
@@ -461,5 +392,6 @@ void main(){
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }
-    fragColor=vec4(stampInk(color,ray,limit),1);
+    if(depth<.999997) color=embeddedInk(color,ray*limit);
+    fragColor=vec4(color,1);
 }

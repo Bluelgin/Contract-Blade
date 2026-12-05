@@ -55,13 +55,13 @@ public final class BlackFoxShadowVisual {
         for(var fox:visibleFoxes(mc,eye)) {
             if(fox.shadowPattern()!=UNBOUND) continue;
             float t=fox.shadowAge((float)event.getPartialTick());
-            if(t<=BlackFoxDomainBeat.LAND || t>=BlackFoxDomainBeat.LAND+18) continue;
+            if(t<BlackFoxPossessionBeat.CENTER || t>=BlackFoxPossessionBeat.END) continue;
             float distance=(float)eye.subtract(fox.shadowCenter()).horizontalDistance();
-            float k=BlackFoxDomainBeat.recoil(t,distance)*scale;
-            float beat=t-BlackFoxDomainBeat.LAND-distance*.18f;
-            event.setPitch(event.getPitch()+(float)Math.sin(beat*1.63)*2.15f*k);
+            float k=BlackFoxPossessionBeat.recoil(t,distance)*scale;
+            float beat=t-BlackFoxPossessionBeat.FORCE-distance*.13f;
+            event.setPitch(event.getPitch()+(float)Math.sin(beat*1.63)*2.85f*k);
             event.setYaw(event.getYaw()+(float)Math.sin(beat*2.03+.8)*.83f*k);
-            event.setRoll(event.getRoll()+(float)Math.sin(beat*1.25)*1.02f*k);
+            event.setRoll(event.getRoll()+(float)Math.sin(beat*1.25)*1.39f*k);
             break;
         }
     }
@@ -82,19 +82,22 @@ public final class BlackFoxShadowVisual {
         var plane=fox.shadowCenter().add(-Math.sin(yaw)*ahead,0,Math.cos(yaw)*ahead).subtract(eye);
         var local=eye.subtract(Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0));
         float fog=stage==MAW ? (float)(.67+.5*smooth(2,40,age)*(1-smooth(60,100,age))) :
-            stage==UNBOUND ? (float)(.53+.61*smooth(4,45,age)) :
+            stage==UNBOUND ? (float)(.48+.29*smooth(22,37,age)+.34*smooth(66,78,age)) :
             stage==RELEASE ? (float)(.58-.41*smooth(4,80,age)) : fox.shadowUnbound()?.74f:.47f;
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long impulse=cast(basin,fox.shadowStartedAt());
         var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
-        var impact=BlackFoxImpactRig.at(stage,age);
+        var collapse=BlackFoxCollapseBeat.at(stage,age);
         var hunt=BlackFoxHuntMotion.at(stage,age);
         var domain=BlackFoxDomainBeat.at(stage,age,fox.shadowUnbound());
         var mind=BlackFoxMindBeat.at(stage,age,fox.shadowUnbound());
-        float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
+        Vec3 placement=fox.getPosition(partial).subtract(eye);
+        Vec3 tideOrigin=stage==UNBOUND ? placement.add(0,-BlackFoxPossessionBeat.HOVER,0)
+                : inkOrigin;
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,domain,mind,inkOrigin,handed);
+                basin,impulse,sky,collapse,hunt,domain,mind,inkOrigin,tideOrigin,placement,
+                Math.toRadians(fox.yBodyRot),stage==UNBOUND ? BlackFoxPossessionBeat.at(age) : null);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -128,52 +131,29 @@ public final class BlackFoxShadowVisual {
         fan(body,.025,0,0,1.7,-Math.PI,Math.PI,24,PLUM,.23,0);
         double localClock=fox.level().getGameTime()%2600+partial;
         var mind=BlackFoxMindBeat.at(p,t,fox.shadowUnbound());
-        var floor=Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye);
-        var presence=floor.add(BlackFoxMindBeat.FOX_X,BlackFoxMindBeat.FOX_Y,BlackFoxMindBeat.FOX_Z);
         if(p==RELEASE) {
             double k=1-smooth(12,58,t);
-            if(k>.002) tails(body,t,k,true);
-            // A severed frame can never spring back just because the boss entered RELEASE.
+            if(k>.002 && !fox.shadowUnbound()) tails(body,t,k,false);
             var broken=fox.shadowCenter().subtract(eye);
-            if(mind.strings()>.002) shuttle(b,broken,presence,t,1,mind.strings(),true);
             purification(b,broken,t,mind.restored());
             return;
         }
         if (p==TETHER) {
-            double shed=1-smooth(0,20,t);
-            tails(body,t,.22+.17*shed,true);
-            if(fox.shadowUnbound() && shed>.002)
-                BlackFoxOpenFrame.draw(body,BlackFoxDomainBeat.at(RELEASE,6+50*(1-(float)shed),true),
-                        p,t,localClock);
+            if(!fox.shadowUnbound()) tails(body,t,.23,false);
             var tether=fox.level().getEntitiesOfClass(BlackFoxCoreEntity.class,fox.getBoundingBox().inflate(5),
                     core->core.shadowTether()&&core.ownerId()==fox.getId()).stream().findFirst();
-            if(tether.isPresent()) {
-                var knot=tether.get().getPosition(partial);
-                drawTether(b,eye,actual,knot,t);
-                if(mind.strings()>.002) shuttle(b,knot.subtract(eye),presence,t,1,.92*mind.strings(),false);
-            }
+            if(tether.isPresent()) drawTether(b,eye,actual,tether.get().getPosition(partial),t);
             return;
-        }
-        if(mind.strings()>.002) {
-            double yaw=Math.toRadians(fox.yBodyRot);
-            Vec3 shoulder=new Vec3(Math.cos(yaw)*.70,0,Math.sin(yaw)*.70);
-            var from=actual.subtract(eye).add(0,1.84,0);
-            shuttle(b,from.add(shoulder),presence,localClock,1,mind.strings(),false);
-            shuttle(b,from.subtract(shoulder).add(0,-.51,0),presence,localClock,-1,.73*mind.strings(),false);
         }
         double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.22+.38*smooth(39,59,t):
                 p.attacks()? .19+.46*smooth(0,p.impact,t):.19;
         if(p.attacks() && t>p.impact) pulse*=1-.75*smooth(p.impact,p.length,t);
-        tails(body,t,pulse,fox.shadowUnbound());
+        if(!fox.shadowUnbound()) tails(body,t,pulse,false);
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long scatter=cast(basin,fox.shadowStartedAt());
 
-        if(fox.shadowUnbound()) {
-            var frame=BlackFoxDomainBeat.at(p,t,true);
-            var anchor=p==UNBOUND ? new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0) : body;
-            BlackFoxOpenFrame.draw(anchor,frame,p,t,localClock);
-            if(p==UNBOUND) BlackFoxOpenFrame.inrush(anchor,frame,t,scatter);
-        }
+        if(p==UNBOUND) BlackFoxPossessionVisual.transition(body,t,scatter);
+        else if(fox.shadowUnbound()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
         if (!p.attacks() || t>p.length) return;
         Mesh map=new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0);
         double after=t-p.impact;
@@ -220,27 +200,7 @@ public final class BlackFoxShadowVisual {
             line(map,-ARENA_EDGE,.067,MAW_SEAM,ARENA_EDGE,.067,MAW_SEAM,.145,ICE,.92*build*veil);
             for(int s:new int[]{-1,1}) line(map,s*ARENA_EDGE,.06,MAW_SEAM,s*ARENA_EDGE,.06,far,.12,LILAC,.65*build*veil);
             line(map,-ARENA_EDGE,.06,far,ARENA_EDGE,.06,far,.085,LILAC,.55*build*veil);
-            // A moving saffron fault travels away from the safe edge, then everything goes still.
-            for(int i=0;i<11;i++) {
-                double x=-22+i*4.4;
-                double z=MAW_SEAM+Math.max(0,far-MAW_SEAM)*(.25+.67*fract(Math.sin(i*132.7)*6129));
-                line(map,x,.071,MAW_SEAM,x+Math.sin(i*9)*2,.071,z,.09,VIOLET,.5*build*veil);
-            }
-            for(int i=-4;i<=4;i++)
-                mist(map,i*5.3+7*(grain(scatter,21+i)-.5),.19+grain(scatter,10+i)*.7,
-                        4+grain(scatter,33+i)*18,3+grain(scatter,91+i)*6,12,t+i*12,
-                        .36*build*veil*(.45+.55*smooth(24,55,t)));
-            if(after>=-12 && after<=45) {
-                for(int i=0;i<10;i++) {
-                    double localBeat=after-2-grain(scatter,104+i)*14;
-                    if(localBeat<0) continue;
-                    double h=(.22+grain(scatter,130+i)*2.9)*Math.sin(smooth(0,30,localBeat)*Math.PI*.87);
-                    double x=(grain(scatter,141+i)-.5)*39;
-                    mist(map,x,h+.7,5+(8+9*grain(scatter,198+i))*smooth(0,21,localBeat),
-                            3.2+5.7*grain(scatter,220+i),4+8*grain(scatter,243+i),t+9*i,
-                            .55*smooth(0,6,localBeat)*(1-smooth(8,36,localBeat)));
-                }
-            }
+            BlackFoxPossessionVisual.collapse(map,BlackFoxCollapseBeat.at(p,t),scatter);
         }
     }
     private static void strip(Mesh map,double x,double w,double f,double l,double a,int rim) {
@@ -348,28 +308,6 @@ public final class BlackFoxShadowVisual {
                 -.28-u*(1.3+5.1*p)+.47*Math.sin(u*9+t*.13+side)*u);
     }
     private static double tailWidth(double u,double p) {return (.2+.74*Math.sin(Math.PI*u))*(1-u*.85)*(.6+.8*p);}
-    /** Two taut but not identical strands lead from sleeve and spine to the remote painted gaze. */
-    private static void shuttle(BufferBuilder b,Vec3 near,Vec3 far,double t,int side,double a,boolean broken) {
-        double shorten=broken ? .11+.47*smooth(0,17,t) : 0;
-        Vec3 guide=far.add(side*1.75,-1.45,0);
-        Vec3 road=guide.subtract(near);
-        Mesh line=new Mesh(b,near,0,0);
-        Vec3 prev=null;
-        for(int i=0;i<=24;i++){
-            double u=shorten+(1-shorten)*i/24.;
-            double bow=Math.sin(u*Math.PI);
-            double pluck=Math.sin(u*7.7-t*.29+side)*bow;
-            Vec3 p=road.scale(u).add(side*.84*bow+.24*pluck,
-                    -1.4*bow+.26*pluck-(broken?1.26*bow*smooth(0,15,t):0),-1.3*bow);
-            if(prev!=null) {
-                double bright=a*(.31+.58*Math.pow(.5+.5*Math.sin(21*u-t*.67+side),4))*(1-.40*u);
-                line(line,prev.x,prev.y,prev.z,p.x,p.y,p.z,.062,PLUM,bright*.78);
-                line(line,prev.x,prev.y+.046,prev.z,p.x,p.y+.046,p.z,.022,broken?GOLD:LILAC,bright);
-            }
-            prev=p;
-        }
-    }
-
     private static void purification(BufferBuilder b,Vec3 knot,float t,float restored) {
         if(t>36)return;
         Mesh m=new Mesh(b,knot,0,0);
@@ -458,9 +396,14 @@ public final class BlackFoxShadowVisual {
             strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,1,0,xxxx,yyyy,zzzz,rgb,a);
         }
-        void strokeVertex(int cell,int u,int v,double x,double y,double z,int rgb,double a) {
+        void strokeSection(int cell,int color,double a,double u,double v,Vec3 p,Vec3 q,Vec3 r,Vec3 s) {
+            strokeVertex(cell,u,0,p.x,p.y,p.z,color,a); strokeVertex(cell,u,1,q.x,q.y,q.z,color,a);
+            strokeVertex(cell,v,1,r.x,r.y,r.z,color,a); strokeVertex(cell,u,0,p.x,p.y,p.z,color,a);
+            strokeVertex(cell,v,1,r.x,r.y,r.z,color,a); strokeVertex(cell,v,0,s.x,s.y,s.z,color,a);
+        }
+        void strokeVertex(int cell,double u,int v,double x,double y,double z,int rgb,double a) {
             Vec3 p=point(x,y,z);
-            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv(u,64+cell*2+v)
+            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)u,64+cell*2+v)
                     .setColor(rgb>>16&255,rgb>>8&255,rgb&255,(int)(Math.clamp(a,0,1)*255));
         }
         void tri(double x,double y,double z,double xx,double yy,double zz,double xxx,double yyy,double zzz,

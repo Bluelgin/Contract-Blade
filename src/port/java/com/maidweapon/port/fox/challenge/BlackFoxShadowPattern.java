@@ -3,7 +3,7 @@ package com.maidweapon.port.fox.challenge;
 /** The server and the world-space warning use this exact footprint and clock. */
 enum BlackFoxShadowPattern {
     IDLE(0, 24), SWEEP(24, 48), SNARE(32, 63), MAW(52, 101),
-    UNBOUND(0, 59), TETHER(0, 0), RELEASE(0, 100), HUNT(35, 72), FOLD(46, 88);
+    UNBOUND(0, BlackFoxPossessionBeat.END), TETHER(0, 0), RELEASE(0, 100), HUNT(35, 72), FOLD(46, 88);
 
     static final double SWEEP_RANGE = 8, SWEEP_ANGLE = Math.PI * .35;
     static final double SNARE_RADIUS = 4, MAW_SEAM = .55, ARENA_EDGE = 23.5;

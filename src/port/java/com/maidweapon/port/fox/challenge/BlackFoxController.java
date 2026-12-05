@@ -117,14 +117,17 @@ public final class BlackFoxController {
             BlackFoxEncounters.retire(actor); return;
         }
         if (fight.skill() == BlackFoxFight.Skill.DEFEATED) {
+            if(shadowMode()) shadow().settlePurified();
             boss().setDeltaMovement(Vec3.ZERO); fight.advance(); synchronize();
             if (fight.finished()) BlackFoxEncounters.retire(actor);
             return;
         }
         if (shadowMode()) {
             fight.advance();
-            if (corruption.finalStand()) corruption.tickShadowTether();
-            else shadow().tick(player);
+            if (corruption.finalStand()) {
+                shadow().holdPossessed();
+                corruption.tickShadowTether();
+            } else shadow().tick(player);
             bar.setProgress(corruption.finalStand() ? 0 : Math.max(0,boss().getHealth()/boss().getMaxHealth()));
             updateBar(player,false);
             synchronize();
