@@ -53,8 +53,8 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     }
 
     @Override protected void registerGoals() { }
-    @Override public void onAddedToWorld() {
-        super.onAddedToWorld();
+    @Override public void onAddedToLevel() {
+        super.onAddedToLevel();
         // SlashBlade adds a stun goal to every Mob on join. This fight owns its flinch/posture timing.
         if (!level().isClientSide) {
             goalSelector.removeAllGoals(goal -> true);

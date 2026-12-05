@@ -117,7 +117,7 @@ public final class BlackFoxSwordFormation {
             boolean firing = age >= (wheel ? wheelFireAge(sword.slot()) : fireAge(sword.slot(), second));
             BlackFoxPhantomCompat.fire(sword.entity(), aim, firing ? (second ? SECOND_SPEED : 1.2f) : 0);
             if (firing) {
-                sword.entity().playSound(net.minecraft.sounds.SoundEvents.TRIDENT_THROW, .45f, 1.5f);
+                sword.entity().playSound(net.minecraft.sounds.SoundEvents.TRIDENT_THROW.value(), .45f, 1.5f);
                 iterator.remove();
             }
         }
