@@ -80,6 +80,10 @@ interpolating the widths or changing the game's frame rate. During the holds,
 rim tracers pull energy toward the fissure; each snap expels a separate pulse.
 The brief display-only shake scales with Minecraft's Distortion Effects
 option, does not move the camera or crosshair, and never gates player input.
+Two depth-tested, world-anchored banks of dark crimson mist now curl around
+the lips. Tracers still travel inward during the holds; each snap sends a
+separate bank outward that slows and thins, leaving soft, moving fringes
+after the gate settles. Foreground blocks can hide either mist layer.
 The inside still uses the opaque RGB weave. The server admits a forward
 crossing only at 140 ticks, after the final hold. Tear payment, original blade
 custody and boss combat are unchanged.

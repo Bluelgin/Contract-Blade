@@ -20,6 +20,60 @@ float noise(vec2 p) {
     return mix(mix(hash(cell),hash(cell+vec2(1,0)),t.x),
                mix(hash(cell+vec2(0,1)),hash(cell+1.0),t.x),t.y);
 }
+// Both the smoke and the opening follow the same jagged seam in world units.
+float cutAt(float y) {
+    return .26*y + .034*sin(y*11.7)+.013*sin(y*37.0);
+}
+float lipAt(float y,float side,float taper) {
+    float chips=(noise(vec2(y*12.0,side*3.3))-.5)*.092;
+    return (.42+.10*side*sin(y*6.0)+chips)*pow(taper,.65)*Aperture;
+}
+
+// A billowing body with thinner light caught on its windward folds.
+// The layers sample different depths, so they slide past one another as you walk.
+vec4 lipMist(vec3 ray,float travel,float denom,float sceneDepth,float layer,float exhaust) {
+    float layerTravel=travel+layer/abs(denom);
+    if (layerTravel<=.08) return vec4(0.0);
+    vec3 point=ray*layerTravel;
+    vec3 rel=point-Rift;
+    float y=rel.y;
+    float x=dot(rel,RiftAcross)-cutAt(y);
+    float taper=clamp(1.0-abs(y)/1.34,0.0,1.0);
+    float edge=abs(x)-lipAt(y,sign(x),taper);
+    if (edge<-.12 || edge>1.16 || abs(y)>1.55) return vec4(0.0);
+    vec4 projected=ViewProj*vec4(point,1.0);
+    float visible=step(.5+.5*projected.z/projected.w-.0009,sceneDepth);
+    if (visible<.5) return vec4(0.0);
+
+    float r=max(edge,0.0);
+    float side=x<0.0?-1.0:1.0;
+    // Phase lanes tilt, bend and roll into one another rather than sliding a flat texture.
+    // Integer harmonics loop cleanly with Pulse's 120-second wrap.
+    float clock=Pulse*.20943951;
+    float whorl=y*10.0+r*(6.3+side*2.0)+side*clock*7.0+layer*11.0;
+    float bend=sin(whorl+.95*sin(y*4.7-r*7.0-clock*8.0));
+    vec2 pack=vec2(r*5.0+.62*bend,
+                   y*4.5+sin(r*7.0+y*3.4+clock*6.0)*.68)
+              +vec2(layer*13.0+side*3.8,layer*8.5);
+    vec2 roll=vec2(sin(clock*3.0+side),cos(clock*3.0+side));
+    float broad=noise(pack+roll*.8);
+    float folds=noise(pack*2.27+vec2(-roll.y,roll.x)*1.05);
+    float clouds=smoothstep(.30,.74,broad*.72+folds*.28);
+    float curl=smoothstep(.10,.95,bend*.5+.5);
+    // During the hold, a narrow bank is drawn toward the lip; the snap sends a
+    // wider, softer wave away. A small living fringe remains after settlement.
+    float drawn=exp(-r*(2.9+2.8*Suction))*(.42+.30*Suction);
+    float tongue=exp(-r*3.8)*curl*(.34+.33*Suction);
+    float waveCenter=.08+.81*(1.0-exhaust);
+    float wave=(r-waveCenter)/(.20+.10*(1.0-exhaust));
+    float thrown=exp(-wave*wave)*exhaust*(.48+.37*curl);
+    float end=1.0-smoothstep(1.03,1.55,abs(y));
+    float fade=smoothstep(-.12,.075,edge)*(1.0-smoothstep(.69,1.16,r));
+    float density=clamp((drawn+tongue+thrown)*clouds*end*fade,0.0,.83);
+    float lit=exp(-r*3.2)*(.30+.70*folds)+thrown*.46;
+    vec3 smoke=mix(vec3(.196,.050,.117),vec3(.82,.249,.365),clamp(lit,0.0,1.0));
+    return vec4(smoke,density);
+}
 void main() {
     // Offset the color, depth and world ray together, never the HUD or input.
     vec2 sampleUV=clamp(uv+Shake,vec2(.002),vec2(.998));
@@ -59,9 +113,8 @@ void main() {
             vec2 local=vec2(dot(rel,RiftAcross),rel.y);
             float y=local.y;
             float taper=clamp(1.0-abs(y)/1.34,0.0,1.0);
+            float x=local.x-cutAt(y);
             if (taper>0.0) {
-                float cut=.26*y + .034*sin(y*11.7)+.013*sin(y*37.0);
-                float x=local.x-cut;
                 float end=smoothstep(0.0,.11,taper);
                 vec4 proj=ViewProj*vec4(point,1.0);
                 float depthVisible=step(.5+.5*proj.z/proj.w-.0009,sceneDepth);
@@ -81,15 +134,14 @@ void main() {
                     result+=vec3(.78,.145,.29)*energy + vec3(.12,.019,.055)*reach*Suction*presence*.26;
                 }
                 if (Aperture<=0.0 && Trace>0.0) {
-                    // A sword scores a thin line and holds. The first open frame starts at half width.
+                    // A sword scores a thin line and holds. The first open frame jumps to the first step.
                     float written=smoothstep(-.022,.028,Trace-(.5-y/2.68));
                     float px=max(fwidth(x),.005);
                     float scratch=1.0-smoothstep(px*.45,px*1.9,abs(x));
                     float spark=exp(-abs(x)*40.0);
                     result+= (vec3(.97,.67,.73)*scratch*.9+vec3(.31,.043,.086)*spark)*written*presence;
                 } else if (Aperture>0.0) {
-                    float lipNoise=(noise(vec2(y*12.0,sign(x)*3.3))-.5)*.092;
-                    float body=(.42+.10*sign(x)*sin(y*6.0)+lipNoise)*pow(taper,.65)*Aperture;
+                    float body=lipAt(y,sign(x),taper);
                     float edge=abs(x)-body;
                     float px=clamp(fwidth(edge),.006,.038);
                     float outside=smoothstep(-px*.7,px*.7,edge);
@@ -124,14 +176,23 @@ void main() {
                     core+=warpA*warpB*vec3(.30,.09,.12)*Spill;
                     // Interior is opaque. No world sampler is used anywhere inside the opened slit.
                     result=mix(result,core,(1.0-outside)*depthVisible*step(.095,Ink));
-                    float emberMask=noise(vec2(y*16.0+Pulse*4.5,max(edge,0.0)*10.0-Pulse*2.2));
-                    float tendril=smoothstep(.64,.88,emberMask)*outside
-                                  *exp(-max(edge,0.0)*(10.5-4.0*Impact))*presence;
-                    vec3 spillLight=vec3(.32,.036,.092)*(rim*.35+tendril*(.24+Spill*1.45));
+                    vec3 spillLight=vec3(.32,.036,.092)*rim*.24;
                     float razor=(1.0-smoothstep(px*.55,px*1.75,abs(edge)))*presence;
                     float pulse=Impact*exp(-abs(edge)*3.3)*presence;
                     result+=spillLight+vec3(.88,.27,.46)*razor*.78+vec3(.29,.032,.076)*pulse;
                 }
+            }
+            float viewStretch=.19/abs(denom);
+            if (Aperture>0.0 && Ink>.09 && abs(y)<1.55+viewStretch*abs(ray.y)
+                    && abs(local.x)<2.15+viewStretch*(abs(dot(ray,RiftAcross))+.40*abs(ray.y))) {
+                float edge=abs(x)-lipAt(y,sign(x),taper);
+                float exhaust=clamp((Spill-.24)/.76,0.0,1.0);
+                float mistIn=smoothstep(.09,.34,Ink);
+                vec4 rear=lipMist(ray,travel,denom,sceneDepth,.19,exhaust);
+                vec4 front=lipMist(ray,travel,denom,sceneDepth,-.15,exhaust);
+                // Keep the core opaque and readable; only the front layer can graze the lip.
+                result=mix(result,rear.rgb,rear.a*smoothstep(-.015,.045,edge)*mistIn*.82);
+                result=mix(result,front.rgb,front.a*smoothstep(-.095,.045,edge)*mistIn*.88);
             }
         }
     }
