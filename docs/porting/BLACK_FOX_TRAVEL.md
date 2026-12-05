@@ -197,8 +197,7 @@ placeholder blocks. In the disposable integrated fixture, the optional preview
 `/contractportverifycorevisual` (requires both `contractblade.shrineVerify` and
 `contractblade.hostClaimVerify`) places native objectives in an actual local
 client. A software-rendered 1.21.1 session displayed the purple shells and seal
-beam; this is not a native-GPU performance run. The Boss body remains a
-placeholder and not all fight visuals have been ported.
+beam; this is not a native-GPU performance run. The Boss also uses the Forge-authored character model, body tint and animation tracks, with native blade/sheath meshes on its original locators. Both dependency profiles booted and displayed the connected arena fixture. Not all custom skill shaders or effects have been ported.
 
 
 ## Connected shrine-to-SA fixture
