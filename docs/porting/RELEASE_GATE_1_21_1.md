@@ -1,0 +1,34 @@
+# Contract Blade 1.21.1 release gate
+
+Scope: original NeoForge port on Minecraft 1.21.1, Java 21, NeoForge 21.1.228,
+TLM 1.5.3 and optional SlashBlade Resharpened 2.2.1. Akatsuki and Blade Tetra
+remain explicitly deferred. This is not authorization to publish or merge.
+
+Use a clean server, clean client, and copies of any real worlds for acceptance.
+A disposable RCON fixture is not a connected player's playthrough. A working
+optional SlashBlade server is not a substitute for a boot without SlashBlade.
+The older parity table is a historical audit; weigh newer proof by exact SHA.
+
+| Release check | Current state |
+| --- | --- |
+| Ordinary contract and migration within NeoForge | Existing native server and earlier client evidence. Re-run paired client/server smoke on the exact final JAR; include a bound maid, accessories and a reconnect. |
+| White Fox and Manka | Shrine acquisition, native TLM status, White Fox migration/SE and Manka's four forms have native fixtures. Recheck client play, all activation paths, audiovisual feedback and persistence. |
+| Interior | Real native dimension, plot generation and resident save/restore exist. Verify real player travel, capacity/invalid carriers and safe exit after death or disconnect. |
+| Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
+| Black Fox Sword Core | Native charge/deploy and basic phantom-sword barrage increment, owner/sealed-original proof and native two-resource commit. First executor only; no original Combo B, higher mastery attacks/reactions, Sword Core art, or default SA unlock. |
+| Black Fox handoff | Award stays on protected original stand. Rebuild normal player pickup with exact ownership and inventory/stand durability; verify filled inventory, competing players, restart boundaries and original component preservation. |
+| Black Fox visuals and end-to-end | Dev renderers are substitutes. Port and verify original body/poses, skill/terminal core clarity and client release. A connected client must sleep at the shrine, beat the encounter, receive the original blade, then cast the granted SA and reload. |
+| Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
+
+## Sword Core increment
+
+The first executable build attaches `maid_weapon:sealed_sword_core` to
+native SlashBlade charge selection plus its accepted combo click. The demo
+activation is gated; no stand pickup or default unlock changes. The release is
+bound to the held original blade, owner and server tick. It uses the original
+20 Proud Soul and 5% resonance summon prices; attacks share Forge's half-open
+20-tick upkeep window at 1% rather than charging each sword or target. A
+disallowed target cannot consume the allowed target's damage; stale or
+unrecognized shots are rejected, including after a restart. The original
+duration and deployment delay come from the Forge timeline. Native projectiles
+are used for the base barrage; higher-level modes and presentation remain open.

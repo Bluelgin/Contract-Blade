@@ -210,6 +210,8 @@ if CRASH:
         configure_world(WORLD)
         boot_and_verify("contractportverifyshrine", {"NATIVE_BLACK_ESCROW_CRASH_HALT " + stage}, crash_stage=stage)
         markers = {"NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS " + stage}
+        if stage == "victory-receipt-durable":
+            markers.add("NATIVE_BLACK_SWORD_ART_PASS")
         if stage in ("unknown-marker", "returned-marker-rollback"):
             markers.add("NATIVE_BLACK_ESCROW_QUARANTINE_PASS " + stage)
         boot_and_verify("contractportverifyshrinerestart", markers)

@@ -33,6 +33,16 @@ def nativeFoxSources = tasks.register('generateNativeFoxSources', Sync) {
         into(nativeFoxPackage.replace('.', '/'))
         filter { line -> line == "package ${forgeFoxPackage};" ? "package ${nativeFoxPackage};" : line }
     }
+    from('src/main/java/com/maidweapon/forge/system/fox') {
+        include('BlackFoxSwordCoreTimeline.java')
+        into(nativeFoxPackage.replace('.', '/'))
+        filter { line -> line == 'package com.maidweapon.forge.system.fox;' ? "package ${nativeFoxPackage};" : line }
+    }
+    from('src/main/java/com/maidweapon/forge/system/resonance') {
+        include('ResonancePaymentWindow.java')
+        into('com/maidweapon/port/resonance')
+        filter { line -> line == 'package com.maidweapon.forge.system.resonance;' ? 'package com.maidweapon.port.resonance;' : line }
+    }
     filteringCharset = 'UTF-8'
     doFirst {
         reusableFoxSources.each { name ->

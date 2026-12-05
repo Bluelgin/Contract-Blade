@@ -150,6 +150,9 @@ final class NativeBlackVictoryVerification {
             require(!escrow.canBegin(owner, stand.getPos(), stand) && !escrow.retry(server, ownerId),
                     "an already won stand cannot issue a second contract or return");
             stand.setItem(blade);
+            if (!replay && "victory-receipt-durable".equals(stage)) {
+                NativeBlackSwordArtVerification.start(owner, stranger, blade, stand.getPos());
+            }
             var replacement = BladeStandEntity.createInstanceFromPos(level, stand.getPos(),
                     net.minecraft.core.Direction.NORTH, stand.currentType);
             replacement.setItem(original.copy());

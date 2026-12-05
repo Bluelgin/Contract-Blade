@@ -16,7 +16,7 @@ public final class BlackFoxBossCompat{
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxBossEntity>> BOSS=TYPES.register("black_fox_boss",()->EntityType.Builder.of(BlackFoxBossEntity::new,MobCategory.MONSTER).sized(.65f,1.8f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_boss"));
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxCoreEntity>> CORE=TYPES.register("black_fox_core",()->EntityType.Builder.of(BlackFoxCoreEntity::new,MobCategory.MONSTER).sized(1.5f,1.5f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_core"));
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxMinorCutEntity>> MINOR=TYPES.register("black_fox_minor_cut",()->EntityType.Builder.of(BlackFoxMinorCutEntity::new,MobCategory.MISC).sized(.6f,.6f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_minor_cut"));
-    public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();}
+    public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();NativeBlackFoxSwordArt.register(bus);}
     private static void attributes(EntityAttributeCreationEvent e){e.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().build());e.put(CORE.get(),BlackFoxCoreEntity.attributes().build());}
     static BlackFoxBossEntity spawn(ServerPlayer player,BlockPos origin){
         return Boolean.getBoolean("contractblade.shrineVerify") ? spawn(player, origin, false) : null;
