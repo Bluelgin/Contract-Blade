@@ -132,6 +132,7 @@ tasks.register('generateNativeResources') {
     inputs.dir('src/main/resources/assets/maid_weapon/lang')
     inputs.dir('src/main/resources/data/maid_weapon/recipes')
     inputs.dir('src/port/lang')
+    inputs.files('src/main/resources/assets/maid_weapon/sounds.json', 'src/port/sounds.json')
     outputs.dir(nativeGeneratedResources)
     doLast {
         def destination = nativeGeneratedResources.get().asFile
@@ -144,6 +145,10 @@ tasks.register('generateNativeResources') {
             output.parentFile.mkdirs()
             output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(new TreeMap(text))) + '\n'
         }
+        def sounds = new groovy.json.JsonSlurper().parse(file('src/main/resources/assets/maid_weapon/sounds.json'))
+        sounds.putAll(new groovy.json.JsonSlurper().parse(file('src/port/sounds.json')))
+        def soundOutput = new File(destination, 'assets/maid_weapon/sounds.json')
+        soundOutput.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(new TreeMap(sounds))) + '\n'
         ['maid_sword','maid_injector','contract_interior_key','maid_heavy','maid_fast','altar/spirit_crystal','altar/awakening_vein','altar/flowing_vein','altar/endless_vein','altar/resonance_sword_tassel','altar/guardian_ribbon','altar/heartbound_knot','altar/endless_contract','altar/oath_ring','altar/guard_knot','altar/contract_emblem','altar/manka_talisman'].each { name ->
             def recipe = new groovy.json.JsonSlurper().parse(file("src/main/resources/data/maid_weapon/recipes/${name}.json"))
             if (recipe.type == 'touhou_little_maid:altar_crafting') {
@@ -168,7 +173,7 @@ tasks.named('processResources', ProcessResources).configure {
     }
     from('src/main/resources') {
         include 'assets/maid_weapon/**', 'licenses/**', 'modelpacks/contract-fox-1.0.1.zip'
-        exclude 'assets/maid_weapon/lang/**', 'assets/maid_weapon/sounds/black_fox/epicbattle_j_*.ogg', 'licenses/black_fox_music/**'
+        exclude 'assets/maid_weapon/lang/**', 'assets/maid_weapon/sounds.json', 'assets/maid_weapon/sounds/black_fox/epicbattle_j_*.ogg', 'licenses/black_fox_music/**'
         // Akatsuki gameplay is deliberately deferred on 1.21.1; keep shared growth and license records.
         exclude 'assets/maid_weapon/textures/gui/spirit/akatsuki.png'
     }

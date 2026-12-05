@@ -9,6 +9,31 @@ final class BlackFoxRiftBeat {
     static final long THIRD = THIRD_TEAR_TICKS*TICK_NANOS, STABLE = STABLE_TICKS*TICK_NANOS;
     static final long BLUR_END = 220_000_000L, SHAKE_END = 240_000_000L;
 
+    enum Cue {
+        GATHER("gather",0), TRACE("trace",BlackFoxRiftBeat.GATHER),
+        BURST_1("tear_one",SNAP_AT), BURST_2("tear_two",SECOND), BURST_3("tear_three",THIRD),
+        STABLE("stable",BlackFoxRiftBeat.STABLE);
+
+        final String asset;
+        final long start;
+
+        Cue(String asset,long start) {
+            this.asset=asset;
+            this.start=start;
+        }
+
+        static Cue at(long age,boolean confirmedStable) {
+            if (age<0) return null;
+            if (confirmedStable && age>=STABLE.start) return STABLE;
+            if (age>=THIRD) return BURST_3;
+            if (age>=SECOND) return BURST_2;
+            if (age>=SNAP_AT) return BURST_1;
+            return age>=TRACE.start?TRACE:GATHER;
+        }
+
+        boolean onTime(long age) { return age>=start && age-start<=180_000_000L; }
+    }
+
     record Frame(float gather, float trace, float aperture, float impulse, float spill,
                  float suction, float shake, int burst) {
         boolean torn() { return burst>0; }

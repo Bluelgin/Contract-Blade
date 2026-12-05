@@ -1,0 +1,62 @@
+{
+  "black_fox.ritual.gather": {
+    "subtitle": "subtitles.maid_weapon.ritual.draw",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/gather",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.ritual.trace": {
+    "subtitle": "subtitles.maid_weapon.ritual.score",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/trace",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.ritual.tear_one": {
+    "subtitle": "subtitles.maid_weapon.ritual.tear",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/tear_one",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.ritual.tear_two": {
+    "subtitle": "subtitles.maid_weapon.ritual.tear",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/tear_two",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.ritual.tear_three": {
+    "subtitle": "subtitles.maid_weapon.ritual.tear",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/tear_three",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.ritual.stable": {
+    "subtitle": "subtitles.maid_weapon.ritual.stable",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/ritual/stable",
+        "attenuation_distance": 12,
+        "preload": true
+      }
+    ]
+  }
+}

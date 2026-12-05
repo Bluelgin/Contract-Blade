@@ -1,4 +1,8 @@
 {
+  "subtitles.maid_weapon.ritual.draw": "Black Fox rift draws in air",
+  "subtitles.maid_weapon.ritual.score": "Space is scored",
+  "subtitles.maid_weapon.ritual.tear": "Space tears",
+  "subtitles.maid_weapon.ritual.stable": "Black Fox rift steadies",
   "maid_weapon.channel.selected": "Contract channel: %s",
   "maid_weapon.transfer.stale_slab": "This maid is already managed by a contract. This old soul slab cannot release her.",
   "maid_weapon.native.vein.rejected": "Spirit vein upgrade unavailable: %s",

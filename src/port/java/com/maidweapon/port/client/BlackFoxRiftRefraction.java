@@ -40,8 +40,7 @@ public final class BlackFoxRiftRefraction {
     private static float darkness;
     private static BlackFoxWorldRift gate;
     private static boolean rendered, failed;
-    private static boolean gathering, traced, stabilized;
-    private static int soundedBurst;
+    private static final BlackFoxRiftAudio AUDIO = new BlackFoxRiftAudio();
     private static long visualAge=-1;
     private static int lastReportedAge=-1;
     private static final ResourceLocation INTERIOR = ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
@@ -109,29 +108,12 @@ public final class BlackFoxRiftRefraction {
         var vp=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         var center=vp.transform(new Vector4f((float)origin.x,(float)origin.y,(float)origin.z,1));
         fallbackCenter=center.w>.05f?center.div(center.w):null;
-        if (clockActive && !gathering) {
-            gathering=true;
-            cue(mc,net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT,.56f,.23f,"GATHER");
-        }
-        if (clockActive && visualAge>=BlackFoxRiftBeat.GATHER && !traced) {
-            traced=true;
-            cue(mc,net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT,.63f,.21f,"TRACE");
-        }
-        if (clockActive && beat.burst()>soundedBurst) {
-            soundedBurst=beat.burst();
-            // A packet/render stall does not play a stack of missed shocks on the next frame.
-            if (beat.impulse()>0) {
-                cue(mc,net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
-                        .84f-.085f*soundedBurst,.38f+.055f*soundedBurst,"BURST_"+soundedBurst);
-                cue(mc,net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),.68f-.07f*soundedBurst,
-                        .10f+.045f*soundedBurst,null);
-            } else if (Boolean.getBoolean("contractblade.voidRitualVerify")) {
-                com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_RIFT_BEAT BURST_{}",soundedBurst);
-            }
-        }
-        if (clockActive && value.view().age()*TICK_NANOS>=BlackFoxRiftBeat.STABLE && !stabilized) {
-            stabilized=true;
-            cue(mc,net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,.47f,.19f,"STABLE");
+        if (clockActive) {
+            var source=gate.base().add(0,BlackFoxWorldRift.HEIGHT*.5,0);
+            AUDIO.advance(mc.getSoundManager(),source,visualAge,
+                    value.view().age()*TICK_NANOS>=BlackFoxRiftBeat.STABLE);
+        } else {
+            AUDIO.stop(mc.getSoundManager());
         }
         if (program==null || failed) return;
         var main=mc.getMainRenderTarget();
@@ -208,13 +190,8 @@ public final class BlackFoxRiftRefraction {
     }
 
     private static void resetBeat() {
-        visualAge=-1; lastReportedAge=-1; gathering=false; traced=false; soundedBurst=0; stabilized=false; beat=BlackFoxRiftBeat.at(-1);
-    }
-
-    private static void cue(Minecraft mc,net.minecraft.sounds.SoundEvent sound,float pitch,float volume,String marker) {
-        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,pitch,volume));
-        if (marker!=null && Boolean.getBoolean("contractblade.voidRitualVerify"))
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_RIFT_BEAT {}",marker);
+        visualAge=-1; lastReportedAge=-1; beat=BlackFoxRiftBeat.at(-1);
+        AUDIO.reset(Minecraft.getInstance().getSoundManager());
     }
 
     private BlackFoxRiftRefraction() {}

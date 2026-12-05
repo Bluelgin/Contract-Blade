@@ -1,4 +1,8 @@
 {
+  "subtitles.maid_weapon.ritual.draw": "黑狐裂缝：吸入气流",
+  "subtitles.maid_weapon.ritual.score": "黑狐裂缝：空间划开",
+  "subtitles.maid_weapon.ritual.tear": "黑狐裂缝：空间撕裂",
+  "subtitles.maid_weapon.ritual.stable": "黑狐裂缝：裂口稳定",
   "maid_weapon.channel.selected": "当前契约通道：%s",
   "maid_weapon.transfer.stale_slab": "该女仆已由契约管理，此旧魂符不能再次释放女仆。",
   "maid_weapon.native.vein.rejected": "无法升级灵脉：%s",

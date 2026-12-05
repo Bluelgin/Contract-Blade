@@ -87,3 +87,18 @@ after the gate settles. Foreground blocks can hide either mist layer.
 The inside still uses the opaque RGB weave. The server admits a forward
 crossing only at 140 ticks, after the final hold. Tear payment, original blade
 custody and boss combat are unchanged.
+
+## Ritual sound
+
+A quiet draw precedes the scoring cut, then three progressively heavier
+tears land on the aperture jumps. Short, fibrous splits and a low descending
+impact give way to a wash of air and another draw; the final tear has the
+longest tail. The open cue waits for the server-confirmed 140-tick state.
+Sounds are positional at the rift, private to ritual participants, governed
+by Minecraft's Blocks volume, and include English and Chinese subtitles.
+Moving away or transferring stops the current cue; missed cues never stack
+after a stall. Ambient music, boss combat and damage cues are untouched.
+
+The six mono Vorbis assets are original synthesis, with no imported samples.
+To regenerate them using NumPy, SciPy and ffmpeg with libvorbis, run
+`python tools/porting/synthesize_black_fox_ritual.py`.
