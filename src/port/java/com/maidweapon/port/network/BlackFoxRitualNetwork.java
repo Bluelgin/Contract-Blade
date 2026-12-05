@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class BlackFoxRitualNetwork {
     public static final int CLEAR = 0, PREVIEW = 1, SWALLOW = 2, ARRIVE = 3;
     public record View(int phase, int edge, BlackFoxWorldRift rift, int age) implements CustomPacketPayload {
-        static final Type<View> TYPE = new Type<>(ResourceLocation.parse("maid_weapon:black_fox_ritual_phase"));
+        static final Type<View> TYPE = new Type<>(ResourceLocation.parse("maid_weapon:black_fox_ritual_pulse"));
         static final StreamCodec<ByteBuf, View> CODEC = StreamCodec.of((b, v) -> {
             b.writeByte(v.phase); b.writeByte(v.edge);
             if (v.rift!=null) {
@@ -47,7 +47,7 @@ public final class BlackFoxRitualNetwork {
     private static final Map<Player, Receipt> CLIENT = new WeakHashMap<>();
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToClient(View.TYPE, View.CODEC, (view, context) -> {
+        event.registrar("6").playToClient(View.TYPE, View.CODEC, (view, context) -> {
             var player = context.player();
             if (player.level().isClientSide) synchronized (CLIENT) {
                 CLIENT.put(player, new Receipt(view, System.nanoTime(),player.level().dimension()));

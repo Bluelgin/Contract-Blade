@@ -23,14 +23,28 @@ class BlackFoxRiftBeatTest {
         assertFalse(restarted(-1,32));
     }
 
-    @Test void theCutStartsAtHalfWidthThenTheLipContinuesTearing() {
-        assertEquals(.50f,at(SNAP_AT).aperture());
-        assertEquals(1f,at(SNAP_AT).impulse());
-        assertEquals(.75f,at((SNAP_AT+FULL_WIDTH)/2).aperture());
-        assertEquals(1f,at(FULL_WIDTH).aperture());
-        assertEquals(0f,at(FULL_WIDTH).impulse());
-        assertTrue(at(FULL_WIDTH).spill()>at(STABLE).spill());
+    @Test void allThreeCutsJumpWithoutTweeningAndChargeBetweenBeats() {
+        assertEquals(.29f,at(SNAP_AT).aperture());
+        assertEquals(.29f,at(SECOND-1).aperture());
+        assertEquals(.61f,at(SECOND).aperture());
+        assertEquals(.61f,at(THIRD-1).aperture());
+        assertEquals(1f,at(THIRD).aperture());
+        assertEquals(3,at(THIRD+200_000_000L).burst());
+        assertTrue(at(SECOND-1).suction()>.99f);
+        assertEquals(0f,at(SECOND).suction());
+        assertEquals(0f,at(STABLE).impulse());
         assertEquals(.24f,at(STABLE).spill());
-        assertEquals(1f,at(STABLE+40_000_000_000L).aperture());
+    }
+
+    @Test void shakeAndAccessibilityAreCapped() {
+        for(long hit:new long[]{SNAP_AT,SECOND,THIRD}) {
+            assertTrue(at(hit).shake()>0);
+            assertEquals(0f,at(hit+SHAKE_END).shake());
+            assertEquals(0f,tremor(hit,1,0,false));
+            for(long n=hit;n<hit+SHAKE_END;n+=1_000_000L) {
+                assertTrue(Math.abs(tremor(n,at(n).shake(),1,false))<=.022f);
+                assertTrue(Math.abs(tremor(n,at(n).shake(),1,true))<=.013f);
+            }
+        }
     }
 }

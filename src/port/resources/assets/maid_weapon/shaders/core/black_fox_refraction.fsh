@@ -6,7 +6,8 @@ uniform mat4 ViewProj;
 uniform mat4 InverseViewProj;
 uniform vec3 Rift, RiftAcross, RiftNormal;
 uniform vec2 Viewport;
-uniform float Ink, Pulse, Trace, Aperture, Impact, Spill;
+uniform float Ink, Pulse, Trace, Aperture, Impact, Spill, Suction;
+uniform vec2 Shake;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -20,9 +21,11 @@ float noise(vec2 p) {
                mix(hash(cell+vec2(0,1)),hash(cell+1.0),t.x),t.y);
 }
 void main() {
-    vec2 ndc=uv*2.0-1.0;
-    vec3 original=texture(Scene,uv).rgb;
-    float grain=noise(uv*vec2(14,9))*0.105+noise(uv*vec2(39,25))*0.042;
+    // Offset the color, depth and world ray together, never the HUD or input.
+    vec2 sampleUV=clamp(uv+Shake,vec2(.002),vec2(.998));
+    vec2 ndc=sampleUV*2.0-1.0;
+    vec3 original=texture(Scene,sampleUV).rgb;
+    float grain=noise(sampleUV*vec2(14,9))*0.105+noise(sampleUV*vec2(39,25))*0.042;
     float boundary=0.99-max(abs(ndc.x),abs(ndc.y))+grain-0.075;
     float paint=clamp(1.0-smoothstep(Ink-0.022,Ink+0.035,boundary),0.0,1.0);
     paint*=smoothstep(0.0,0.09,Ink);
@@ -30,12 +33,12 @@ void main() {
     paint=mix(paint,1.0,blackout);
     // Near-complete cover leaves the void featureless outside the opening.
     vec3 voidColor=mix(vec3(.009,.004,.013)+vec3(.016,.007,.018)
-        *noise(uv*vec2(10,6)+vec2(Pulse*.09,-Pulse*.05)),vec3(.006,.003,.009),blackout);
+        *noise(sampleUV*vec2(10,6)+vec2(Pulse*.09,-Pulse*.05)),vec3(.006,.003,.009),blackout);
     vec3 result=mix(original,voidColor,paint);
 
     vec4 q=InverseViewProj*vec4(ndc,0.95,1.0);
     vec3 ray=normalize(q.xyz/max(abs(q.w),0.00001));
-    float sceneDepth=texture(SceneDepth,uv).r;
+    float sceneDepth=texture(SceneDepth,sampleUV).r;
     if (ray.y<-.025 && blackout<.99) {
         float t=(Rift.y-1.325)/ray.y;
         if (t>0.1 && t<14.0) {
@@ -63,6 +66,20 @@ void main() {
                 vec4 proj=ViewProj*vec4(point,1.0);
                 float depthVisible=step(.5+.5*proj.z/proj.w-.0009,sceneDepth);
                 float presence=smoothstep(.065,.34,Ink)*depthVisible*end;
+                // Fixed per-lane offsets, advancing phase inward: tracer heads and tails
+                // are world-anchored and move toward either lip during each held step.
+                if (Suction>.002) {
+                    float laneId=floor((y+1.34)*9.0);
+                    float lane=fract((y+1.34)*9.0)-.5;
+                    float offset=hash(vec2(laneId,sign(x)))*.9;
+                    float speed=.66+offset*.78;
+                    float stream=fract(Pulse*speed+abs(x)*1.23+offset);
+                    float tail=exp(-stream*17.0)*smoothstep(.19,.38,abs(x));
+                    float narrow=exp(-abs(lane+(noise(vec2(abs(x)*3.2,laneId))-.5)*.25)*21.0);
+                    float reach=exp(-pow(abs(x)/(.77+.65*Suction),2.4));
+                    float energy=tail*narrow*reach*presence*Suction;
+                    result+=vec3(.78,.145,.29)*energy + vec3(.12,.019,.055)*reach*Suction*presence*.26;
+                }
                 if (Aperture<=0.0 && Trace>0.0) {
                     // A sword scores a thin line and holds. The first open frame starts at half width.
                     float written=smoothstep(-.022,.028,Trace-(.5-y/2.68));
@@ -82,7 +99,7 @@ void main() {
                         float beatPush=.013+.033*Impact;
                         vec2 bend=vec2(sign(x)*beatPush,.006*sin(y*8.0-Pulse*9.0))*rim;
                         bend.x*=Viewport.y/Viewport.x;
-                        vec2 bent=clamp(uv+bend,vec2(.002),vec2(.998));
+                        vec2 bent=clamp(sampleUV+bend,vec2(.002),vec2(.998));
                         vec3 shifted=texture(Scene,bent).rgb;
                         // Short, outward local defocus; not a global camera blur.
                         vec2 smear=vec2(sign(x),.19)*(.001+.013*Impact)*rim;

@@ -37,9 +37,9 @@ class BlackFoxRitualTimingTest {
     @Test void enteringEarlyNeverBanksACrossingAfterTheNinetiethTick() {
         assertEquals(-1,ritualAge(100,null));
         assertEquals(0,ritualAge(100,100L));
-        assertFalse(admitsCrossing(ritualAge(189,100L),true));
-        assertFalse(admitsCrossing(ritualAge(190,100L),false));
-        assertTrue(admitsCrossing(ritualAge(190,100L),true));
+        assertFalse(admitsCrossing(ritualAge(239,100L),true));
+        assertFalse(admitsCrossing(ritualAge(240,100L),false));
+        assertTrue(admitsCrossing(ritualAge(240,100L),true));
         assertEquals(STABLE_TICKS,ritualAge(12000,100L));
         assertEquals(-1,ritualAge(12001,null));
     }

@@ -145,6 +145,23 @@
       "values": [
         0
       ]
+    },
+    {
+      "name": "Suction",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Shake",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
     }
   ]
 }

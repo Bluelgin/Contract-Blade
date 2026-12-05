@@ -26,7 +26,7 @@ own compatibility flags; sleeping is not the player entry point.
    place. Ink covers the first-person world view and the fixed rift becomes
    readable. Walk, turn or retreat freely; stepping away fades back to the
    same shrine. Approaching never spends a tear or moves the party. Each
-   participant must walk forward through the visible aperture after their 90-tick
+   participant must walk forward through the visible aperture after their 140-tick
    ceremony settles. Crossing too early is not queued; step back and cross
    again once it steadies. Leaving the outer range resets your ceremony. The first
    person waits on the far side in the shrine until the others cross.
@@ -73,14 +73,13 @@ settlement and guest routing; it is not a manual difficulty playthrough.
 
 ## Impact and aperture rendering
 
-At normal 20 TPS the approach ceremony takes 4.5 seconds. From 0 to 1.3
-seconds ink gathers. A hairline is traced by 1.9 seconds and held until
-2.8 seconds. The first torn frame jumps directly to half width, then the
-lips stretch to full width by 3.6 seconds. From 3.6 to 4.5 seconds the
-outflow settles and the server makes crossing available. The roughly 165 ms
-impact blur is local to the lips and texture, not the whole screen. At full
-shadow the normal view fades out entirely. The world-scene sampler is only
-used outside the opened lips; the interior is the bundled opaque RGB weave.
-The server owns the phase clock and crossing readiness, even if the client's
-render cadence is inconsistent. This does not change tear payment, original
-sword custody or battle timing.
+At normal 20 TPS the approach takes seven seconds. The black veil gathers
+for 1.3 seconds, then the scoring line traces and holds. At 2.8, 4.1 and 5.4
+seconds the aperture cuts directly to 29%, 61% and 100% width, without
+interpolating the widths or changing the game's frame rate. During the holds,
+rim tracers pull energy toward the fissure; each snap expels a separate pulse.
+The brief display-only shake scales with Minecraft's Distortion Effects
+option, does not move the camera or crosshair, and never gates player input.
+The inside still uses the opaque RGB weave. The server admits a forward
+crossing only at 140 ticks, after the final hold. Tear payment, original blade
+custody and boss combat are unchanged.

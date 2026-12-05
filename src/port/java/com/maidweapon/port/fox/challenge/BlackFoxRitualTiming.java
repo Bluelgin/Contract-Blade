@@ -5,7 +5,8 @@ public final class BlackFoxRitualTiming {
     public static final int SWALLOW_TICKS = 10, CUT = 11, TRANSFER = 15, REVEAL = 20;
     // 20 ticks per second; these are shared by admission and the renderer.
     public static final int GATHER_TICKS = 26, TRACE_END_TICKS = 38, TEAR_TICKS = 56;
-    public static final int OPEN_TICKS = 72, STABLE_TICKS = 90, START_COVERAGE = 20;
+    public static final int SECOND_TEAR_TICKS = 82, THIRD_TEAR_TICKS = 108;
+    public static final int STABLE_TICKS = 140, START_COVERAGE = 20;
     public static final long TICK_NANOS = 50_000_000L;
     public static final double OUTER = 7.5, SATURATE = 3.7;
 
