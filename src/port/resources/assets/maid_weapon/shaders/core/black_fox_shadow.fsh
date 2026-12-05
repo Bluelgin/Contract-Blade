@@ -1,10 +1,21 @@
 #version 150
 uniform sampler2D Weave;
+uniform sampler2D BrushAtlas;
 uniform float Clock;
 in vec2 uv;
 in vec4 ink;
 out vec4 fragColor;
 void main() {
+    // Brush sheet UVs have a disjoint address space from the original repeating world weave.
+    if(uv.y>=64.) {
+        float cell=floor((uv.y-64.)*.5);
+        vec2 q=clamp(vec2(uv.x,uv.y-64.-2.*cell),0.,1.);
+        vec2 coords=(vec2(mod(cell,2.),floor(cell*.5))*64.+4.5+55.*q)/128.;
+        float a=texture(BrushAtlas,coords).r;
+        if(a<=.002) discard;
+        fragColor=vec4(ink.rgb*(.69+.35*a),ink.a*a);
+        return;
+    }
     vec2 drift = vec2(.072*Clock, -.043*Clock);
     vec2 flow = texture(Weave,fract(.72*uv+drift*.37)).rg;
     vec3 smoke = texture(Weave,fract(uv*1.315+drift+.15*flow)).rgb;

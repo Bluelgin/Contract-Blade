@@ -20,6 +20,8 @@ import org.joml.Matrix4f;
 /** World-anchored ink, one depth-tested batch per encounter. No fake collisions or screen matte. */
 @EventBusSubscriber(modid="maid_weapon",value=Dist.CLIENT)
 public final class BlackFoxShadowVisual {
+    private static final ResourceLocation BRUSH_ATLAS=ResourceLocation.parse(
+            "maid_weapon:textures/fx/black_fox_brush_atlas.png");
     private static final ResourceLocation WEAVE=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
     private static final int INK=0x100a20, NIGHT=0x1c1234, PLUM=0x614183, VIOLET=0x915cd8,
             LILAC=0xcdadff, ICE=0xcee8ff, GOLD=0xffbb8b, RED=0xc45185;
@@ -60,10 +62,11 @@ public final class BlackFoxShadowVisual {
         long impulse=cast(basin,fox.shadowStartedAt());
         var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
         var impact=BlackFoxImpactRig.at(stage,age);
+        var hunt=BlackFoxHuntMotion.at(stage,age);
         float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),inkOrigin,handed);
+                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,inkOrigin,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -74,6 +77,7 @@ public final class BlackFoxShadowVisual {
         try {
             material.safeGetUniform("ViewProj").set(viewProj);
             material.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
+            material.setSampler("BrushAtlas",mc.getTextureManager().getTexture(BRUSH_ATLAS).getId());
             material.safeGetUniform("Clock").set((mc.level.getGameTime()%2600+partial)*.05f);
             for(var visible:nearby) {
                 var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
@@ -143,13 +147,8 @@ public final class BlackFoxShadowVisual {
             }
         } else if(p==HUNT) {
             double in=smooth(2,16,t), out=1-smooth(4,25,after);
-            strip(map,0,HUNT_HALF,.55,HUNT_LENGTH,in*out,ICE);
-            double progress=after<0 ?.12*smooth(12,33,t):(.12+.88*smooth(0,10,after));
-            double x=0, z=2+progress*(HUNT_LENGTH-3);
-            double shown=(.43+.57*smooth(26,35,t))*out;
-            hunter(map,z,shown,after,t);
-            for (int q=-1;q<=1;q++)
-                mist(map,q*1.27,.28,z-2.5,1.6,5.2,t+q*13,.38*shown);
+            huntInk(map,BlackFoxHuntMotion.at(p,t),scatter);
+            strip(map,0,HUNT_HALF,BlackFoxHuntMotion.START,HUNT_LENGTH,in*out,ICE);
         } else if(p==FOLD) {
             double in=smooth(2,15,t), out=1-smooth(4,31,after);
             for (int side:new int[]{-1,1}) {
@@ -206,14 +205,62 @@ public final class BlackFoxShadowVisual {
         line(map,x-w,.06,f,x+w,.06,f,.075,rim,.73*a);
         line(map,x-w,.06,l,x+w,.06,l,.075,rim,.73*a);
     }
-    /** Low running fox profile; it never chases a marked player after the lane is drawn. */
-    private static void hunter(Mesh m,double z,double op,double after,float t) {
-        double bend=Math.sin(t*.67)*.22;
-        for(int side:new int[]{-1,1}) {
-            m.tri(0,.43,z+2.15,side*2.4,1.4,z-.56,side*1.28,3.05+bend,z-.2,INK,op,op,.93*op);
-            m.tri(side*1.13,2.07,z-.2,side*1.94,3.76+bend,z-1.08,side*2.38,1.59,z-.48,NIGHT,op,.97*op,.83*op);
-            m.tri(side*.53,1.13,z+1.43,side*1.7,1.62,z+.31,side*.87,1.57,z+.96,ICE,.78*op,op,.82*op);
-            m.tri(0,.42,z+2.18,side*1.69,.63,z-.26,side*2.3,.97,z-5.3,PLUM,.69*op,.46*op,0);
+    /** Brush sheets lie in the world, with real terrain occlusion; the warning is separate. */
+    private static void huntInk(Mesh m,BlackFoxHuntMotion h,long seed) {
+        float time=h.age();
+        if(h.gather()>.002f) {
+            // Only the shoulder and two sharp ears rise; the body stays crouched at the painted origin.
+            double tilt=.33*(grain(seed,42)-.5);
+            m.stroke(1,INK,.78*h.gather(),-.81,.13,.55, .62,.16,.71,
+                    1.08,1.18,2.43, -.60,1.33,2.48);
+            m.stroke(0,ICE,.60*h.gather(),-.89,.55,1.51, -.48,.32,1.20,
+                    -.14,1.82+tilt,2.14, -.61,2.05+tilt,2.46);
+            m.stroke(0,ICE,.46*h.gather(), .08,.47,1.58, .48,.31,1.29,
+                    .76,1.49-tilt,2.42, .31,1.79-tilt,2.65);
+        }
+        if(h.body()>.002f) {
+            double head=h.head(),heel=Math.max(BlackFoxHuntMotion.START,head-13);
+            double wind=grain(seed,59)>.48 ? 1 : -1;
+            m.stroke(1,NIGHT,.98*h.body(),-.88,.28,heel, .80,.39,heel,
+                    .82,1.01,head, -.68,.95,head);
+            m.stroke(1,INK,.94*h.body(),-.47,.15,heel, .44,.20,heel,
+                     .62,1.64,head, -.90,1.40,head);
+            m.stroke(0,ICE,.90*h.body(),-.13*wind,.49,heel,
+                     .93*wind,.35,heel, 1.08*wind,1.04,head, -.14*wind,1.56,head);
+            // The head pushes a tall, broken lip with opposite-length shoulders. Neither wing fills the screen.
+            if(h.snap()>.002f) {
+                double front=Math.min(HUNT_LENGTH,head+.7), back=Math.max(.55,head-5.2);
+                m.stroke(1,NIGHT,.98*h.snap(),-1.25*wind,.23,back,.36*wind,.32,back,
+                         1.38*wind,2.04,front-.85,-1.72*wind,2.88,front);
+                m.stroke(0,ICE,.99*h.snap(),-1.52*wind,.41,back,-1.01*wind,.28,back+.1,
+                         -.62*wind,2.51,front,-1.90*wind,3.05,front);
+                m.stroke(3,LILAC,.76*h.snap(),.32*wind,.43,back+.58,1.3*wind,.40,back+.13,
+                         1.74*wind,1.41,front-.57,.51*wind,2.19,front-.26);
+                // A clipped cold edge spans the warned footprint exactly on the beat.
+                m.stroke(0,ICE,.82*h.snap(),-1.1,.090,.55,.19,.096,.55,
+                         .50,.104,HUNT_LENGTH,-.28,.10,HUNT_LENGTH);
+                m.stroke(3,LILAC,.51*h.snap(),.18,.21,Math.max(.55,head-6),.55,.30,Math.max(.55,head-6),
+                         .98,.74,head,.34,1.04,head);
+            }
+        }
+        if(time<=0 || time>28)return;
+        // The fog shingles rise and spread after the front. Two unequal banks, no radial burst.
+        for(int side : new int[]{-1,1}) for(int i=0;i<(side<0?5:6);i++) {
+            int k=i+(side<0?0:17);
+            double z=1.15+i*4.05+(grain(seed,k+60)-.5)*1.52;
+            float delay=(float)((side>0?1.55:0)+1.9*grain(seed,k+72));
+            double op=h.wake((float)z,delay);
+            if(op<.009) continue;
+            double run=smooth(3+delay,21+delay,time-z*.085);
+            double x=side*(1.05+(1.65+1.05*grain(seed,k+89))*run);
+            double lift=(.55+3.52*grain(seed,k+122))*(.40+.60*Math.sin(Math.PI*run*.83));
+            double reach=Math.min(HUNT_LENGTH,z+2.3+3*grain(seed,k+97));
+            m.stroke(2,PLUM,.82*op, x-side*.45,.16,z, x+side*.82,.23,z+.12,
+                     x+side*1.74,.77*lift,reach-.35, x+side*.18,1.20*lift,reach);
+            m.stroke(2,LILAC,.54*op, x-side*.16,.25,z+.7, x+side*.46,.37,z+.54,
+                     x+side*1.40,.66*lift,reach, x+side*.61,lift,reach-.31);
+            if(i%2==side+1) m.stroke(3,ICE,.51*op*(1-run),x,.24,z+.31,x+side*.35,.43,z,
+                    x+side*1.61,lift,reach-.17,x+side*1.12,1.24*lift,reach);
         }
     }
     private static void mist(Mesh m,double x,double y,double z,double w,double l,float t,double a) {
@@ -315,6 +362,19 @@ public final class BlackFoxShadowVisual {
             double c=Math.cos(yaw),s=Math.sin(yaw);
             b.addVertex((float)(at.x+x*c-z*s),(float)(at.y+y),(float)(at.z+x*s+z*c))
                     .setUv((float)(x*.093+z*.061),(float)(z*.068+y*.24))
+                    .setColor(rgb>>16&255,rgb>>8&255,rgb&255,(int)(Math.clamp(a,0,1)*255));
+        }
+        void stroke(int cell,int rgb,double a,
+                    double x,double y,double z,double xx,double yy,double zz,
+                    double xxx,double yyy,double zzz,double xxxx,double yyyy,double zzzz) {
+            strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,0,1,xx,yy,zz,rgb,a);
+            strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
+            strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
+            strokeVertex(cell,1,0,xxxx,yyyy,zzzz,rgb,a);
+        }
+        void strokeVertex(int cell,int u,int v,double x,double y,double z,int rgb,double a) {
+            Vec3 p=point(x,y,z);
+            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv(u,64+cell*2+v)
                     .setColor(rgb>>16&255,rgb>>8&255,rgb&255,(int)(Math.clamp(a,0,1)*255));
         }
         void tri(double x,double y,double z,double xx,double yy,double zz,double xxx,double yyy,double zzz,

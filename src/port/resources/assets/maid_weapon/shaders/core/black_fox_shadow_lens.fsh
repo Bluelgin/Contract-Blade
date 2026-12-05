@@ -14,6 +14,8 @@ uniform vec3 TailAnchor;
 uniform vec4 TailPose;
 uniform float TailReveal;
 uniform vec3 BrushFlow;
+uniform vec3 HuntOrigin; // camera-relative, never rotates with the camera
+uniform vec4 HuntField;  // relative age, ink-front distance, gather, pressure
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
 uniform vec3 Normal;
@@ -47,6 +49,35 @@ float veil(vec3 p){
     float altitude=smoothstep(-.18,.21,p.y)*(1.0-smoothstep(.54+broad*.2,2.6+broad*1.8,p.y));
     float roll=.51+.49*sin(p.x*.15+p.z*.13-.66*Clock+broad*3.1);
     return altitude*(.19+lobe*1.27)*(.48+.72*roll);
+}
+vec3 huntLocal(vec3 p){
+    vec3 d=p-HuntOrigin;
+    return vec3(dot(d,vec3(Normal.z,0.,-Normal.x)),d.y,dot(d,Normal));
+}
+float huntWindow(float z) {
+    return smoothstep(.15,1.6,z)*(1.-smoothstep(24.4,28.8,z));
+}
+float huntFog(vec3 viewPos,float density){
+    vec3 p=huntLocal(viewPos);
+    float x=abs(p.x);
+    float lengthMask=huntWindow(p.z);
+    if(lengthMask<.001 || x>7.7 || p.y>5.7 || p.y<-.15)return density;
+    float swept=1.-smoothstep(HuntField.y-.8,HuntField.y+1.1,p.z);
+    // Both shoes of mist are slow; one shoulder of the wake breaks visibly later than the other.
+    float sideLag=p.x>0.?1.6:0.;
+    float age=HuntField.x-p.z*.11-sideLag;
+    float easing=smoothstep(.0,7.9,age);
+    float curl=sin(p.z*.62+ImpulseSeed.x*6.28);
+    float shoulder=2.32+1.93*easing+curl*.39+sideLag*.32;
+    float absY=abs(p.y-(.26+easing*(.95+.52*curl)));
+    float rim=(1.-smoothstep(.19,1.50,abs(x-shoulder)))*
+              (1.-smoothstep(.11,1.51,absY));
+    float dry=(1.-smoothstep(1.33,3.23,x))*(1.-smoothstep(.20,1.51,p.y));
+    float settle=smoothstep(.5,5.3,age)*(1.-smoothstep(15.,25.,age));
+    float soot=texture(Weave,fract(p.xz*vec2(.17,.057)+ImpulseSeed+vec2(p.y*.14,easing*.22))).g;
+    float pressure=HuntField.w*swept;
+    return density*(1.-lengthMask*dry*(.31*HuntField.z+.83*pressure))
+           + lengthMask*rim*pressure*settle*(.8+3.0*soot);
 }
 vec3 paintedSky(vec3 ray,vec3 oldSky) {
     float angle=atan(ray.x,ray.z);
@@ -214,6 +245,26 @@ void main(){
         color=mix(color,bent,clamp(field*(.43+.48*broken),0.,.93));
     }
 
+    // A short refractive shear follows Hunt's brush, only on distance, never on its floor guide.
+    if(HuntField.x>=0. && HuntField.x<10. && depth<.999997 && Distortion>.001) {
+        // Intersect the visible ray with the region around the moving front, not with the far wall's plane.
+        vec3 center=HuntOrigin+Normal*(HuntField.y-1.1)+vec3(0.,1.65,0.);
+        float at=dot(ray,center);
+        vec3 p=huntLocal(ray*at);
+        float span=huntWindow(p.z)*(1.-smoothstep(1.1,4.7,abs(p.x)));
+        float focal=1.-smoothstep(1.8,7.3,abs(p.z-HuntField.y));
+        float hold=1.-smoothstep(2.8,10.,HuntField.x);
+        float shove=span*focal*hold*smoothstep(.42,1.6,p.y)*
+                    (1.-smoothstep(3.,5.2,p.y))*smoothstep(5.,11.,limit)*screenEdge*Distortion;
+        if(at>2.8 && at<limit-.8 && shove>.003) {
+            float bentSide=sign(p.x)*sign(dot(ray,Normal));
+            float crease=sin(p.z*.58 + p.y*.7+ImpulseSeed.y*6.28);
+            vec2 offset=vec2(.023*bentSide+.006*crease,-.014+.009*crease)*shove;
+            vec3 warped=.62*sampleBehind(uv+offset,color)+.38*sampleBehind(uv+offset*.52,color);
+            color=mix(color,warped,min(.78,1.36*shove));
+        }
+    }
+
     // The impact rolls across several depth layers. Only distant visible pixels can smear.
     if(Strength>.003 && screenEdge>.015 && depth<.999997) {
         float den=dot(ray,Normal);
@@ -249,7 +300,10 @@ void main(){
         float jitter=texture(Weave,fract(ray.xz*.37+vec2(ray.y*.2))).b*.5-.25;
         for(int i=0;i<5;i++) {
             float dist=4.+(end-4.)*(float(i)+.5+jitter)/5.;
-            sum+=veil(CameraLocal+ray*dist);
+            vec3 samplePos=ray*dist;
+            float d=veil(CameraLocal+samplePos);
+            if(HuntField.x>-19.) d=huntFog(samplePos,d);
+            sum+=d;
         }
         float fog=1.-exp(-sum*.2*Fog*.079*(end-4.));
         float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock+BasinSeed)).r;

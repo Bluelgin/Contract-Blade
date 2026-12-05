@@ -214,6 +214,18 @@
       ]
     },
     {
+      "name": "HuntOrigin",
+      "type": "float",
+      "count": 3,
+      "values": [0, 0, 0]
+    },
+    {
+      "name": "HuntField",
+      "type": "float",
+      "count": 4,
+      "values": [-20, 0, 0, 0]
+    },
+    {
       "name": "BrushFlow",
       "type": "float",
       "count": 3,

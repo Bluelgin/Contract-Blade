@@ -1,7 +1,7 @@
 {
   "vertex": "maid_weapon:black_fox_shadow",
   "fragment": "maid_weapon:black_fox_shadow",
-  "samplers": [{"name":"Weave"}],
+  "samplers": [{"name":"Weave"},{"name":"BrushAtlas"}],
   "uniforms": [
     {"name":"ViewProj","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name":"Clock","type":"float","count":1,"values":[0]}
