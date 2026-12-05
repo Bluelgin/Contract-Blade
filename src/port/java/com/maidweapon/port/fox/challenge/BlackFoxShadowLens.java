@@ -13,8 +13,9 @@ import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
-/** Brief depth-aware lens around the physical jaw, rather than a screen-wide blackout or shake. */
+/** Depth-aware drifting ground fog and a brief directional impact lens, before combat warnings. */
 final class BlackFoxShadowLens {
+    private static final ResourceLocation WEAVE=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
     private static ShaderInstance shader;
     private static TextureTarget copy;
     private static boolean failed;
@@ -28,11 +29,12 @@ final class BlackFoxShadowLens {
             com.mojang.logging.LogUtils.getLogger().warn("Black Fox optional impact lens unavailable",error);
         }
     }
-    static void draw(Matrix4f projection,Vec3 center, double yaw, float time) {
-        if (shader==null || failed || time<0 || time>=14) return;
+    static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
+                     float fog,float clock) {
+        if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
-        float strength=(float)Math.pow(1-time/14f,2)*mc.options.screenEffectScale().get().floatValue();
-        if (strength<.005) return;
+        float strength=time<0 || time>=27 ? 0
+                : (float)Math.pow(1-time/27f,1.55)*mc.options.screenEffectScale().get().floatValue();
         var fb=mc.getMainRenderTarget();
         if (fb.viewWidth<1 || fb.viewHeight<1) return;
         var previous=RenderSystem.getShader();
@@ -48,6 +50,10 @@ final class BlackFoxShadowLens {
             fb.bindWrite(false);
             shader.setSampler("Scene",copy.getColorTextureId());
             shader.setSampler("SceneDepth",copy.getDepthTextureId());
+            shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
+            shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
+            shader.safeGetUniform("Fog").set(fog);
+            shader.safeGetUniform("Clock").set(clock);
             shader.safeGetUniform("InverseViewProj").set(new Matrix4f(projection).invert());
             shader.safeGetUniform("Center").set((float)center.x,(float)center.y,(float)center.z);
             shader.safeGetUniform("Normal").set((float)-Math.sin(yaw),0,(float)Math.cos(yaw));

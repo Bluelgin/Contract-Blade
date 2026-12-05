@@ -104,6 +104,8 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     }
     void enableShadow() {
         if (shadowFight != null) return;
+        if (level() instanceof net.minecraft.server.level.ServerLevel serverLevel)
+            BlackFoxShadowScenery.ensure(serverLevel,origin);
         shadowFight = new BlackFoxShadowFight(this);
         entityData.set(SHADOW,true);
         setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);

@@ -102,6 +102,8 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
         switch (p) {
             case SWEEP -> { pull=ramp(0,18,t)*(1-ramp(24,38,t)); twist=pull*.92; spread=pull*.47; }
             case SNARE -> { pull=ramp(0,20,t)*(1-ramp(32,54,t)); twist=pull*.31; spread=pull*.60; }
+            case HUNT -> { pull=ramp(7,25,t)*(1-ramp(36,56,t)); twist=-1.12*pull; spread=pull*.7; }
+            case FOLD -> { pull=ramp(0,29,t)*(1-ramp(46,66,t)); twist=pull*.17; spread=pull*1.26; }
             case MAW -> {
                 pull=ramp(0,32,t)*(1-ramp(54,84,t)); twist=pull*-.86;
                 spread=.22+1.03*ramp(0,45,t);

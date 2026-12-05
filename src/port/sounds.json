@@ -63,8 +63,8 @@
     "subtitle": "maid_weapon.fox.shadow.cue",
     "sounds": [
       {
-        "name": "maid_weapon:black_fox/ritual/trace",
-        "attenuation_distance": 38,
+        "name": "maid_weapon:black_fox/battle/inhale",
+        "attenuation_distance": 44,
         "preload": true
       }
     ]
@@ -73,8 +73,8 @@
     "subtitle": "maid_weapon.fox.shadow.snap",
     "sounds": [
       {
-        "name": "maid_weapon:black_fox/ritual/tear_three",
-        "attenuation_distance": 38,
+        "name": "maid_weapon:black_fox/battle/maw",
+        "attenuation_distance": 44,
         "preload": true
       }
     ]
@@ -83,8 +83,48 @@
     "subtitle": "maid_weapon.fox.shadow.seal",
     "sounds": [
       {
-        "name": "maid_weapon:black_fox/ritual/stable",
-        "attenuation_distance": 38,
+        "name": "maid_weapon:black_fox/battle/sever",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.wash": {
+    "subtitle": "maid_weapon.fox.shadow.wash",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/battle/fog_wash",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.tail": {
+    "subtitle": "maid_weapon.fox.shadow.tail",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/battle/tail",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.rush": {
+    "subtitle": "maid_weapon.fox.shadow.rush",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/battle/rush",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.fold": {
+    "subtitle": "maid_weapon.fox.shadow.fold",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/battle/fold",
+        "attenuation_distance": 44,
         "preload": true
       }
     ]

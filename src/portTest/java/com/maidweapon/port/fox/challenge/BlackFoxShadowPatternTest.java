@@ -23,13 +23,18 @@ class BlackFoxShadowPatternTest {
         assertTrue(SNARE.hits(3,2));
         assertFalse(SNARE.hits(3,3));
     }
+    @Test void rushAndFoldHaveDistinctSideDodges() {
+        assertTrue(HUNT.hits(0,12)); assertFalse(HUNT.hits(2.6,12)); assertFalse(HUNT.hits(0,-2));
+        assertTrue(FOLD.hits(8,3)); assertTrue(FOLD.hits(-8,-12));
+        assertFalse(FOLD.hits(0,3)); assertFalse(FOLD.hits(15,12));
+    }
     @Test void attackHasWindupAndRecoveryAndNoMandatoryParry() {
         assertEquals(SWEEP,next(false,0,5));
         assertEquals(SNARE,next(false,1,5));
-        assertEquals(SNARE,next(false,0,15));
+        assertEquals(HUNT,next(false,0,15));
         assertEquals(MAW,next(true,0,5));
-        assertEquals(SWEEP,next(true,1,5));
-        for(var attack:new BlackFoxShadowPattern[]{SWEEP,SNARE,MAW}) {
+        assertEquals(FOLD,next(true,1,5));
+        for(var attack:new BlackFoxShadowPattern[]{SWEEP,SNARE,MAW,HUNT,FOLD}) {
             assertTrue(attack.impact>=24);
             assertTrue(attack.length-attack.impact>=24);
             assertFalse(vulnerable(attack,attack.impact));

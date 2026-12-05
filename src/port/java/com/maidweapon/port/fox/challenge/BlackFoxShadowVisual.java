@@ -45,7 +45,17 @@ public final class BlackFoxShadowVisual {
         if(nearby.isEmpty()) return;
         float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var viewProj=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
-        nearLens(nearby,eye,viewProj,partial);
+        var fox=nearby.getFirst();
+        var stage=fox.shadowPattern(); float age=fox.shadowAge(partial);
+        float beat=stage==MAW ? age-MAW.impact : stage==FOLD ? age-FOLD.impact : -1;
+        double yaw=fox.shadowYaw();
+        double ahead=stage==MAW ? 7+10*(1-smooth(0,19,beat)) : 8;
+        var plane=fox.shadowCenter().add(-Math.sin(yaw)*ahead,0,Math.cos(yaw)*ahead).subtract(eye);
+        var local=eye.subtract(Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0));
+        float fog=stage==MAW ? (float)(.67+.5*smooth(2,40,age)*(1-smooth(60,100,age))) :
+            stage==UNBOUND ? (float)(.53+.61*smooth(4,45,age)) :
+            stage==RELEASE ? (float)(.58-.41*smooth(4,80,age)) : fox.shadowUnbound()?.74f:.47f;
+        BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%4800+partial)/20f);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -57,9 +67,9 @@ public final class BlackFoxShadowVisual {
             material.safeGetUniform("ViewProj").set(viewProj);
             material.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             material.safeGetUniform("Clock").set((mc.level.getGameTime()%2600+partial)*.05f);
-            for(var fox:nearby) {
+            for(var visible:nearby) {
                 var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
-                draw(fox,partial,eye,b);
+                draw(visible,partial,eye,b);
                 var batch=b.build();
                 if(batch!=null) BufferUploader.drawWithShader(batch);
             }
@@ -67,17 +77,6 @@ public final class BlackFoxShadowVisual {
             RenderSystem.depthMask(true); RenderSystem.enableCull();
             RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend();
             if(previous!=null) RenderSystem.setShader(()->previous);
-        }
-    }
-    private static void nearLens(java.util.List<BlackFoxBossEntity> nearby,Vec3 eye,Matrix4f viewProj,float partial) {
-        for(var fox:nearby) {
-            if(fox.shadowPattern()!=MAW) continue;
-            float age=fox.shadowAge(partial)-MAW.impact;
-            if(age<0 || age>=14) continue;
-            double yaw=fox.shadowYaw();
-            double ahead=9+8*(1-smooth(0,14,age));
-            BlackFoxShadowLens.draw(viewProj,fox.shadowCenter().add(-Math.sin(yaw)*ahead,0,Math.cos(yaw)*ahead).subtract(eye),yaw,age);
-            break;
         }
     }
     private static void draw(BlackFoxBossEntity fox,float partial,Vec3 eye,BufferBuilder b) {
@@ -103,6 +102,14 @@ public final class BlackFoxShadowVisual {
                 p.attacks()? .19+.46*smooth(0,p.impact,t):.19;
         if(p.attacks() && t>p.impact) pulse*=1-.75*smooth(p.impact,p.length,t);
         tails(body,t,pulse,fox.shadowUnbound());
+        Mesh ruins=new Mesh(b,Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye),0,0);
+        skyline(ruins,(fox.level().getGameTime()%2600+partial),p,t,fox.shadowUnbound());
+        if(p==UNBOUND) for(int k=0;k<6;k++) {
+            double angle=k*Math.PI/3;
+            Mesh inrush=new Mesh(b,ruins.point(Math.sin(angle)*(14-9*smooth(5,47,t)),0,
+                    Math.cos(angle)*(14-9*smooth(5,47,t))),angle,0);
+            mist(inrush,0,.44,0,2.6,9,t+k*4,.34*smooth(4,19,t)*(1-smooth(37,58,t)));
+        }
         if (!p.attacks() || t>p.length) return;
         Mesh map=new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0);
         double after=t-p.impact;
@@ -124,6 +131,28 @@ public final class BlackFoxShadowVisual {
                 Mesh strike=new Mesh(b,map.point(Math.sin(a)*2.4,0,Math.cos(a)*2.4),a,0);
                 claw(strike,after,1.8,1.15,.66,q*.18);
             }
+        } else if(p==HUNT) {
+            double in=smooth(2,16,t), out=1-smooth(4,25,after);
+            strip(map,0,HUNT_HALF,.55,HUNT_LENGTH,in*out,ICE);
+            double progress=after<0 ?.12*smooth(12,33,t):(.12+.88*smooth(0,10,after));
+            double x=0, z=2+progress*(HUNT_LENGTH-3);
+            double shown=(.43+.57*smooth(26,35,t))*out;
+            hunter(map,z,shown,after,t);
+            for (int q=-1;q<=1;q++)
+                mist(map,q*1.27,.28,z-2.5,1.6,5.2,t+q*13,.38*shown);
+        } else if(p==FOLD) {
+            double in=smooth(2,15,t), out=1-smooth(4,31,after);
+            for (int side:new int[]{-1,1}) {
+                strip(map,side*FOLD_LANE,FOLD_HALF,-ARENA_EDGE,ARENA_EDGE,in*out,GOLD);
+                if(after>=-8) for(int q=-6;q<=6;q++) {
+                    double h=(after<0?.3:3.7)*(1-smooth(7,28,after));
+                    double x=side*(FOLD_LANE+FOLD_HALF*(1-smooth(0,12,after)));
+                    double z=q*3.5, f=.76*out;
+                    map.tri(x,.08,z-1.8,x-side*2.5,h,z,x,.08,z+1.8,NIGHT,f*.86,f,f*.86);
+                    map.tri(x,.09,z-1.8,x-side*2.5,h,z,x-side*2.1,h*.78,z+.27,GOLD,0,f,f*.29);
+                    mist(map,x,.42+Math.abs(q%3)*.24,z,1.9,4.5,t+q*9,.45*f);
+                }
+            }
         } else {
             double build=smooth(2,24,t), veil=1-smooth(14,43,after);
             double far=Math.min(ARENA_EDGE,MAW_SEAM+ARENA_EDGE*smooth(10,36,t));
@@ -138,7 +167,65 @@ public final class BlackFoxShadowVisual {
                 double z=MAW_SEAM+Math.max(0,far-MAW_SEAM)*(.25+.67*fract(Math.sin(i*132.7)*6129));
                 line(map,x,.071,MAW_SEAM,x+Math.sin(i*9)*2,.071,z,.09,VIOLET,.5*build*veil);
             }
-            if(after>=-12 && after<=40) jaws(map,after,t);
+            for(int i=-4;i<=4;i++)
+                mist(map,i*5.7,.27+(i*i%3)*.27,6+Math.abs(i%3)*4,4.5,9,t+15*i,
+                        .35*build*veil*(.45+.55*smooth(24,55,t)));
+            if(after>=-12 && after<=45) {
+                jaws(map,after,t);
+                if(after>=0) for(int i=-5;i<=5;i++) {
+                    double h=(.52+.19*Math.abs(i%3))*Math.sin(smooth(0,30,after)*Math.PI*.9);
+                    mist(map,i*4.05,h+1.2,7+15*smooth(0,18,after)-Math.abs(i)*1.08,
+                            6.2,6,t+9*i,.56*(1-smooth(7,43,after)));
+                }
+            }
+        }
+    }
+    private static void strip(Mesh map,double x,double w,double f,double l,double a,int rim) {
+        map.quad(x-w,.043,f,x+w,.043,f,x+w,.043,l,x-w,.043,l,PLUM,.33*a,.22*a);
+        for(int sign:new int[]{-1,1}) {
+            line(map,x+sign*w,.065,f,x+sign*w,.065,l,.09,rim,.91*a);
+            for(int i=0;i<8;i++) {
+                double z=f+(l-f)*i/8.;
+                line(map,x+sign*w,.075,z,x+sign*w*.72,.075,z+.6,.053,rim,.69*a);
+            }
+        }
+        line(map,x-w,.06,f,x+w,.06,f,.075,rim,.73*a);
+        line(map,x-w,.06,l,x+w,.06,l,.075,rim,.73*a);
+    }
+    /** Low running fox profile; it never chases a marked player after the lane is drawn. */
+    private static void hunter(Mesh m,double z,double op,double after,float t) {
+        double bend=Math.sin(t*.67)*.22;
+        for(int side:new int[]{-1,1}) {
+            m.tri(0,.43,z+2.15,side*2.4,1.4,z-.56,side*1.28,3.05+bend,z-.2,INK,op,op,.93*op);
+            m.tri(side*1.13,2.07,z-.2,side*1.94,3.76+bend,z-1.08,side*2.38,1.59,z-.48,NIGHT,op,.97*op,.83*op);
+            m.tri(side*.53,1.13,z+1.43,side*1.7,1.62,z+.31,side*.87,1.57,z+.96,ICE,.78*op,op,.82*op);
+            m.tri(0,.42,z+2.18,side*1.69,.63,z-.26,side*2.3,.97,z-5.3,PLUM,.69*op,.46*op,0);
+        }
+    }
+    private static void skyline(Mesh m,float t,BlackFoxShadowPattern p,float age,boolean unbound) {
+        if(!unbound) return;
+        double in=p==UNBOUND ? smooth(22,56,age):1;
+        double a=.24*in;
+        // Broken horizon hanging above the distant sanctuary, not an opaque backdrop.
+        for(int i=-9;i<9;i++) {
+            double x=i*3.4, xx=(i+1)*3.4;
+            double y=19+Math.sin(i*.57)*2.3+Math.sin(i*.39+t*.013);
+            double yy=19+Math.sin((i+1)*.57)*2.3+Math.sin((i+1)*.39+t*.013);
+            m.quad(x,y-.09,40,xx,yy-.09,40,xx,yy+.16,40,x,y+.16,40,LILAC,a*2.2);
+            m.quad(x,y,40,xx,yy,40,xx,yy+3.1,40,x,y+3.1,40,VIOLET,a,0);
+            if(i%3==0) mist(m,x,4+Math.abs(i)*.43,30,7.0,12,t+i*12,a*.85);
+        }
+    }
+    private static void mist(Mesh m,double x,double y,double z,double w,double l,float t,double a) {
+        if(a<.008)return;
+        // Two angled veils fade at their edges. World fog fills behind them; this catches light near the impact.
+        for (int n=0;n<2;n++) {
+            double dx=Math.sin(t*.065+n*4.1)*1.9, dz=Math.cos(t*.055+n*.7)*2.2;
+            double center=x+dx, back=z+dz, h=y+.85+Math.sin(t*.077+n)*.58;
+            m.tri(center-w,y,back,center,h,back-l*.36,center+w,y,back+l*.68,
+                    PLUM,0,a*.67,0);
+            m.tri(center-w*.62,y+.38,back+l*.22,center-w*.15,h+.79,back-l*.21,center+w*.77,y+.28,back+l*.71,
+                    LILAC,0,a*.42,0);
         }
     }
     private static void jaws(Mesh mesh,double time,double clock) {
@@ -166,6 +253,15 @@ public final class BlackFoxShadowVisual {
                         .52*visible,.15*visible,.76*visible);
             }
             if(time>=0) {
+                double slope=.53+1.9*pose*(1-Math.abs(u));
+                mesh.quad(x,h0-.23,z0+1.5,w,h1-.23,z1+1.5,w,h1+slope,z1+4.8,x,h0+slope,z0+4.8,
+                        PLUM,.50*visible,0);
+                if(j%4==0) {
+                    var chunk=(.31+.11*(j%3))*pose;
+                    double vy=h0+.23+Math.sin(j*.79+clock*.47)*2.2, vx=x+Math.sin(clock*.4+j)*.65;
+                    mesh.tri(vx-chunk,vy-chunk,z0+2.1,vx+chunk,vy,z0+3,
+                            vx,vy+chunk*1.55,z0+2.6,LILAC,.07*visible,.57*visible,.09*visible);
+                }
                 double smoke=Math.sin(j*.71+clock*.34)*.6+.7;
                 mesh.quad(x,h0-.17,z0+1.7,w,h1-.17,z1+1.7,w,h1+smoke+1,z1+2.8,x,h0+smoke+1,z0+2.8,
                         VIOLET,.39*visible,0);

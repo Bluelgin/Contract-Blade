@@ -30,10 +30,9 @@ final class BlackFoxShadowFight {
     private void begin(BlackFoxShadowPattern next, Vec3 at, double rotation) {
         pattern=next; start=now(); anchor=at; yaw=rotation;
         fox.syncShadow(next,at,(float)yaw,start,unbound);
-        if (next.attacks() || next==UNBOUND) {
-            sound(next == MAW ? SoundEvents.RESPAWN_ANCHOR_CHARGE : SoundEvents.AMETHYST_BLOCK_RESONATE,
-                    at, next==MAW ? 1.2f : .8f, next==MAW ? .58f : .9f);
-        }
+        if (next==MAW) sound(BlackFoxShadowSound.CUE.get(),at,1.18f,1.00f);
+        else if (next.attacks() || next==UNBOUND)
+            sound(SoundEvents.AMETHYST_BLOCK_RESONATE,at,.43f,next==FOLD?.63f:.8f);
     }
     void tick(ServerPlayer owner) {
         var target = BlackFoxEncounters.members(fox).stream().filter(p -> BlackFoxEncounters.member(fox,p))
@@ -67,14 +66,14 @@ final class BlackFoxShadowFight {
         }
         if (!pattern.attacks()) return;
         fox.setDeltaMovement(Vec3.ZERO);
-        if (pattern==SWEEP) face(anchor.add(-Math.sin(yaw),0,Math.cos(yaw)));
+        if (pattern==SWEEP || pattern==HUNT) face(anchor.add(-Math.sin(yaw),0,Math.cos(yaw)));
         else if (pattern==MAW && age<pattern.impact-9) {
             approach(center(),.48);
             face(center().add(-Math.sin(yaw)*13,0,Math.cos(yaw)*13));
         }
-        if (age==pattern.impact-7 && pattern==MAW)
-            sound(BlackFoxShadowSound.CUE.get(),center(),1.3f,.85f);
         if (age==pattern.impact) impact();
+        if (pattern==MAW && age==pattern.impact+7)
+            sound(BlackFoxShadowSound.WASH.get(),anchor,.94f,1f);
         if(age>=pattern.length) begin(IDLE,fox.position(),yaw);
     }
     private void choose(Vec3 target) {
@@ -83,17 +82,22 @@ final class BlackFoxShadowFight {
         var delta=target.subtract(from);
         var kind=next(unbound,turn++,delta.horizontalDistance());
         switch (kind) {
-            case SWEEP -> begin(kind,new Vec3(from.x,center.y,from.z),Math.atan2(-delta.x,delta.z));
+            case SWEEP, HUNT -> begin(kind,new Vec3(from.x,center.y,from.z),Math.atan2(-delta.x,delta.z));
             case SNARE -> begin(kind,new Vec3(target.x,center.y,target.z),0);
             case MAW -> begin(kind,center,mawYaw(target.x-center.x,target.z-center.z));
+            case FOLD -> begin(kind,center,Math.abs(target.x-center.x)>=Math.abs(target.z-center.z)?0:Math.PI*.5);
             default -> throw new IllegalStateException("Not a shadow attack");
         }
     }
     private void impact() {
         var level=(ServerLevel)fox.level();
-        if(pattern==MAW) sound(BlackFoxShadowSound.SNAP.get(),anchor,1.25f,.79f);
-        sound(pattern==MAW ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.GENERIC_EXPLODE.value(),
-                anchor,pattern==MAW ? 1.1f : .62f,pattern==MAW ? .65f : 1.5f);
+        var sound=switch(pattern) {
+            case MAW -> BlackFoxShadowSound.SNAP;
+            case HUNT -> BlackFoxShadowSound.RUSH;
+            case FOLD -> BlackFoxShadowSound.FOLD;
+            default -> BlackFoxShadowSound.TAIL;
+        };
+        sound(sound.get(),anchor,pattern==MAW?1.42f:.92f,pattern==SNARE?.73f:1f);
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, anchor.x, anchor.y+.35, anchor.z,
                 pattern==MAW ? 30 : 11, pattern==MAW ? 4 : 1.5, .45, 1.5, .045);
         resolveHit(fox,pattern,anchor,yaw);
@@ -109,7 +113,7 @@ final class BlackFoxShadowFight {
     }
     private static void resolveHit(BlackFoxBossEntity fox,BlackFoxShadowPattern pattern,Vec3 anchor,double yaw) {
         // Only this tick can hit; dodging doesn't require a specific weapon or skill mod.
-        float amount=switch(pattern) { case SWEEP -> 9; case SNARE -> 11; case MAW -> 16; default -> 0; };
+        float amount=switch(pattern) { case SWEEP -> 9; case SNARE -> 11; case MAW -> 16; case HUNT -> 12; case FOLD -> 13; default -> 0; };
         for (var member:targets(fox,pattern,anchor,yaw))
             member.hurt(fox.damageSources().mobAttack(fox),amount);
     }
