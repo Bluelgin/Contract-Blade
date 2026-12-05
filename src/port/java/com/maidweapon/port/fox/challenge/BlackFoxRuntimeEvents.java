@@ -25,7 +25,7 @@ final class BlackFoxRuntimeEvents{
     }
     static void incoming(LivingIncomingDamageEvent e){
         if(!(e.getSource().getEntity() instanceof BlackFoxCombatant boss))return;
-        if(!(e.getEntity() instanceof ServerPlayer p)||!BlackFoxEncounters.registered(boss)||BlackFoxEncounters.player(boss)!=p||boss.combat().protects(p)){
+        if(!(e.getEntity() instanceof ServerPlayer p)||!BlackFoxEncounters.member(boss,p)||boss.combat().protects(p)){
             e.setCanceled(true);return;
         }
         // Scaling applies once at the pre-armor boundary. Native melee callback scope is traced by the actual projectile tick.
@@ -43,8 +43,8 @@ final class BlackFoxRuntimeEvents{
         if(scope.held(e.getProjectile())){e.setCanceled(true);return;}
         if(!(e.getRayTraceResult() instanceof EntityHitResult hit))return;
         e.setCanceled(true);
-        if(hit.getEntity()!=scope.challenger()||!BlackFoxEncounters.registered(boss))return;
-        if(boss.combat().protects(scope.challenger())||boss.combat().parryNative(scope.challenger(),e.getProjectile()))e.getProjectile().discard();
+        if(!(hit.getEntity() instanceof ServerPlayer p)||!BlackFoxEncounters.member(boss,p))return;
+        if(boss.combat().protects(p)||boss.combat().parryNative(p,e.getProjectile()))e.getProjectile().discard();
         else BlackFoxPhantomCompat.impact(e.getProjectile(),hit.getEntity());
     }
     static void join(EntityJoinLevelEvent e){
@@ -59,8 +59,8 @@ final class BlackFoxRuntimeEvents{
     static void landed(LivingDamageEvent.Post e){if(e.getEntity() instanceof BlackFoxCombatant boss&&e.getNewDamage()>0)boss.combat().landedHit(e.getNewDamage());}
     static void interact(PlayerInteractEvent.EntityInteract e){if(e.getTarget() instanceof BlackFoxCombatant)e.setCanceled(true);}
     static void interactAt(PlayerInteractEvent.EntityInteractSpecific e){if(e.getTarget() instanceof BlackFoxCombatant)e.setCanceled(true);}
-    static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)BlackFoxEncounters.stop(p);}
-    static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)BlackFoxEncounters.stop(p);}
+    static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p){BlackFoxEncounters.stop(p);BlackFoxEncounters.removeGuest(p);}}
+    static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){BlackFoxEncounters.stop(p);BlackFoxEncounters.removeGuest(p);}}
     static void stop(ServerStoppedEvent e){BlackFoxEncounters.clear();}
     private BlackFoxRuntimeEvents(){}
 }

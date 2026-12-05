@@ -50,15 +50,40 @@ final class BlackFoxChallengeTravel {
         var point = escrow.returnPoint(player.getUUID());
         if (point == null || !point.contains(player)
                 || !FoxChallengeSavedData.get(server).owns(player.getUUID(), point.arenaIndex())) return false;
-        var target = server.getLevel(point.dimension());
-        if (target == null || !safe(player, target, point.x(), point.y(), point.z())) return false;
-        move(player, target, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
-        if (!target.dimension().equals(player.level().dimension())) return false;
+        if (!returnRoute(player, point)) return false;
         escrow.settle(server, player.getUUID());
         return true;
     }
 
-    private static boolean safe(ServerPlayer player, ServerLevel level, double x, double y, double z) {
+    static boolean returnRoute(ServerPlayer player, BlackFoxReturnPoint point) {
+        if (!point.contains(player)) return false;
+        var level = player.getServer().getLevel(point.dimension());
+        if (level == null) return false;
+        if (safe(player, level, point.x(), point.y(), point.z())) {
+            move(player, level, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
+            return player.level() == level;
+        }
+        // A missing platform must not strand a party. Prefer the original shrine neighborhood.
+        var at = BlockPos.containing(point.x(), point.y(), point.z());
+        for (int radius=0; radius<=4; radius++) for (int dx=-radius; dx<=radius; dx++)
+            for (int dz=-radius; dz<=radius; dz++) {
+                if (Math.max(Math.abs(dx),Math.abs(dz))!=radius) continue;
+                for (int dy : new int[]{0,1,-1,2,-2,3,-3}) {
+                    var b=at.offset(dx,dy,dz);
+                    if (safe(player,level,b.getX()+.5,b.getY(),b.getZ()+.5)) {
+                        move(player,level,b.getX()+.5,b.getY(),b.getZ()+.5,point.yaw(),point.pitch());
+                        return player.level()==level;
+                    }
+                }
+            }
+        var spawn = player.getServer().overworld();
+        var b = spawn.getSharedSpawnPos();
+        if (!safe(player,spawn,b.getX()+.5,b.getY(),b.getZ()+.5)) return false;
+        move(player,spawn,b.getX()+.5,b.getY(),b.getZ()+.5,spawn.getSharedSpawnAngle(),0);
+        return player.level()==spawn;
+    }
+
+    static boolean safe(ServerPlayer player, ServerLevel level, double x, double y, double z) {
         var feet = BlockPos.containing(x, y, z);
         if (level.isOutsideBuildHeight(feet) || level.isOutsideBuildHeight(feet.above())
                 || !level.getWorldBorder().isWithinBounds(feet)) return false;
@@ -69,7 +94,7 @@ final class BlackFoxChallengeTravel {
                         .makeBoundingBox(x, y, z));
     }
 
-    private static void move(ServerPlayer player, ServerLevel level, double x, double y, double z,
+    static void move(ServerPlayer player, ServerLevel level, double x, double y, double z,
                              float yaw, float pitch) {
         player.teleportTo(level, x, y, z, yaw, pitch);
         if (level.dimension().equals(player.level().dimension())) {

@@ -62,6 +62,10 @@ public final class NativeBlackCombatScope implements AutoCloseable {
             &&!challenger.isRemoved()&&!challenger.isSpectator()&&!challenger.isCreative()&&actor.level()==challenger.level()
             &&FoxChallengeArena.contains(arena,challenger.getX(),challenger.getY(),challenger.getZ());
     }
+    private boolean validTarget(Entity target) {
+        return actor instanceof BlackFoxCombatant boss && target instanceof ServerPlayer player
+                ? BlackFoxEncounters.member(boss,player) : target==challenger;
+    }
     void beginCombo(java.util.function.Predicate<Entity> guard){if(!valid())throw new IllegalStateException("Inactive encounter");this.guard=Objects.requireNonNull(guard);nativeCombo=true;}
     boolean combo(){return valid()&&nativeCombo;}
     void endCombo(){
@@ -86,10 +90,16 @@ public final class NativeBlackCombatScope implements AutoCloseable {
         if(scope==null)return source.getTags().contains(SHOT_TAG)?List.of():BlackFoxSwordActorEntity.targets(source,bounds,reach);
         boolean ranged=scope.ranged.contains(source);
         if(!scope.valid()||source.isRemoved()||(!ranged&&(!scope.combo()||source!=scope.actor&&!scope.projectiles.contains(source)))||ranged&&scope.held(source))return List.of();
-        var target=scope.challenger;
-        if(!bounds.intersects(target.getBoundingBox())||reach>0&&attacker.distanceToSqr(target)>reach*reach)return List.of();
-        if((ranged?scope.rangedGuard:scope.guard).test(source))return List.of();
-        return List.of(target);
+        var result = new ArrayList<Entity>();
+        var candidates = scope.actor instanceof BlackFoxCombatant boss
+                ? BlackFoxEncounters.members(boss) : List.of(scope.challenger);
+        for (var target : candidates) {
+            if (!scope.validTarget(target) || !bounds.intersects(target.getBoundingBox())
+                    || reach > 0 && attacker.distanceToSqr(target) > reach * reach) continue;
+            if (target == scope.challenger && (ranged ? scope.rangedGuard : scope.guard).test(source)) continue;
+            result.add(target);
+        }
+        return List.copyOf(result);
     }
     public static void joined(EntityJoinLevelEvent e){
         if(e.getLevel().isClientSide())return;
@@ -110,7 +120,7 @@ public final class NativeBlackCombatScope implements AutoCloseable {
         Entity traced=ACTIVE_PROJECTILE.get();
         if(scope!=null){
             Entity shot=traced instanceof Projectile p&&p.getOwner()==scope.actor?traced:direct;
-            if(!scope.valid()||e.getEntity()!=scope.challenger||shot instanceof Projectile&&!scope.projectiles.contains(shot)&&!scope.ranged.contains(shot))e.setCanceled(true);
+            if(!scope.valid()||!scope.validTarget(e.getEntity())||shot instanceof Projectile&&!scope.projectiles.contains(shot)&&!scope.ranged.contains(shot))e.setCanceled(true);
         }
         else if(scope==null&&(direct!=null&&direct.getTags().contains(SHOT_TAG)||traced!=null&&traced.getTags().contains(SHOT_TAG)))e.setCanceled(true);
     }

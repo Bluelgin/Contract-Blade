@@ -12,6 +12,22 @@ import org.joml.Vector3f;
 /** Small, local feedback; no camera/network spam and no global time freezing. */
 public final class BlackFoxEffects {
     public static final DustParticleOptions POLLUTION = new DustParticleOptions(new Vector3f(0.45f, 0.12f, 0.7f), 1.2f);
+    private static final DustParticleOptions VOID_EDGE =
+            new DustParticleOptions(new Vector3f(.53f,.055f,.16f),.78f);
+
+    /** Sparse off-axis cut cue: stays distinct from the attack geometry and bright parry flash. */
+    static void fracture(ServerLevel level, Vec3 at, double halfWidth, boolean release) {
+        for (int i=-8;i<=8;i++) {
+            double u=i/8.0;
+            double x=u*halfWidth, y=.1*Math.sin(u*5)-u*.14;
+            level.sendParticles(Math.abs(i)<2 ? ParticleTypes.END_ROD : VOID_EDGE,
+                    at.x+x,at.y+y,at.z,1,0,0,0,.003);
+        }
+        level.playSound(null,at.x,at.y,at.z,
+                release ? SoundEvents.AMETHYST_BLOCK_BREAK : SoundEvents.PLAYER_ATTACK_SWEEP,
+                SoundSource.HOSTILE,.65f,release ? .55f : .72f);
+    }
+
     public static void tell(LivingEntity boss, boolean flash) {
         var level = (ServerLevel) boss.level();
         level.sendParticles(flash ? ParticleTypes.END_ROD : POLLUTION, boss.getX(), boss.getY() + 1.25,

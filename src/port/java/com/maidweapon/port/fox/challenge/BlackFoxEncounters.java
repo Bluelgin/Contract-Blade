@@ -8,6 +8,7 @@ import net.minecraft.world.entity.TamableAnimal;
 final class BlackFoxEncounters{
     private record Session(ServerPlayer player, NativeBlackCombatScope scope, UUID custody) {}
     private static final Map<BlackFoxCombatant,Session> SESSIONS=new IdentityHashMap<>();
+    private static final Map<BlackFoxCombatant,Set<ServerPlayer>> GUESTS=new IdentityHashMap<>();
     private static final Set<BlackFoxCombatant> DEFEATED=Collections.newSetFromMap(new IdentityHashMap<>());
     static boolean register(BlackFoxCombatant boss, ServerPlayer player, boolean shrineTrial){
         if(get(player)!=null||!boss.challenger().equals(player.getUUID()))return false;
@@ -30,9 +31,35 @@ final class BlackFoxEncounters{
     static boolean registered(BlackFoxCombatant boss){var s=SESSIONS.get(boss);return s!=null&&s.scope.valid();}
     static boolean authorized(DamageSource source,BlackFoxCombatant boss){
         if(!registered(boss)||boss.combat().fight().skill()==BlackFoxFight.Skill.DEFEATED)return false;
-        var attacker=source.getEntity();var player=player(boss);
-        return attacker!=null&&attacker.level()==boss.body().level()&&(attacker==player
-            ||attacker instanceof TamableAnimal maid&&player.getUUID().equals(maid.getOwnerUUID()));
+        var attacker=source.getEntity();
+        if (attacker == null || attacker.level() != boss.body().level()
+                || !FoxChallengeArena.contains(boss.arenaOrigin(),attacker.getX(),attacker.getY(),attacker.getZ())) return false;
+        if (attacker instanceof ServerPlayer player) return member(boss, player);
+        return attacker instanceof TamableAnimal maid && members(boss).stream()
+                .anyMatch(player -> player.getUUID().equals(maid.getOwnerUUID()) && member(boss, player));
+    }
+    static boolean member(BlackFoxCombatant boss, ServerPlayer p) {
+        return registered(boss) && (player(boss)==p || GUESTS.getOrDefault(boss,Set.of()).contains(p))
+                && p.isAlive() && !p.isRemoved() && !p.isCreative() && !p.isSpectator()
+                && p.level()==boss.body().level() && FoxChallengeArena.contains(boss.arenaOrigin(),p.getX(),p.getY(),p.getZ());
+    }
+    static List<ServerPlayer> members(BlackFoxCombatant boss) {
+        var owner=player(boss);
+        if (owner==null) return List.of();
+        var result=new ArrayList<ServerPlayer>();
+        result.add(owner); result.addAll(GUESTS.getOrDefault(boss,Set.of())); return result;
+    }
+    static void addGuests(BlackFoxCombatant boss,Collection<ServerPlayer> guests) {
+        GUESTS.put(boss,new LinkedHashSet<>(guests));
+        for (var guest:guests) boss.combat().showBar(guest);
+        if (!guests.isEmpty()) {
+            var attr=boss.body().getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (attr!=null) attr.setBaseValue(Math.min(1024,attr.getBaseValue()*(1+.28*guests.size())));
+            boss.body().setHealth(boss.body().getMaxHealth());
+        }
+    }
+    static void removeGuest(ServerPlayer player) {
+        for (var item:GUESTS.entrySet()) if (item.getValue().remove(player)) item.getKey().combat().hideBar(player);
     }
     static boolean confirmFinalCore(BlackFoxCombatant boss, BlackFoxCoreEntity core, DamageSource source) {
         var session = SESSIONS.get(boss);
@@ -43,14 +70,19 @@ final class BlackFoxEncounters{
         // Isolated combat fixtures have no original blade to settle.
         if (session.custody == null) return true;
         var server = session.player.getServer();
-        return NativeBlackFoxEscrow.get(server).confirmVictory(server, session.player.getUUID(), session.custody,
-                boss.body().getUUID(), core.getUUID());
+        if (!NativeBlackFoxEscrow.get(server).confirmVictory(server, session.player.getUUID(), session.custody,
+                boss.body().getUUID(), core.getUUID())) return false;
+        var keepsake = server.getAdvancements().get(net.minecraft.resources.ResourceLocation.parse("maid_weapon:black_fox_witness"));
+        if (keepsake != null) for (var guest : GUESTS.getOrDefault(boss, Set.of())) {
+            if (member(boss, guest)) guest.getAdvancements().award(keepsake, "with_party");
+        }
+        return true;
     }
 
     static void markDefeated(BlackFoxCombatant boss){if(SESSIONS.containsKey(boss))DEFEATED.add(boss);}
     static boolean defeated(BlackFoxCombatant boss){return DEFEATED.contains(boss);}
     static void retire(BlackFoxCombatant boss){
-        var s=SESSIONS.remove(boss);DEFEATED.remove(boss);
+        var s=SESSIONS.remove(boss);DEFEATED.remove(boss);GUESTS.remove(boss);
         try{boss.combat().close();}finally{if(s!=null)s.scope.close();boss.body().discard();}
     }
     static void stop(ServerPlayer p){var boss=get(p);if(boss!=null)retire(boss);}

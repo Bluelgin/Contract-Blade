@@ -155,6 +155,7 @@ public final class BlackFoxCorruption {
         finalStand=true;
         clearHazards(); fight.start(BlackFoxFight.Skill.DOOM);
         core = BlackFoxBossCompat.spawnCore(actor, center().add(0, 12, 0));
+        if (core != null) BlackFoxEffects.fracture((ServerLevel) actor.body().level(),core.position(),2.8,false);
         // Stay invulnerable and retry a missing core; never treat a failed spawn as a successful break.
         player.displayClientMessage(Component.translatable("maid_weapon.fox.boss.core"), true);
         actor.body().playSound(SoundEvents.WITHER_SPAWN, .6f, .6f);
@@ -184,7 +185,10 @@ public final class BlackFoxCorruption {
         return target == core && !closed && finalStand && fight.skill() == BlackFoxFight.Skill.DOOM;
     }
     void breakCore(BlackFoxCoreEntity target, net.minecraft.world.damagesource.DamageSource source) {
-        if (BlackFoxEncounters.confirmFinalCore(actor, target, source)) broken();
+        if (BlackFoxEncounters.confirmFinalCore(actor, target, source)) {
+            BlackFoxEffects.fracture((ServerLevel) actor.body().level(),target.position(),2.6,true);
+            broken();
+        }
     }
     private void broken() {
         if (core != null) core.discard(); core = null;

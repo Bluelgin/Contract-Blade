@@ -36,6 +36,7 @@ final class BlackFoxChallengeLifecycle {
     static boolean experimental() { return Boolean.getBoolean("contractblade.experimentalBlackFoxTravel"); }
 
     static void register() {
+        BlackFoxVoidRitual.register();
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST, BlackFoxChallengeLifecycle::prepare);
         bus.addListener(BlackFoxChallengeLifecycle::tick);
@@ -53,6 +54,8 @@ final class BlackFoxChallengeLifecycle {
     private static void prepare(CanPlayerSleepEvent event) {
         ServerPlayer player = event.getEntity();
         DREAMS.remove(player);
+        if (!Boolean.getBoolean("contractblade.legacyBlackFoxSleep")
+                && !Boolean.getBoolean("contractblade.hostClaimVerify")) return;
         if (!experimental() || event.getProblem() != null || arena(player)
                 || player.isCreative() || player.isSpectator()
                 || eligibleStand(player, event.getPos()) == null) return;
@@ -80,6 +83,7 @@ final class BlackFoxChallengeLifecycle {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (arena(player)) {
             DREAMS.remove(player);
+            if (BlackFoxVoidRitual.isGuest(player) && !DEFEAT_PENDING.contains(player)) return;
             if (player.isAlive() && player.tickCount % 20 == 0
                     && (DEFEAT_PENDING.contains(player) || BlackFoxEncounters.get(player) == null)
                     && leave(player) && DEFEAT_PENDING.remove(player)) {
@@ -126,9 +130,9 @@ final class BlackFoxChallengeLifecycle {
         return BlackFoxReturnPoint.ARENA.equals(player.level().dimension());
     }
 
-    private static boolean leave(ServerPlayer player) {
+    static boolean leave(ServerPlayer player) {
         if (!arena(player) || !player.isAlive()) return false;
-        if (ownedPoint(player) == null) return false;
+        if (ownedPoint(player) == null) return BlackFoxVoidRitual.leaveGuest(player);
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             var stack = player.getInventory().getItem(slot);
             var maid = NativeChannelService.selectedLive(player.getServer(), player.getUUID(), stack);
@@ -147,8 +151,8 @@ final class BlackFoxChallengeLifecycle {
     }
 
     private static void defeat(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !arena(player) || ownedPoint(player) == null
-                || (BlackFoxEncounters.get(player) == null && !DEFEAT_PENDING.contains(player))) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !arena(player) || (ownedPoint(player) == null && !BlackFoxVoidRitual.isGuest(player))
+                || (BlackFoxEncounters.get(player) == null && !BlackFoxVoidRitual.inLiveParty(player) && !DEFEAT_PENDING.contains(player))) return;
         // Use the Forge nonlethal loss policy, but do not cross dimensions during a death callback.
         event.setCanceled(true);
         player.setHealth(Math.max(1, player.getMaxHealth() * .25f));
@@ -212,6 +216,7 @@ final class BlackFoxChallengeLifecycle {
         BlackFoxIntegratedClaimVerification.register(event);
         BlackFoxVisualVerification.register(event);
         BlackFoxRitualHostVerification.register(event);
+        BlackFoxVoidVerification.register(event);
         event.getDispatcher().register(Commands.literal("foxchallenge")
                 .then(Commands.literal("leave").executes(context ->
                         leave(context.getSource().getPlayerOrException()) ? 1 : 0)));

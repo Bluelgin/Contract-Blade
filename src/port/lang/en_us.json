@@ -43,5 +43,20 @@
   "maid_weapon.message.interior.recover_hint": "Your contract weapon dropped inside the interior near %s, %s, %s. Click here to return and retrieve the original.",
   "maid_weapon.message.interior.recover_entered": "Recovery visit: look for your original drop near %s, %s, %s. Pick it up normally; click here or use /contractinterior exit to return.",
   "maid_weapon.message.interior.recover_unavailable": "No eligible interior death drop is available for recovery.",
-  "maid_weapon.message.interior.recover_drop_unseen": "The original drop is not visible. Returned safely; no replacement was issued."
+  "maid_weapon.message.interior.recover_drop_unseen": "The original drop is not visible. Returned safely; no replacement was issued.",
+  "maid_weapon.fox.ritual.offered": "Black Fox offered. Use a Ghast Tear on the stand to awaken it.",
+  "maid_weapon.fox.ritual.armed": "The blade is awake. Step back, then approach together. /foxchallenge invite <player>",
+  "maid_weapon.fox.ritual.withdrawn": "You took back the offered original.",
+  "maid_weapon.fox.ritual.inventory": "Leave an inventory slot free to recover the original.",
+  "maid_weapon.fox.ritual.joined": "You joined the Black Fox trial. Gather by the awakened blade.",
+  "maid_weapon.fox.ritual.guest_joined": "An invited challenger joined the ritual.",
+  "maid_weapon.fox.ritual.private_offering": "This offering belongs to another challenger.",
+  "maid_weapon.fox.ritual.invite_failed": "Cannot invite that player to this ritual now.",
+  "maid_weapon.fox.ritual.invited": "%s invited you to the Black Fox trial. Right-click their offering to join.",
+  "maid_weapon.fox.ritual.invited_ok": "Invitation sent. Wait for your guest to accept at the stand.",
+  "maid_weapon.fox.ritual.canceled": "The shadow withdrew. The blade and tear were not consumed.",
+  "maid_weapon.fox.ritual.blocked": "The trial could not safely open. Check your stand and footing.",
+  "advancements.maid_weapon.black_fox_witness.title": "Witness to the Rift",
+  "advancements.maid_weapon.black_fox_witness.description": "Help your party defeat the Black Fox.",
+  "maid_weapon.fox.ritual.declined": "You declined the Black Fox invitation."
 }

@@ -20,6 +20,14 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. Original Boss model, motion/Combo B/iaido animation set and blade/sheath locators replace the temporary humanoid. The original player Sword Core shape and orbits also display on a software-rendered client. Remaining custom skill effects are still open. A connected integrated client exercised sleep/entry/return/claim on both dependency profiles below. On the pinned profile, physical use/release and post-victory save/rejoin also passed using a packaged development JAR. The fight is still accelerated by a fixture; manual combat on the final JAR remains open. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
 
+## Void ritual increment
+The 1.21.1 experimental entry is now the [Void Ritual](BLACK_FOX_VOID_RITUAL.md),
+not regular sleep: offer a player-supplied Black Fox, prime it with a Ghast Tear
+and approach after opting in. The HUD matte fully occludes the original world
+before the fissure appears. The owner is the only blade recipient; guests get
+a return route and the witness advancement. Earlier sleep sessions below are
+historical evidence, not instructions to start the new ritual.
+
 ## Sword Core increment
 
 The first executable build attaches `maid_weapon:sealed_sword_core` to

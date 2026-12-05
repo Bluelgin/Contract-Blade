@@ -114,7 +114,8 @@ public final class NativeBlackFoxEscrow {
 
     public static boolean protectedStand(ItemFrame stand) {
         return stand.level() instanceof ServerLevel level && NativeSlashBladeSupport.isStand(stand)
-                && (get(level.getServer()).locked(stand) || stand.getItem().has(PortDataTypes.BLACK_FOX_HOME.get()));
+                && (get(level.getServer()).locked(stand) || stand.getItem().has(PortDataTypes.BLACK_FOX_HOME.get())
+                    || BlackFoxVoidRitual.protectsOffering(stand));
     }
 
     public static void protectFromDamage(EntityInvulnerabilityCheckEvent event) {
@@ -167,18 +168,21 @@ public final class NativeBlackFoxEscrow {
         var ref=NativeChannelService.selected(p.getServer(),p.getUUID(),stack);
         return ref!=null&&NativeContractStore.get(p.getServer()).originMatches(ref.maid(),Optional.of(NativeShrineOffering.WHITE_ID));
     }
-    private static boolean plainBlack(ItemStack stack){
+    static boolean plainBlack(ItemStack stack){
         return stack.getCount()==1&&NativeSlashBladeSupport.isBlack(stack)
             &&!stack.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!stack.has(PortDataTypes.CONTRACT_CHANNELS.get())
             &&!stack.has(PortDataTypes.WHITE_FOX_HOME.get())&&!stack.has(PortDataTypes.BLACK_FOX_HOME.get())&&!com.maidweapon.port.storage.ContractStackDataAccess.hasOwnedData(stack)
             &&!com.maidweapon.port.projection.NativeProjection.isCopy(stack);
     }
-    public boolean canBegin(ServerPlayer p,BlockPos bed,ItemFrame stand){
-        if(invalid||p==null||bed==null||stand==null||p.getServer()==null||!p.getServer().isSameThread()
+    private boolean eligibleOriginal(ServerPlayer p,ItemFrame stand){
+        return !(invalid||p==null||stand==null||p.getServer()==null||!p.getServer().isSameThread()
             ||!p.isAlive()||p.isSpectator()||p.level()!=stand.level()||stand.isRemoved()
             ||p.distanceToSqr(stand)>100||pending(p.getUUID())||inFlight.containsKey(p.getUUID())||locked(stand)
             ||!NativeSlashBladeSupport.isStand(stand)||!plainBlack(stand.getItem())
-            ||alreadyWon(p.getUUID(),stand.getUUID()))return false;
+            ||alreadyWon(p.getUUID(),stand.getUUID()));
+    }
+    public boolean canBegin(ServerPlayer p,BlockPos bed,ItemFrame stand){
+        if(bed==null||!eligibleOriginal(p,stand))return false;
         if(!NativeShrineRitualSites.nearby(p.serverLevel(),bed).contains(stand.getPos()))return false;
         for(int slot=0;slot<p.getInventory().getContainerSize();slot++)if(whiteEligible(p,p.getInventory().getItem(slot)))return true;
         return false;
@@ -193,6 +197,22 @@ public final class NativeBlackFoxEscrow {
         if (point != null && (!point.nearBed(player, bed)
                 || !point.arena().equals(FoxChallengeArena.origin(FoxChallengeSavedData.get(player.getServer())
                         .cell(player.getUUID()))))) return false;
+        return reserve(player, stand, point);
+    }
+
+    boolean canBeginRitual(ServerPlayer player, ItemFrame stand) {
+        return eligibleOriginal(player, stand) && supportsClaim(player) && !player.isCreative()
+                && BlackFoxVoidRitual.offeredBy(stand, player.getUUID())
+                && NativeShrineRitualSites.nearby(player.serverLevel(), stand.getPos()).contains(stand.getPos());
+    }
+
+    boolean beginRitual(ServerPlayer player, ItemFrame stand, BlackFoxReturnPoint point) {
+        return canBeginRitual(player, stand) && point.dimension().equals(stand.level().dimension())
+                && point.arena().equals(FoxChallengeArena.origin(FoxChallengeSavedData.get(player.getServer())
+                        .cell(player.getUUID()))) && reserve(player, stand, point);
+    }
+
+    private boolean reserve(ServerPlayer player, ItemFrame stand, BlackFoxReturnPoint point) {
         var server = player.getServer();
         var ticket = new Ticket(UUID.randomUUID(), player.getUUID(), stand.getUUID(), stand.level().dimension(),
                 stand.getPos().immutable(), marker(stand), stand.getItem().copy(), false, point, null, null);
@@ -324,7 +344,8 @@ public final class NativeBlackFoxEscrow {
 
     public static void interact(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof ItemFrame stand)
-                || !protectedStand(stand)) return;
+                || !NativeSlashBladeSupport.isStand(stand)
+                || (!get(player.getServer()).locked(stand) && !isHomeCarrier(stand.getItem()))) return;
         // Never allow vanilla to bypass a recognized-blade or unfinished transaction.
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.FAIL);

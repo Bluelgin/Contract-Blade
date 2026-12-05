@@ -67,6 +67,7 @@ public final class BlackFoxController {
         var target = player();
         if (target != null && target.level() == boss().level() && target.distanceToSqr(boss()) <= 14 * 14) BlackFoxEffects.heavyStrike(boss());
     }
+    void hideBar(ServerPlayer player) { bar.removePlayer(player); }
     public void showBar(ServerPlayer player) { bar.addPlayer(player); updateBar(player, true); }
     private void updateBar(ServerPlayer player, boolean force) {
         int style = fight.offBalance() ? 2 : fight.phaseTwo() ? 1 : 0;
@@ -110,7 +111,7 @@ public final class BlackFoxController {
             actions.face(player.position());
             if (boss().distanceTo(player) > 22) { synchronize(); return; }
             engaged = true;
-            player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.warning"));
+            for (var member:BlackFoxEncounters.members(actor)) member.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.warning"));
             BlackFoxEffects.tell(boss(), false);
         }
         fight.updatePhase(boss().getHealth(), boss().getMaxHealth());

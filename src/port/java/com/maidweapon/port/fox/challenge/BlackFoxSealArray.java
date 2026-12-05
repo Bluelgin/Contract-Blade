@@ -18,6 +18,7 @@ public final class BlackFoxSealArray {
     private int elapsed, cursor, warnedSlot = -1;
     private Vec3 aim;
     private long sequence;
+    private int targetCursor;
     BlackFoxSealArray(BlackFoxCombatant actor) { this.actor = actor; }
     public int remaining() {
         int count = 0; for (var core : cores) if (core != null && core.isAlive() && !core.isRemoved()) count++;
@@ -29,7 +30,7 @@ public final class BlackFoxSealArray {
         if (used || fight.skill() != BlackFoxFight.Skill.APPROACH || fight.offBalance()
                 || actor.body().getHealth() > actor.body().getMaxHealth() * .5f) return false;
         used = true; fight.start(BlackFoxFight.Skill.SEAL_ARRAY); sequence = fight.sequence();
-        player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.seal_summon"));
+        for (var member:BlackFoxEncounters.members(actor)) member.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.seal_summon"));
         BlackFoxEffects.tell(actor.body(), true); return true;
     }
     void tick(ServerPlayer player) {
@@ -41,6 +42,7 @@ public final class BlackFoxSealArray {
                         origin.getZ() + .5 + ((slot & 2) == 0 ? -17 : 17));
                 cores[slot] = BlackFoxBossCompat.spawnSeal(actor, at, slot);
                 if (cores[slot] == null) { close(); return; } // Fail open rather than lock the encounter.
+                BlackFoxEffects.fracture((net.minecraft.server.level.ServerLevel) actor.body().level(),at.add(0,.6,0),1.45,false);
             }
         }
         shots.removeIf(Entity::isRemoved);
@@ -48,7 +50,7 @@ public final class BlackFoxSealArray {
         for (int slot = 0; slot < 4; slot++) if (cores[slot] != null && cores[slot].isRemoved()) {
             cores[slot] = null; vanished = true;
         }
-        if (vanished && !active()) { close(); announce(player); }
+        if (vanished && !active()) { close(); announce(); }
         if (!active()) return;
         elapsed++;
         if (elapsed % 40 == 32) {
@@ -57,7 +59,10 @@ public final class BlackFoxSealArray {
                 if (cores[slot] != null && cores[slot].isAlive()) { warnedSlot = slot; break; }
             }
             if (warnedSlot >= 0) {
-                aim = player.getEyePosition(); BlackFoxEffects.tell(cores[warnedSlot], true);
+                var active=BlackFoxEncounters.members(actor).stream()
+                        .filter(member->BlackFoxEncounters.member(actor,member)).toList();
+                var target=active.isEmpty()?player:active.get(Math.floorMod(targetCursor++,active.size()));
+                aim = target.getEyePosition(); BlackFoxEffects.tell(cores[warnedSlot], true);
             }
         }
         if (elapsed % 40 == 0 && warnedSlot >= 0) {
@@ -73,13 +78,12 @@ public final class BlackFoxSealArray {
         if (slot < 0 || slot >= 4 || cores[slot] != core) return;
         cores[slot] = null; core.discard();
         BlackFoxEffects.breakMomentum(core);
-        var player = BlackFoxEncounters.player(actor);
         if (!active()) close();
-        if (player != null) announce(player);
+        announce();
     }
-    private void announce(ServerPlayer player) {
-        player.displayClientMessage(Component.translatable(active() ? "maid_weapon.fox.boss.seal_remaining"
-                : "maid_weapon.fox.boss.seal_broken", remaining()), true);
+    private void announce() {
+        for (var member : BlackFoxEncounters.members(actor)) member.displayClientMessage(Component.translatable(
+                active() ? "maid_weapon.fox.boss.seal_remaining" : "maid_weapon.fox.boss.seal_broken", remaining()), true);
     }
     public void close() {
         for (int slot = 0; slot < 4; slot++) { if (cores[slot] != null) cores[slot].discard(); cores[slot] = null; }
