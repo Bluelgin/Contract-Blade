@@ -22,18 +22,25 @@ class BlackFoxPossessionBeatTest {
         assertFalse(vulnerable(UNBOUND,END-1));
         assertTrue(next(true,0,6).impact>0);
     }
-    @Test void openingPrecedesTheRisingFrontAndTheFrontNeverTeleportsToTheHost() {
-        assertEquals(0,aperture(14));
-        assertTrue(aperture(RISE-1)>.98);
-        assertEquals(0,front(RISE));
-        float previous=0;
-        for(int tick=RISE+1;tick<=INTAKE;tick++){
-            assertTrue(front(tick)>previous);
-            previous=front(tick);
+    @Test void fourCardinalSourcesRiseFromBelowTheIslandAndReachOneHostBeforeTheHold() {
+        var sides=InflowSide.values();
+        assertEquals(4,sides.length);
+        for(var side:sides) {
+            var source=side.point(0,0,.5);
+            var lip=side.point(.33f,0,.5);
+            var intake=side.point(1,0,.5);
+            assertTrue(source.x*side.x+source.z*side.z>ARENA_EDGE+9);
+            assertTrue(source.y<-7 && lip.y>6);
+            assertTrue(intake.horizontalDistance()<.1 && intake.y>1 && intake.y<1.6);
+            assertEquals(0,front(RISE-1,side));
+            float previous=0;
+            for(float tick=RISE+side.delay+.25f;tick<INTAKE;tick+=.25f) {
+                assertTrue(front(tick,side)>previous);
+                previous=front(tick,side);
+            }
+            assertEquals(1,front(INTAKE,side));
+            assertEquals(1,front(FORCE-1,side));
         }
-        assertEquals(1,front(INTAKE));
-        assertEquals(1,front(FORCE-1));
-        assertEquals(0,aperture(FORCE+3));
     }
     @Test void onlyTheTailGetsPulledInAndTheMarkStaysAfterward() {
         assertEquals(1,at(FORCE-5).reach());

@@ -8,19 +8,16 @@ import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 final class BlackFoxPossessionVisual {
     private static final int INK=0x100c1d, SOOT=0x1c1329, DUSK=0x493052, SHEEN=0xa16eab;
     private static final double TAU=Math.PI*2;
-    private static final double SOURCE_X=-1.5, SOURCE_Z=.25;
+    private static final BlackFoxPossessionBeat.InflowSide[] SIDES=BlackFoxPossessionBeat.InflowSide.values();
 
-    static void transition(BlackFoxShadowVisual.Mesh m,BlackFoxShadowVisual.Mesh from,float t,double floor,long seed) {
+    static void transition(BlackFoxShadowVisual.Mesh body,BlackFoxShadowVisual.Mesh world,
+                           BlackFoxShadowVisual.Mesh from,float t,double floor,long seed) {
         if(t<12) {
             blink(from,t,false);
-            blink(m,t,true);
+            blink(body,t,true);
         }
-        var beat=BlackFoxPossessionBeat.at(t);
-        double opening=BlackFoxPossessionBeat.aperture(t);
-        if(opening>.002) mouth(m,t,floor,opening,seed);
-        double tip=BlackFoxPossessionBeat.front(t);
-        if(tip>.002 && t<BlackFoxPossessionBeat.FORCE)
-            influx(m,t,floor,tip,1-beat.reach(),seed);
+        if(t>=BlackFoxPossessionBeat.RISE && t<BlackFoxPossessionBeat.FORCE)
+            influx(world,t,floor,1-BlackFoxPossessionBeat.at(t).reach(),seed);
     }
 
     private static void blink(BlackFoxShadowVisual.Mesh m,float age,boolean arrival) {
@@ -34,67 +31,37 @@ final class BlackFoxPossessionVisual {
                 .50+shear,1.81,.06,-.42+shear,2.02,.10);
     }
 
-    private static void mouth(BlackFoxShadowVisual.Mesh m,float t,double floor,double open,long seed) {
-        // A small split below the floating fox, not an arena-wide coating or another portal actor.
-        int slices=25;
-        double stretch=.40+.60*open;
-        for(int i=0;i<slices;i++) {
-            double u=i/(double)slices, v=(i+1)/(double)slices;
-            var a=lip(u,t,floor,stretch,open,seed);
-            var b=lip(v,t,floor,stretch,open,seed);
-            var c=lip(u,t,floor,stretch,open,seed+41);
-            var e=lip(v,t,floor,stretch,open,seed+41);
-            m.quad(a.x,a.y,a.z,b.x,b.y,b.z,e.x,e.y,2*SOURCE_Z-e.z,
-                    c.x,c.y,2*SOURCE_Z-c.z,0,Math.min(1,open*1.7));
-        }
-    }
-
-    private static Vec3 lip(double u,float t,double floor,double stretch,double open,long seed) {
-        double s=Math.sin(u*Math.PI);
-        double split=1.52*(2*u-1)*stretch;
-        double jag=(.5+grain(seed,340+(int)(u*25))*.5)*Math.pow(Math.max(0,s),.69);
-        double width=open*jag*(.28+.49*s+.13*Math.sin(u*10+t*.14));
-        return v(SOURCE_X+split,floor+.039,SOURCE_Z+width);
-    }
-
-    private static void influx(BlackFoxShadowVisual.Mesh m,float t,double floor,double tip,double drain,long seed) {
-        // The leading end travels from the mouth to the host. The following body is a single feed.
-        for(int i=0;i<3;i++) {
-            double phase=TAU*grain(seed,251+i);
-            double lag=i==0 ? 0 : .06+.024*i;
-            double head=Math.clamp((tip-lag)/(1-lag),0,1);
+    private static void influx(BlackFoxShadowVisual.Mesh m,float t,double floor,double drain,long seed) {
+        // One connected route per compass direction; no local emitter and no ground sheet.
+        for(int i=0;i<SIDES.length;i++) {
+            var side=SIDES[i];
+            double phase=TAU*grain(seed,251+i), bias=grain(seed,201+i);
+            float head=BlackFoxPossessionBeat.front(t,side);
             if(head<=drain+.002) continue;
-            Vec3 mouth=v(SOURCE_X-.69+.58*i,floor+.07,SOURCE_Z-.25+.24*i);
-            Vec3 lift=v(mouth.x-1.52+.71*i,1.84+i*.43,-.92+.11*i);
-            Vec3 hook=v(-1.98+.89*i,2.03+.27*i,-.2-i*.46);
-            Vec3 entry=v(-.035+.045*i,1.10+.10*i,.045-.049*i);
             for(int k=0;k<3;k++) {
                 Vec3 pa=null,pb=null;
-                for(int j=0;j<=18;j++) {
-                    double u=drain+(head-drain)*j/18.;
-                    double q=1-u, f=Math.sin(Math.PI*u);
-                    Vec3 center=mouth.scale(q*q*q).add(lift.scale(3*q*q*u))
-                            .add(hook.scale(3*q*u*u)).add(entry.scale(u*u*u))
-                            .add(.14*f*Math.sin(5*u+t*.23+phase),
-                                 .16*f*Math.sin(8*u-t*.31+phase),.22*f*Math.cos(6*u-t*.27+phase));
-                    Vec3 tangent=lift.subtract(mouth).scale(q*q).add(hook.subtract(lift).scale(2*q*u))
-                            .add(entry.subtract(hook).scale(u*u)).normalize();
-                    Vec3 right=tangent.cross(v(0,0,1)).normalize();
-                    Vec3 across=tangent.cross(right);
-                    double roll=k*1.047+.27*f*Math.sin(t*.19+5*u+phase);
-                    double r=(i==0?.61:i==1?.42:.31)*(.22+.95*f);
-                    double edge=(.87+.24*Math.sin(9*u-t*.53+phase));
-                    double taper=.51+.49*smooth(0,.19f,(float)(head-u));
-                    if(tip>=1) taper=1;
-                    var axis=right.scale(Math.cos(roll)*r*edge*taper)
-                            .add(across.scale(Math.sin(roll)*r*edge*taper));
-                    var a=center.subtract(axis.scale(.77));
+                double previous=drain;
+                for(int j=0;j<=25;j++) {
+                    float u=(float)(drain+(head-drain)*j/25.);
+                    var path=side.point(u,floor,bias);
+                    double life=Math.sin(Math.PI*u);
+                    double run=u*14-t*.73+phase;
+                    double ruffle=life*(.31*Math.sin(run)+.21*Math.sin(run*1.48+phase));
+                    double split=k==2 ? life*.84*Math.sin(5*u+phase) : 0;
+                    var center=path.add(-side.z*(ruffle+split),life*.46*Math.sin(u*15-t*.46+phase),side.x*(ruffle+split));
+                    var tangent=side.point(Math.min(1,u+.006f),floor,bias)
+                            .subtract(side.point(Math.max(0,u-.006f),floor,bias)).normalize();
+                    var right=v(-side.z,0,side.x);
+                    var vertical=tangent.cross(right).normalize();
+                    double roll=k*1.047+.22*life*Math.sin(t*.21+u*6+phase);
+                    double thick=((1.62+bias*.76)*Math.pow(1-u,.56)+.098)
+                            *(k==2?.58:1)*(.83+.24*Math.sin(run)+.10*Math.sin(run*1.59));
+                    double tip=head>=1?1:.36+.64*smooth(0,.11f,head-u);
+                    var axis=right.scale(Math.cos(roll)*thick*tip).add(vertical.scale(Math.sin(roll)*thick*tip));
+                    var a=center.subtract(axis.scale(.76));
                     var b=center.add(axis);
-                    if(j>0) {
-                        double prev=drain+(head-drain)*(j-1)/18.;
-                        m.influxSheet(0,k==0 ? 1 : .88,prev,u,(i*3+k)*.10,pa,a,b,pb);
-                    }
-                    pa=a; pb=b;
+                    if(j>0) m.influxSheet(0,k==0 ? 1 : .88,previous,u,(i*3+k)*.10,pa,a,b,pb);
+                    previous=u; pa=a; pb=b;
                 }
             }
         }

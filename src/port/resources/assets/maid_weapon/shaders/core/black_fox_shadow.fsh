@@ -32,11 +32,6 @@ void main() {
         fragColor=vec4(ink.rgb*(.69+.35*a),ink.a*a);
         return;
     }
-    // An explicitly black mesh is the aperture. Do not lift it with the ambient ink palette.
-    if(all(equal(ink.rgb,vec3(0.)))) {
-        fragColor=vec4(vec3(0.),ink.a);
-        return;
-    }
     vec2 drift = vec2(.072*Clock, -.043*Clock);
     vec2 flow = texture(Weave,fract(.72*uv+drift*.37)).rg;
     vec3 smoke = texture(Weave,fract(uv*1.315+drift+.15*flow)).rgb;

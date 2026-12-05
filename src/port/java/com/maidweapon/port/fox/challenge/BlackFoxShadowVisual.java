@@ -159,7 +159,9 @@ public final class BlackFoxShadowVisual {
         if(p==UNBOUND) {
             var origin=fox.shadowCenter().subtract(eye);
             Mesh from=new Mesh(b,origin,fox.shadowYaw(),0);
-            BlackFoxPossessionVisual.transition(body,from,t,fox.shadowArenaCenter().y-actual.y,scatter);
+            // Sources belong to the island, not to the fox's yaw or the player's camera.
+            Mesh world=new Mesh(b,actual.subtract(eye),0,0);
+            BlackFoxPossessionVisual.transition(body,world,from,t,fox.shadowArenaCenter().y-actual.y,scatter);
         }
         else if(fox.shadowUnbound()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
         if (!p.attacks() || t>p.length) return;
