@@ -16,72 +16,61 @@ sourceSets {
     }
     test { java.setSrcDirs(['src/portTest/java', 'src/sharedTest/java']) }
 }
-// The 1.20.1 sources are the authority for implementations whose code works
-// unchanged on both versions. Keep platform adapters in src/port, not this list.
-def forgeFoxPackage = 'com.maidweapon.forge.system.fox.challenge'
-def nativeFoxPackage = 'com.maidweapon.port.fox.challenge'
-def reusableFoxSources = [
-    'FoxChallengeArena.java', 'FoxChallengeArenaDesign.java', 'FoxChallengeScenery.java',
-    'FoxChallengeCollapseTimeline.java', 'BlackFoxBalance.java', 'BlackFoxIaidoTimeline.java',
-    'BlackFoxStandingIaidoTimeline.java', 'BlackFoxDimensionTimeline.java', 'BlackFoxSlashTimeline.java',
-    'BlackFoxArcBarrage.java', 'BlackFoxAttackOrigin.java', 'BlackFoxBlink.java',
-    'BlackFoxCombatant.java', 'BlackFoxCounterCut.java', 'BlackFoxCrossCuts.java',
-    'BlackFoxDamageTuning.java', 'BlackFoxDomainCadence.java', 'BlackFoxDomainCross.java',
-    'BlackFoxDomainPool.java', 'BlackFoxFight.java', 'BlackFoxOpenings.java',
-    'BlackFoxParryCredit.java', 'BlackFoxPhantomFeint.java', 'BlackFoxPhaseOne.java',
-    'BlackFoxProbeCut.java', 'BlackFoxRiftCross.java', 'BlackFoxSideCut.java',
-    'BlackFoxSlashPresentation.java', 'BlackFoxSpacing.java', 'BlackFoxSwordplay.java',
-    'BlackFoxTactics.java', 'BlackFoxTripleCombo.java'
-]
-def nativeFoxSources = tasks.register('generateNativeFoxSources', Sync) {
-    def original = file("src/main/java/${forgeFoxPackage.replace('.', '/')}")
-    into(layout.buildDirectory.dir('generated/nativeFoxSources'))
-    from(original) {
-        include(reusableFoxSources)
-        into(nativeFoxPackage.replace('.', '/'))
-        filter { line -> line == "package ${forgeFoxPackage};" ? "package ${nativeFoxPackage};" : line }
-    }
-    from('src/main/java/com/maidweapon/forge/system/fox') {
-        include('BlackFoxSwordCoreTimeline.java')
-        into(nativeFoxPackage.replace('.', '/'))
-        filter { line -> line == 'package com.maidweapon.forge.system.fox;' ? "package ${nativeFoxPackage};" : line }
-    }
-    from('src/main/java/com/maidweapon/forge/system/fox') {
-        include('BlackFoxSwordCoreTargeting.java')
-        into(nativeFoxPackage.replace('.', '/'))
-        filter { line ->
-            line == 'package com.maidweapon.forge.system.fox;'
-                    ? "package ${nativeFoxPackage}; import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;" : line
-        }
-    }
-    from('src/main/java/com/maidweapon/forge/system/fox') {
-        include('BlackFoxSwordCoreGrowth.java')
-        into('com/maidweapon/port/ability/progression')
-        filter { line ->
-            if (line == 'package com.maidweapon.forge.system.fox;') return 'package com.maidweapon.port.ability.progression;'
-            if (line == 'import com.maidweapon.forge.api.ability.*;') return ''
-            return line
-        }
-    }
-    from('src/main/java/com/maidweapon/forge/system/resonance') {
-        include('ResonancePaymentWindow.java')
-        into('com/maidweapon/port/resonance')
-        filter { line -> line == 'package com.maidweapon.forge.system.resonance;' ? 'package com.maidweapon.port.resonance;' : line }
-    }
+// The 1.20.1 files remain authoritative. Only package and import declarations
+// may be adapted here; any loader or gameplay differences live in src/port.
+def forgeReuseManifest = file('tools/porting/forge_reuse_manifest.json')
+def forgeReuse = new groovy.json.JsonSlurper().parse(forgeReuseManifest)
+def nativeReuseTargets = new HashSet<String>()
+def nativeReuseSources = tasks.register('generateNativePortSources', Sync) {
+    inputs.file(forgeReuseManifest)
+    into(layout.buildDirectory.dir('generated/nativePortSources'))
     filteringCharset = 'UTF-8'
-    doFirst {
-        reusableFoxSources.each { name ->
-            def source = new File(original, name)
-            if (!source.isFile() || source.readLines('UTF-8').count { it == "package ${forgeFoxPackage};" } != 1) {
-                throw new GradleException("Missing original Black Fox source or unexpected package: ${name}")
+    forgeReuse.each { group ->
+        if (!(group.sourcePackage ==~ /com\.maidweapon\.forge(?:\.\w+)+/)
+                || !(group.targetPackage ==~ /com\.maidweapon\.port(?:\.\w+)+/)) {
+            throw new GradleException("Invalid Forge-reuse package: ${group}")
+        }
+        def sourceDir = file("src/main/java/${group.sourcePackage.replace('.', '/')}")
+        def targetDir = group.targetPackage.replace('.', '/')
+        def oldPackage = "package ${group.sourcePackage};".toString()
+        def packageSuffix = group.packageSuffix ?: ''
+        def importLines = group.importLines ?: [:]
+        def importSyntax = /import (?:static )?[\w.]+\*?;/
+        if ((packageSuffix && !(packageSuffix.trim() ==~ importSyntax))
+                || !importLines.every { oldLine, newLine ->
+                    oldLine ==~ importSyntax && (!newLine || newLine ==~ importSyntax)
+                }) {
+            throw new GradleException("Forge reuse may only rewrite package and import declarations: ${group}")
+        }
+        group.files.each { name ->
+            if (!(name ==~ /\w+\.java/) || !nativeReuseTargets.add("${targetDir}/${name}".toString())) {
+                throw new GradleException("Invalid or duplicate Forge-reuse output: ${targetDir}/${name}")
             }
-            if (new File(file("src/port/java/${nativeFoxPackage.replace('.', '/')}"), name).exists()) {
-                throw new GradleException("Black Fox source must not have a second maintained copy: ${name}")
+        }
+        from(sourceDir) {
+            include(group.files)
+            into(targetDir)
+            filter { line ->
+                if (line == oldPackage) return "package ${group.targetPackage};${packageSuffix}".toString()
+                return importLines.containsKey(line) ? importLines[line] : line
+            }
+        }
+        doFirst {
+            group.files.each { name ->
+                def source = new File(sourceDir, name)
+                def target = new File(file('src/port/java'), "${targetDir}/${name}")
+                if (!source.isFile() || source.readLines('UTF-8').count { it == oldPackage } != 1) {
+                    throw new GradleException("Missing Forge source or unexpected package: ${source}")
+                }
+                def missing = importLines.keySet().findAll { !source.readLines('UTF-8').contains(it) }
+                if (missing || target.exists()) {
+                    throw new GradleException("Stale import alias or second NeoForge copy: ${target}; aliases: ${missing}")
+                }
             }
         }
     }
 }
-sourceSets.main.java.srcDir(nativeFoxSources)
+sourceSets.main.java.srcDir(nativeReuseSources)
 
 repositories {
     mavenCentral()
