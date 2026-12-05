@@ -7,6 +7,9 @@
     },
     {
       "name": "SceneDepth"
+    },
+    {
+      "name": "VoidWeave"
     }
   ],
   "uniforms": [
@@ -105,6 +108,38 @@
     },
     {
       "name": "Pulse",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Trace",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Torn",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Impact",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
+      "name": "Spill",
       "type": "float",
       "count": 1,
       "values": [

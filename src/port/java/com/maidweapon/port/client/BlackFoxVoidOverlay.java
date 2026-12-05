@@ -41,9 +41,16 @@ public final class BlackFoxVoidOverlay {
             var at=BlackFoxRiftRefraction.fallbackCenter;
             if (at!=null && Math.abs(at.x)<1.2 && Math.abs(at.y)<1.2) {
                 int x=(int)((at.x*.5+.5)*gui.guiWidth()), y=(int)((.5-at.y*.5)*gui.guiHeight());
+                var beat=BlackFoxRiftRefraction.beat;
                 int half=Math.max(5,gui.guiHeight()/12);
-                gui.fill(x-1,y-half,x+2,y+half,0xFFBD3159);
-                gui.fill(x,y-half,x+1,y+half,0xFFE8A3BA);
+                if (beat.torn()) {
+                    int width=Math.max(3,gui.guiWidth()/68);
+                    gui.fill(x-width,y-half,x+width+1,y+half,0xFF150713);
+                    gui.fill(x-width,y-half,x-width+1,y+half,0xFFBD3159);
+                    gui.fill(x+width,y-half,x+width+1,y+half,0xFFE8A3BA);
+                } else if (beat.trace()>0) {
+                    gui.fill(x,y-half,x+1,y-half+(int)(2*half*beat.trace()),0xFFE8A3BA);
+                }
             }
             return;
         }

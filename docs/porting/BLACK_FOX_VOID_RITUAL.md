@@ -68,3 +68,15 @@ The `/contractportverifyvoid` command is registered only with the explicit
 dedicated test world named `CBVoidFixture`. It uses connected clients, measured movements across the gate plane and
 accelerated damage to exercise the same event handlers, original-item
 settlement and guest routing; it is not a manual difficulty playthrough.
+
+## Impact and aperture rendering
+
+The slit begins as a 65 ms hairline, holds until the 205 ms mark, then switches
+straight to the full tear. No intermediate aperture widths are rendered. A
+roughly 120 ms local smear affects the outer lip and opaque texture, then emissive tendrils and
+the opaque interior continue to drift at lower intensity. At full shadow the
+normal view fades out entirely. The world-scene sampler is only used outside
+the opened lips. The interior uses the bundled original RGB void-weave texture
+(`tools/porting/bake_black_fox_rift.py`), not the scene or a view into the arena.
+All of this is client presentation; it does not alter movement, crossing
+authority, tear payment, original sword custody or battle timing.

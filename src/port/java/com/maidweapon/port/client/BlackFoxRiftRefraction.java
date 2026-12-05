@@ -38,7 +38,10 @@ public final class BlackFoxRiftRefraction {
     private static net.minecraft.client.multiplayer.ClientLevel renderedLevel;
     private static float darkness;
     private static BlackFoxWorldRift gate;
-    private static boolean rendered, failed;
+    private static boolean rendered, failed, hasSnapped;
+    private static long firstTrace;
+    private static final ResourceLocation INTERIOR = ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
+    static BlackFoxRiftBeat.Frame beat = BlackFoxRiftBeat.at(-1);
     static Vector4f fallbackCenter;
 
     @EventBusSubscriber(modid=ContractBladeMod.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
@@ -65,22 +68,22 @@ public final class BlackFoxRiftRefraction {
         var mc=Minecraft.getInstance();
         if (mc.player==null) return;
         if (renderedLevel!=mc.level) {
-            renderedLevel=mc.level; gate=null; darkness=0; last=0; fallbackCenter=null;
+            renderedLevel=mc.level; gate=null; darkness=0; last=0; fallbackCenter=null; resetBeat();
         }
         long now=System.nanoTime();
         var value=receipt(mc.player);
         float target=0;
         if (value!=null && value.view().phase()==PREVIEW && value.dimension().equals(mc.level.dimension()) && now-value.received()<850_000_000L) {
-            gate=value.view().rift();
+            if (!value.view().rift().equals(gate)) { gate=value.view().rift(); resetBeat(); }
             target=value.view().edge()/100f;
         } else if (value!=null && value.view().phase()!=PREVIEW && value.view().phase()!=0) {
-            darkness=0;
+            darkness=0; resetBeat();
             return; // The actual dimension transfer has its own shortened opaque cover.
         }
         float dt=last==0?.016f:Math.clamp((now-last)/1_000_000_000f,0f,.10f);
         last=now;
         darkness += (target-darkness)*(1-(float)Math.exp(-dt*(target<darkness?7.0:5.2)));
-        if (darkness<.006f || gate==null) { fallbackCenter=null; return; }
+        if (darkness<.006f || gate==null) { fallbackCenter=null; resetBeat(); return; }
         var camera=event.getCamera().getPosition();
         var origin=gate.base().add(0,BlackFoxWorldRift.HEIGHT*.5,0).subtract(camera);
         var right=gate.across();
@@ -88,6 +91,18 @@ public final class BlackFoxRiftRefraction {
         var vp=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         var center=vp.transform(new Vector4f((float)origin.x,(float)origin.y,(float)origin.z,1));
         fallbackCenter=center.w>.05f?center.div(center.w):null;
+        if (firstTrace==0 && target>=.20f && darkness>=.16f && fallbackCenter!=null
+                && Math.abs(fallbackCenter.x)<1.25f && Math.abs(fallbackCenter.y)<1.25f) {
+            firstTrace=now;
+            cue(mc, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT, .63f, .21f, "TRACE");
+        }
+        long elapsed=firstTrace==0?-1:now-firstTrace;
+        beat=BlackFoxRiftBeat.at(elapsed);
+        if (beat.torn() && !hasSnapped) {
+            hasSnapped=true;
+            cue(mc,net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,.69f,.44f,"SNAP");
+            cue(mc,net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),.61f,.19f,null);
+        }
         if (program==null || failed) return;
         var main=mc.getMainRenderTarget();
         if (main.viewWidth<1 || main.viewHeight<1) return;
@@ -105,6 +120,7 @@ public final class BlackFoxRiftRefraction {
             main.bindWrite(false);
             program.setSampler("Scene",scene.getColorTextureId());
             program.setSampler("SceneDepth",scene.getDepthTextureId());
+            program.setSampler("VoidWeave",mc.getTextureManager().getTexture(INTERIOR).getId());
             program.safeGetUniform("ViewProj").set(vp);
             program.safeGetUniform("InverseViewProj").set(new Matrix4f(vp).invert());
             program.safeGetUniform("Rift").set((float)origin.x,(float)origin.y,(float)origin.z);
@@ -112,7 +128,11 @@ public final class BlackFoxRiftRefraction {
             program.safeGetUniform("RiftNormal").set((float)normal.x,0,(float)normal.z);
             program.safeGetUniform("Viewport").set((float)main.viewWidth,(float)main.viewHeight);
             program.safeGetUniform("Ink").set(darkness);
-            program.safeGetUniform("Pulse").set((float)((now/1_000_000_000.0)%120.0));
+            program.safeGetUniform("Pulse").set(Math.max(0,elapsed)/1_000_000_000f);
+            program.safeGetUniform("Trace").set(beat.trace());
+            program.safeGetUniform("Torn").set(beat.torn()?1f:0f);
+            program.safeGetUniform("Impact").set(beat.impulse());
+            program.safeGetUniform("Spill").set(beat.spill());
             RenderSystem.disableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableBlend();
@@ -146,10 +166,20 @@ public final class BlackFoxRiftRefraction {
     static boolean applied() { return rendered; }
 
     @SubscribeEvent public static void clear(ClientTickEvent.Post event) {
-        if (Minecraft.getInstance().level==null) { gate=null; darkness=0; last=0; }
+        if (Minecraft.getInstance().level==null) { gate=null; darkness=0; last=0; resetBeat(); }
         if (scene!=null && (Minecraft.getInstance().level==null || System.nanoTime()-lastRender>5_000_000_000L)) {
             scene.destroyBuffers();scene=null;
         }
+    }
+
+    private static void resetBeat() {
+        firstTrace=0; hasSnapped=false; beat=BlackFoxRiftBeat.at(-1);
+    }
+
+    private static void cue(Minecraft mc,net.minecraft.sounds.SoundEvent sound,float pitch,float volume,String marker) {
+        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,pitch,volume));
+        if (marker!=null && Boolean.getBoolean("contractblade.voidRitualVerify"))
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_RIFT_BEAT {}",marker);
     }
 
     private BlackFoxRiftRefraction() {}

@@ -1,11 +1,12 @@
 #version 150
 uniform sampler2D Scene;
 uniform sampler2D SceneDepth;
+uniform sampler2D VoidWeave;
 uniform mat4 ViewProj;
 uniform mat4 InverseViewProj;
 uniform vec3 Rift, RiftAcross, RiftNormal;
 uniform vec2 Viewport;
-uniform float Ink, Pulse;
+uniform float Ink, Pulse, Trace, Torn, Impact, Spill;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -21,35 +22,32 @@ float noise(vec2 p) {
 void main() {
     vec2 ndc=uv*2.0-1.0;
     vec3 original=texture(Scene,uv).rgb;
-    // Irregular, opaque ink is a display matte. It never changes the scene's blocks or physics.
     float grain=noise(uv*vec2(14,9))*0.105+noise(uv*vec2(39,25))*0.042;
     float boundary=0.99-max(abs(ndc.x),abs(ndc.y))+grain-0.075;
     float paint=clamp(1.0-smoothstep(Ink-0.022,Ink+0.035,boundary),0.0,1.0);
     paint*=smoothstep(0.0,0.09,Ink);
-    paint=mix(paint,1.0,smoothstep(.93,1.0,Ink));
-    vec3 voidColor=vec3(0.009,0.004,0.013)
-        +vec3(0.018,0.007,0.020)*noise(uv*vec2(10,6)+vec2(Pulse*.09,-Pulse*.05));
-    // Tiny floor-plane-like contour only: no bright screen-wide vignette or fake door frame.
-    float floorHalo=exp(-abs(ndc.y+0.78)*25.0)*exp(-dot(ndc,ndc)*2.2);
-    voidColor+=vec3(.05,.012,.026)*floorHalo*Ink;
-    vec3 outColor=mix(original,voidColor,paint);
+    float blackout=smoothstep(.81,.94,Ink);
+    paint=mix(paint,1.0,blackout);
+    // Near-complete cover leaves the void featureless outside the opening.
+    vec3 voidColor=mix(vec3(.009,.004,.013)+vec3(.016,.007,.018)
+        *noise(uv*vec2(10,6)+vec2(Pulse*.09,-Pulse*.05)),vec3(.006,.003,.009),blackout);
+    vec3 result=mix(original,voidColor,paint);
 
     vec4 q=InverseViewProj*vec4(ndc,0.95,1.0);
     vec3 ray=normalize(q.xyz/max(abs(q.w),0.00001));
-    float denom=dot(ray,RiftNormal);
-    if (ray.y<-.025) {
-        float floorT=(Rift.y-1.325)/ray.y;
-        if (floorT>0.1 && floorT<14.0) {
-            vec3 floorPoint=ray*floorT;
-            vec4 floorClip=ViewProj*vec4(floorPoint,1.0);
-            float floorDepth=.5+.5*floorClip.z/floorClip.w;
-            vec2 base=floorPoint.xz-Rift.xz;
-            float radius=length(base);
-            float rings=pow(.5+.5*sin(radius*20.0-Pulse*1.5),10.0);
-            float contour=exp(-radius*1.35)*rings*step(floorDepth-.0016,texture(SceneDepth,uv).r);
-            outColor+=vec3(.13,.044,.08)*contour*paint*Ink;
+    float sceneDepth=texture(SceneDepth,uv).r;
+    if (ray.y<-.025 && blackout<.99) {
+        float t=(Rift.y-1.325)/ray.y;
+        if (t>0.1 && t<14.0) {
+            vec3 pos=ray*t;
+            vec4 proj=ViewProj*vec4(pos,1.0);
+            float d=.5+.5*proj.z/proj.w;
+            float radius=length(pos.xz-Rift.xz);
+            float contour=exp(-radius*1.35)*pow(.5+.5*sin(radius*20.0-Pulse*1.5),10.0);
+            result+=vec3(.075,.022,.045)*contour*step(d-.0016,sceneDepth)*paint*Ink*(1.0-blackout);
         }
     }
+    float denom=dot(ray,RiftNormal);
     if (abs(denom)>0.015) {
         float travel=dot(Rift,RiftNormal)/denom;
         if (travel>0.08 && travel<24.0) {
@@ -57,32 +55,68 @@ void main() {
             vec3 rel=point-Rift;
             vec2 local=vec2(dot(rel,RiftAcross),rel.y);
             float y=local.y;
-            float curve=.17*y+.062*sin(y*8.5)+.023*sin(y*22.0+Pulse*2.7);
-            float x=local.x-curve;
             float taper=clamp(1.0-abs(y)/1.34,0.0,1.0);
-            float body=.43*pow(taper,.62)+.045*sin(Pulse*1.6+5.0*y)*taper;
-            float filament=abs(x)-body;
-            float endFade=smoothstep(0.0,.16,taper);
-            vec4 projected=ViewProj*vec4(point,1.0);
-            float objectDepth=texture(SceneDepth,uv).r;
-            float riftDepth=0.5+0.5*projected.z/projected.w;
-            float visible=step(riftDepth-0.0009,objectDepth)*endFade*smoothstep(.05,.40,Ink);
-            // Sample the *actual copied world* with opposite UV offsets on each lip of the rift.
-            float band=exp(-abs(filament)*5.3)*visible;
-            vec2 bend=vec2(sign(x)*(.012+.008*sin(y*6.0+Pulse*2.4)),.008*cos(y*8.0+Pulse*2.0))*band;
-            bend.x*=Viewport.y/Viewport.x;
-            vec2 off=clamp(uv+bend,vec2(.002),vec2(.998));
-            vec3 warp=texture(Scene,off).rgb;
-            warp.r=texture(Scene,clamp(off+bend*.24,vec2(.002),vec2(.998))).r;
-            warp.b=texture(Scene,clamp(off-bend*.20,vec2(.002),vec2(.998))).b;
-            outColor=mix(outColor,warp*vec3(.78,.48,.65),band*(.44+.40*Ink));
-            float inside= (1.0-smoothstep(-.025,.018,filament))*visible;
-            outColor=mix(outColor,vec3(.024,.006,.033)+vec3(.11,.018,.059)*noise(rel.xy*16.0+Pulse*.11),inside*.95);
-            float pixel=max(fwidth(filament),.007);
-            float line=(1.0-smoothstep(pixel*.5,pixel*2.3,abs(filament)))*visible;
-            float halo=exp(-abs(filament)*16.0)*visible;
-            outColor+=vec3(.28,.025,.105)*halo + vec3(.95,.38,.57)*line*.84;
+            if (taper>0.0) {
+                float cut=.26*y + .034*sin(y*11.7)+.013*sin(y*37.0);
+                float x=local.x-cut;
+                float end=smoothstep(0.0,.11,taper);
+                vec4 proj=ViewProj*vec4(point,1.0);
+                float depthVisible=step(.5+.5*proj.z/proj.w-.0009,sceneDepth);
+                float presence=smoothstep(.065,.34,Ink)*depthVisible*end;
+                if (Torn<.5) {
+                    // A sword scores a thin line and stops. No hidden ramp to the open width.
+                    float written=smoothstep(-.022,.028,Trace-(.5-y/2.68));
+                    float px=max(fwidth(x),.005);
+                    float scratch=1.0-smoothstep(px*.45,px*1.9,abs(x));
+                    float spark=exp(-abs(x)*40.0);
+                    result+= (vec3(.97,.67,.73)*scratch*.9+vec3(.31,.043,.086)*spark)*written*presence;
+                } else {
+                    float lipNoise=(noise(vec2(y*12.0,sign(x)*3.3))-.5)*.092;
+                    float body=(.42+.10*sign(x)*sin(y*6.0)+lipNoise)*pow(taper,.65);
+                    float edge=abs(x)-body;
+                    float px=clamp(fwidth(edge),.006,.038);
+                    float outside=smoothstep(-px*.7,px*.7,edge);
+                    float rim=exp(-abs(edge)*8.5)*presence;
+                    float refraction=rim*outside*(1.0-blackout);
+                    if (refraction>.006) {
+                        float beatPush=.013+.033*Impact;
+                        vec2 bend=vec2(sign(x)*beatPush,.006*sin(y*8.0-Pulse*9.0))*rim;
+                        bend.x*=Viewport.y/Viewport.x;
+                        vec2 bent=clamp(uv+bend,vec2(.002),vec2(.998));
+                        vec3 shifted=texture(Scene,bent).rgb;
+                        // Short, outward local defocus; not a global camera blur.
+                        vec2 smear=vec2(sign(x),.19)*(.001+.013*Impact)*rim;
+                        if (Impact>.004) {
+                            shifted=shifted*.42+texture(Scene,clamp(bent-smear,vec2(.002),vec2(.998))).rgb*.29
+                                  +texture(Scene,clamp(bent+smear*1.65,vec2(.002),vec2(.998))).rgb*.29;
+                        }
+                        result=mix(result,shifted*vec3(.82,.58,.68),refraction*.79);
+                    }
+                    vec2 weaveUV=vec2(local.x*1.25+y*.17,y*.78);
+                    vec2 flow=vec2(Pulse*.061,-Pulse*.084);
+                    vec3 warpA=texture(VoidWeave,fract(weaveUV+flow)).rgb;
+                    vec3 warpB=texture(VoidWeave,fract(weaveUV*1.63-flow*.63+vec2(.37,.08))).rgb;
+                    if (Impact>.004) {
+                        // Smear the opaque texture itself, too, even when there is no visible world to blur.
+                        vec2 streak=vec2(sign(x)*.071,.036)*Impact;
+                        warpA=warpA*.48+texture(VoidWeave,fract(weaveUV+flow+streak)).rgb*.33
+                              +texture(VoidWeave,fract(weaveUV+flow+streak*2.25)).rgb*.19;
+                    }
+                    vec3 core=vec3(.018,.006,.018)+warpA*vec3(.67,.48,.54)
+                              +warpB*vec3(.29,.25,.37);
+                    core+=warpA*warpB*vec3(.30,.09,.12)*Spill;
+                    // Interior is opaque. No world sampler is used anywhere inside the opened slit.
+                    result=mix(result,core,(1.0-outside)*depthVisible*step(.095,Ink));
+                    float emberMask=noise(vec2(y*16.0+Pulse*4.5,max(edge,0.0)*10.0-Pulse*2.2));
+                    float tendril=smoothstep(.64,.88,emberMask)*outside
+                                  *exp(-max(edge,0.0)*(10.5-4.0*Impact))*presence;
+                    vec3 spillLight=vec3(.32,.036,.092)*(rim*.35+tendril*(.24+Spill*1.45));
+                    float razor=(1.0-smoothstep(px*.55,px*1.75,abs(edge)))*presence;
+                    float pulse=Impact*exp(-abs(edge)*3.3)*presence;
+                    result+=spillLight+vec3(.88,.27,.46)*razor*.78+vec3(.29,.032,.076)*pulse;
+                }
+            }
         }
     }
-    fragColor=vec4(clamp(outColor,0.0,1.0),1.0);
+    fragColor=vec4(clamp(result,0.0,1.0),1.0);
 }
