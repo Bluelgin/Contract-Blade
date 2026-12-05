@@ -110,9 +110,9 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
             }
             case UNBOUND -> {
                 var b=BlackFoxPossessionBeat.at(t);
-                pull=.22*b.draw()+.41*b.intake()+.23*b.settle();
-                spread=.27*b.draw()+.52*b.intake()+.30*b.charge();
-                twist=.23*b.draw()+.35*b.settle();
+                pull=.15*b.draw()+.37*b.intake()+.63*b.settle();
+                spread=.16*b.draw()+.31*b.intake()+.13*b.charge();
+                twist=.14*b.draw()+.43*b.settle();
             }
             case TETHER -> { pull=.54+.21*ramp(4,20,t); spread=.36; twist=-.40; }
             case RELEASE -> { spread=.32*(1-ramp(9,43,t)); pull=.52*(1-ramp(5,50,t)); }

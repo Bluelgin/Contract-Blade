@@ -2,25 +2,33 @@
 uniform sampler2D Weave;
 uniform sampler2D BrushAtlas;
 uniform float Clock;
+uniform float IntakeClock;
 in vec2 uv;
 in vec4 ink;
 out vec4 fragColor;
 void main() {
     if(uv.y>=112.) {
         vec2 q=vec2(uv.x,uv.y-112.);
-        // Animation runs down the slope, opposite the rising UV coordinate.
-        vec2 flow=texture(Weave,fract(vec2(q.x*7.0-.16*q.y,
-                                              q.y*.93+Clock*.93))).rg;
-        float chop=texture(Weave,fract(vec2(q.x*17.+flow.r*.49,
-                                           q.y*1.67+flow.g*.24+Clock*1.40))).g;
-        float fleck=smoothstep(.29,.78,chop*.68+flow.r*.32);
-        float pocket=smoothstep(.01,.166,q.y)*(1.-smoothstep(.66,.996,q.y));
-        float edge=fleck*(1.-smoothstep(.028,.135,abs(q.y-.397-.12*(flow.g-.5))));
-        float scour=smoothstep(.56,.81,chop)*smoothstep(.91,.98,sin(76.*q.x+8.*flow.g))
-                    *smoothstep(.28,.48,q.y)*(1.-smoothstep(.73,.96,q.y));
-        vec3 fluid=ink.rgb*(.37+.62*fleck)+vec3(.099,.043,.139)*fleck;
-        fluid+=vec3(.24,.142,.34)*(.92*edge+.80*scour);
-        fragColor=vec4(fluid,ink.a*pocket*(.57+.43*fleck));
+        // Decode the disjoint layer addresses. The .025 gutters cannot sample a neighbor.
+        float cell=floor(q.y*10.+.0001);
+        float across=clamp((q.y-cell*.10)/.075,0.,1.);
+        float moving=q.x+IntakeClock*1.19;
+        vec2 grain=texture(Weave,fract(vec2(moving*.86+cell*.271,
+                                            across*.47+cell*.113))).rg;
+        float veins=texture(Weave,fract(vec2(moving*1.21-grain.g*.075+cell*.17,
+                                              across*3.2+grain.r*.23))).g;
+        float fiber=smoothstep(.52,.80,veins*.65+grain.g*.35);
+        float fray=mix(.059,.27,grain.r);
+        float side=smoothstep(0.,fray,across)*(1.-smoothstep(1.-fray,1.,across));
+        float lengthFade=(1.-smoothstep(.63,.995,q.x))*(.62+.38*smoothstep(0.,.15,q.x));
+        vec3 dense=ink.rgb*(.24+.73*grain.g)+vec3(.063,.039,.114)*fiber;
+        float ridge=smoothstep(.66,.88,veins)*(1.-smoothstep(.05,.24,abs(across-.32)));
+        // Broken, long seams stretch with the current. They are pigment rather than emissive arcs.
+        float striation=texture(Weave,fract(vec2(moving*.72+cell*.31,across*12.+grain.g*.36))).r;
+        float ribbon=smoothstep(.52,.83,striation*.68+veins*.32);
+        float torn=smoothstep(.30,.68,grain.r);
+        dense+=vec3(.43,.26,.48)*(.85*ridge+.48*ribbon*torn+.21*fiber);
+        fragColor=vec4(dense,ink.a*side*lengthFade*(.68+.32*grain.r));
         return;
     }
     // Brush sheet UVs have a disjoint address space from the original repeating world weave.

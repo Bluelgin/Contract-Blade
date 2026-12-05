@@ -6,96 +6,78 @@ import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 
 /** The void has weight and slow ragged edges. No lightning geometry or separate body. */
 final class BlackFoxPossessionVisual {
-    private static final int INK=0x100c1d, SOOT=0x231633, DUSK=0x493052, SHEEN=0xa16eab, COLD=0xaa8cce;
-
+    private static final int INK=0x100c1d, SOOT=0x1c1329, DUSK=0x493052, SHEEN=0xa16eab;
     private static final double TAU=Math.PI*2;
-    private static final double[] MOUTH={-2.8,-1.7,-.85,.15,1.4,3,5.2,7.8};
-    private static final double[] PROFILE={.01,.21,.76,1.0,.76,.48,.19,.018};
+    // Arrive at the torso from the flanks and the shoulder blades, at unequal angles and heights.
+    private static final double[] ANGLES={.19,2.67,3.61,5.42};
 
-    static void transition(BlackFoxShadowVisual.Mesh m,float t,long seed) {
-        var f=BlackFoxPossessionBeat.flood(t);
-        if(f.cover()>.002) surge(m,t,f,seed);
-        if(f.sink()>.002) throat(m,t,f.sink(),seed);
-        if(t>58)echo(m,t,BlackFoxPossessionBeat.at(t).charge(),seed);
+    static void transition(BlackFoxShadowVisual.Mesh m,BlackFoxShadowVisual.Mesh from,float t,long seed) {
+        if(t<12) {
+            blink(from,t,false);
+            blink(m,t,true);
+        }
+        var beat=BlackFoxPossessionBeat.at(t);
+        if(beat.draw()>.002) draw(m,t,beat.draw(),seed);
+        if(beat.intake()>.002) influx(m,t,beat,seed);
     }
 
-    private static void surge(BlackFoxShadowVisual.Mesh m,float t,BlackFoxPossessionBeat.Flood f,long seed) {
-        final int sides=48;
-        var previous=bank(0,t,f,seed);
-        for(int i=1;i<=sides;i++) {
-            double u=i/(double)sides,v=(i-1)/(double)sides;
-            var current=bank(u,t,f,seed);
-            for(int k=1;k<MOUTH.length;k++) {
-                double lip=k<4?.83:.72;
-                m.floodSheet(SOOT,f.cover()*lip,v,u,(k-1)/7.,k/7.,
-                        previous[k-1],current[k-1],current[k],previous[k]);
-            }
-            // Torn spray streaks follow the rolling lip rather than floating as separate pieces.
-            double bias=TAU*grain(seed,127);
-            double crest=.37+.63*smooth(-.73f,.63f,(float)Math.sin(TAU*v*5+bias-t*.28));
-            double washed=smooth(1.5f,7.7f,f.front());
-            double w=(i-1)%6/6.,q=w+1./6.;
-            m.strokeSection(2,DUSK,f.cover()*.91*crest*washed,w,q,
-                    previous[1].lerp(previous[2],.54).add(0,.13,0),
-                    previous[3].lerp(previous[4],.64).add(0,.31,0),
-                    current[3].lerp(current[4],.64).add(0,.30,0),
-                    current[1].lerp(current[2],.54).add(0,.18,0));
-            m.strokeSection(0,SHEEN,f.cover()*.54*crest*washed,w,q,
-                    previous[2].add(0,.13,0),previous[3].lerp(previous[4],.33).add(0,.22,0),
-                    current[3].lerp(current[4],.33).add(0,.25,0),current[2].add(0,.15,0));
-            previous=current;
-        }
-        if(f.front()>2.8 && t>=BlackFoxPossessionBeat.BREACH) {
-            // Longer wash strokes behind the crest make its travel legible across the tiled ground.
-            for(int i=0;i<10;i++){
-                double a=TAU*(i*.618034+grain(seed,286+i)*.068);
-                double tail=Math.min(29,f.front()+3.1+7.3*grain(seed,311+i));
-                double mouth=Math.min(tail-.32,f.front()+.61+.91*grain(seed,299+i));
-                double w=.28+1.39*grain(seed,336+i);
-                double dx=Math.cos(a),dz=Math.sin(a);
-                m.stroke(2,COLD,.46*f.cover(),dx*tail-dz*w,.125,dz*tail+dx*w,
-                        dx*tail+dz*w,.123,dz*tail-dx*w,
-                        dx*mouth+dz*w*.48,.48,dz*mouth-dx*w*.48,
-                        dx*mouth-dz*w*.47,.33,dz*mouth+dx*w*.47);
-            }
+    private static void blink(BlackFoxShadowVisual.Mesh m,float age,boolean arrival) {
+        double fade=1-smooth(1,arrival?11:8,age);
+        double shear=(arrival?-1:1)*(.13+age*.029);
+        m.stroke(0,arrival?SHEEN:DUSK,fade*.75,
+                -.50+shear,.14,-.10,.16+shear,.38,-.07,
+                .48-shear,2.01,-.06,-.14-shear,1.88,-.10);
+        m.stroke(1,SOOT,fade*.87,
+                -.64-shear,.20,.15,.48-shear,.31,.28,
+                .50+shear,1.81,.06,-.42+shear,2.02,.10);
+    }
+
+    private static void draw(BlackFoxShadowVisual.Mesh m,float t,float power,long seed) {
+        // The anticipation only inclines the fog. No solid material reaches her body until intake.
+        for(int i=0;i<ANGLES.length;i++) {
+            double a=ANGLES[i]+.2*grain(seed,191+i), dx=Math.cos(a),dz=Math.sin(a);
+            double r=8.6-2.7*power+2.9*grain(seed,197+i);
+            m.stroke(2,DUSK,.43*power,
+                    dx*r-dz*.81,1.90,dz*r+dx*.81,dx*r+dz*.94,3.1,dz*r-dx*.94,
+                    dx*(r+4),3.7,dz*(r+4),dx*(r+5),2.1,dz*(r+5));
         }
     }
 
-    private static Vec3[] bank(double u,float time,BlackFoxPossessionBeat.Flood f,long seed) {
-        double a=u*TAU, bias=TAU*grain(seed,172);
-        double reach=f.front(), span=.18+.82*smooth(1,8,(float)reach);
-        double crooked=span*(1.85*Math.sin(2*a+bias)+.86*Math.cos(3*a-bias*.47)
-                           +.79*Math.sin(6*a+time*.27));
-        double pile=.67+.33*Math.sin(2*a+bias-.49);
-        double bank=(1.35+2.04*pile+.59*Math.sin(5*a+time*.18)+.21*Math.sin(9*a-time*.31))*f.crest()
-                    *(.50+.50*smooth(.8f,7,(float)reach));
-        double dx=Math.cos(a),dz=Math.sin(a);
-        Vec3[] out=new Vec3[MOUTH.length];
-        for(int k=0;k<out.length;k++){
-            double r=Math.max(.12,reach+(crooked+MOUTH[k]) * span);
-            double lift=.082+bank*PROFILE[k];
-            out[k]=v(dx*r,lift,dz*r);
-        }
-        return out;
-    }
-
-    private static void throat(BlackFoxShadowVisual.Mesh m,float t,double squeeze,long seed) {
-        // Short, curved material trails converge at the shoulders; no discharge leaves the host.
-        for(int i=0;i<4;i++) {
-            double phase=i*1.73+TAU*grain(seed,219), width=.58+.36*grain(seed,240+i);
-            Vec3 lastA=null,lastB=null;
-            for(int j=0;j<=11;j++){
-                double u=j/11., r=(2.64+.59*grain(seed,263+i))*(1-u)*(.65+.35*squeeze);
-                double a=phase+t*.17+u*(2.41+.29*i);
-                double x=Math.cos(a)*r,z=Math.sin(a)*r;
-                double y=.11+(1.26+.17*i)*u*u;
-                var a0=v(x+Math.cos(a)*width*(1-u)*.61,y-.13,z+Math.sin(a)*width*(1-u)*.61);
-                var b0=v(x-Math.cos(a)*width*(1-u)*.55,y+.45*(1-u),z-Math.sin(a)*width*(1-u)*.55);
-                if(j>0) m.strokeSection(1,DUSK,.96*squeeze,(j-1)/11.,u,lastA,lastB,b0,a0);
-                lastA=a0;lastB=b0;
+    private static void influx(BlackFoxShadowVisual.Mesh m,float t,BlackFoxPossessionBeat beat,long seed) {
+        // Continuous, connected sheets with crossed sections: material has depth from different seats.
+        // The UV coordinate increases AWAY from the body; shader advection travels the opposite way.
+        for(int i=0;i<ANGLES.length;i++) {
+            double az=ANGLES[i]+.42*(grain(seed,210+i)-.5);
+            double length=(10.1+5.7*grain(seed,221+i))*beat.reach();
+            double size=(i==2?.66:.92)+.40*grain(seed,229+i);
+            double bend=(grain(seed,239+i)-.48)*1.1;
+            double phase=TAU*grain(seed,251+i);
+            for(int k=0;k<3;k++) {
+                Vec3 pa=null,pb=null;
+                double roll=k==0?.14:k==1?1.44:-.73;
+                double offset=k*.123;
+                for(int j=0;j<=15;j++) {
+                    double u=j/15.;
+                    double angle=az+bend*u+(.14*Math.sin(4*u+phase+t*.12)+offset)*u;
+                    double r=length*Math.pow(u,1.14);
+                    double dx=Math.cos(angle), dz=Math.sin(angle);
+                    double y=1.16+.16*(i%3)+Math.min(1,length*.24)*u*(.70+1.28*grain(seed,265+i)
+                            +.47*Math.sin(u*5+phase+t*.10));
+                    double w=size*Math.min(1,length*.56)*(.11+2.0*Math.pow(u,.72))
+                            *(.91+.20*Math.sin(u*8+phase+t*.165));
+                    double tilt=roll+u*.32*Math.sin(5*u+phase);
+                    Vec3 axis=v(-dz*Math.sin(tilt)*w,Math.cos(tilt)*w,dx*Math.sin(tilt)*w);
+                    var center=v(dx*r,y,dz*r);
+                    var a=center.subtract(axis.scale(.68));
+                    var b=center.add(axis);
+                    if(j>0) m.influxSheet(k==0 ? SOOT : DUSK,beat.intake()*(k==0 ? .97 : .58),
+                            (j-1)/15.,u,(i*3+k)*.10,pa,a,b,pb);
+                    pa=a; pb=b;
+                }
             }
         }
     }
+
     static void echo(BlackFoxShadowVisual.Mesh m,double t,double power,long seed) {
         if(power<.01)return;
         for(int i=0;i<3;i++){

@@ -5,10 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
 
 class BlackFoxMindBeatTest {
-    @Test void theMarkFormsAsTheInwardTideSettlesThenDimsAfterMaw() {
+    @Test void theMarkFormsOnlyAfterIntakeThenDimsAfterMaw() {
         assertEquals(0,BlackFoxMindBeat.at(IDLE,53,false).mark());
         assertEquals(0,BlackFoxMindBeat.at(UNBOUND,29,true).mark());
-        assertTrue(BlackFoxMindBeat.at(UNBOUND,60,true).mark()>.7);
+        assertEquals(0,BlackFoxMindBeat.at(UNBOUND,BlackFoxPossessionBeat.FORCE,true).mark());
+        assertTrue(BlackFoxMindBeat.at(UNBOUND,BlackFoxPossessionBeat.END-7,true).mark()>.7);
         assertEquals(BlackFoxMindBeat.at(IDLE,0,true),BlackFoxMindBeat.at(UNBOUND,UNBOUND.length-1,true));
         assertTrue(BlackFoxMindBeat.at(MAW,MAW.impact+19,true).mark()<.4f);
     }

@@ -120,6 +120,28 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     float shadowAge(float partial) { return Math.max(0, level().getGameTime()-shadowStartedAt()+partial); }
     float shadowYaw() { return entityData.get(SHADOW_YAW); }
     boolean shadowUnbound() { return entityData.get(SHADOW_UNBOUND); }
+    Vec3 shadowArenaCenter() { return Vec3.atBottomCenterOf(shadowArena()).add(0,1.02,0); }
+
+    @Override public void onSyncedDataUpdated(java.util.List<SynchedEntityData.DataValue<?>> changes) {
+        super.onSyncedDataUpdated(changes);
+        if (level().isClientSide && shadowPattern()==BlackFoxShadowPattern.UNBOUND
+                && changes.stream().anyMatch(update -> update.id()==SHADOW_PATTERN.id())) {
+            var site=BlackFoxPossessionBeat.position(shadowArenaCenter(),shadowAge(0));
+            lerpSteps=0;
+            absMoveTo(site.x,site.y,site.z);
+            // Both render position histories must snap, regardless of the movement packet's arrival order.
+            xOld=site.x; yOld=site.y; zOld=site.z;
+            setDeltaMovement(Vec3.ZERO);
+        }
+    }
+
+    @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps) {
+        if (level().isClientSide && shadowPattern()==BlackFoxShadowPattern.UNBOUND) {
+            var site=shadowArenaCenter();
+            // Ignore pre-warp horizontal targets which may still be in the tracker queue.
+            super.lerpTo(site.x,Math.clamp(y,site.y,site.y+BlackFoxPossessionBeat.HOVER),site.z,yaw,pitch,steps);
+        } else super.lerpTo(x,y,z,yaw,pitch,steps);
+    }
     void syncShadow(BlackFoxShadowPattern pattern, Vec3 at, float yaw, long tick, boolean unbound) {
         entityData.set(SHADOW_CENTER,at.subtract(Vec3.atLowerCornerOf(origin)).toVector3f());
         entityData.set(SHADOW_YAW,yaw);

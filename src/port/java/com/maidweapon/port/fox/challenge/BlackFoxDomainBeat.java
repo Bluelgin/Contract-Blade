@@ -10,9 +10,9 @@ record BlackFoxDomainBeat(float reach,float pull,float strike,float settled,floa
         if(pattern==RELEASE) return unbound
                 ? new BlackFoxDomainBeat(0,0,0,1,1-smooth(6,56,age)):CLEAR;
         if(pattern!=UNBOUND)return unbound?OPEN:CLEAR;
-        var surge=BlackFoxPossessionBeat.at(age);
-        float reach=-4+16*smooth(24,44,age)+80*smooth(49,76,age);
-        return new BlackFoxDomainBeat(reach,surge.draw()*.83f,surge.intake(),smooth(70,84,age),1);
+        // The inner world comes through in one dissolve, not a playable wave racing across the floor.
+        float reveal=smooth(BlackFoxPossessionBeat.FORCE-9,BlackFoxPossessionBeat.END-2,age);
+        return new BlackFoxDomainBeat(-24,0,0,reveal,reveal);
     }
 
     static float smooth(float a,float b,float v) {

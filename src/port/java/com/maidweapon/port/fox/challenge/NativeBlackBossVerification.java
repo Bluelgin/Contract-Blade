@@ -105,8 +105,9 @@ public final class NativeBlackBossVerification {
             fox.shadowFight().tick(owner);
             require(Math.abs(fox.shadowCenter().x-feet.x)<.0001
                     && Math.abs(fox.shadowCenter().z-feet.z)<.0001
-                    && fox.position().equals(feet) && fox.getDeltaMovement().lengthSqr()==0,
-                    "the return to center starts at her real feet");
+                    && feet.subtract(center).horizontalDistanceSqr()>.5
+                    && fox.position().distanceToSqr(fox.shadowArenaCenter())<.0001 && fox.getDeltaMovement().lengthSqr()==0,
+                    "the transition instantly snaps to center and preserves a separate departure anchor");
             fox.setDeltaMovement(1,.23,-1);
             fox.shadowFight().holdPossessed();
             var hover=Vec3.atBottomCenterOf(origin).add(0,1.02+BlackFoxPossessionBeat.HOVER,0);

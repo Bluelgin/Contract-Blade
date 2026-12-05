@@ -18,7 +18,7 @@ final class BlackFoxShadowFight {
     private boolean engaged, unbound;
     BlackFoxShadowFight(BlackFoxBossEntity fox) { this.fox=fox; }
     private long now() { return fox.level().getGameTime(); }
-    private Vec3 center() { return Vec3.atBottomCenterOf(fox.arenaOrigin()).add(0,1.02,0); }
+    private Vec3 center() { return fox.shadowArenaCenter(); }
     boolean unbound() { return unbound; }
     boolean recovering() { return vulnerable(pattern,(int)(now()-start)); }
     boolean blocks() { return pattern == UNBOUND || pattern == TETHER || pattern == RELEASE; }
@@ -58,16 +58,20 @@ final class BlackFoxShadowFight {
         var pos=target.position();
         if (!unbound && pattern==IDLE && fox.getHealth() <= fox.getMaxHealth()*.5f) {
             unbound=true; turn=0;
-            // Sync the start point once. Her return to the center is visible, then the same site stays fixed.
+            // The anchor remembers the departure for its ink afterimage, not a path to interpolate.
             var from=fox.position();
-            var look=pos.subtract(from);
+            var site=center();
+            var look=pos.subtract(site);
             double direction=look.horizontalDistanceSqr()<.001 ? yaw : Math.atan2(-look.x,look.z);
+            fox.teleportTo(site.x,site.y,site.z);
+            fox.setDeltaMovement(Vec3.ZERO);
+            face(site.add(-Math.sin(direction),0,Math.cos(direction)));
             begin(UNBOUND,from,direction);
             message("maid_weapon.fox.shadow.unbound");
             return;
         }
         if (pattern==UNBOUND) {
-            var site=BlackFoxPossessionBeat.position(anchor,center(),age);
+            var site=BlackFoxPossessionBeat.position(center(),age);
             fox.setPos(site.x,site.y,site.z);
             fox.setDeltaMovement(Vec3.ZERO);
             face(site.add(-Math.sin(yaw),0,Math.cos(yaw)));

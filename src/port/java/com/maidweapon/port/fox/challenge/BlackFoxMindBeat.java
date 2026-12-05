@@ -2,6 +2,7 @@ package com.maidweapon.port.fox.challenge;
 
 import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 import static com.maidweapon.port.fox.challenge.BlackFoxPossessionBeat.FORCE;
+import static com.maidweapon.port.fox.challenge.BlackFoxPossessionBeat.END;
 import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
 
 /** Landscape, embedded mark and recovery are separate layers, never a second character. */
@@ -14,7 +15,7 @@ record BlackFoxMindBeat(float world,float mark,float restored) {
         if(!unbound)return NONE;
         if(p==UNBOUND) {
             var beat=BlackFoxPossessionBeat.at(age);
-            return new BlackFoxMindBeat(smooth(FORCE-5,78,age),beat.charge(),0);
+            return new BlackFoxMindBeat(smooth(FORCE-9,END-2,age),beat.charge(),0);
         }
         if(p==MAW) {
             float release=smooth(p.impact+5,p.impact+15,age)*(1-smooth(p.impact+27,p.length,age));
