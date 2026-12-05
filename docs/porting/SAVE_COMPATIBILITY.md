@@ -1,28 +1,25 @@
-# Save contract, requirements only (NOT yet implemented)
+# Save compatibility and migration boundary
 
-Three independent versions must not be confused:
-1. The old 1.20.1 ItemStack tag is no longer the primary 1.21.1 item API.
-   Read DataComponents.CUSTOM_DATA only at the legacy migration boundary. New native carriers use a typed reference and world-owned snapshot; mixed/unmigrated carriers are rejected without modification. Do not delete
-   unrelated SlashBlade data, components, equipment or third-party NBT.
-2. The existing business contract identity uses MaidUUID, MaidBindingId,
-   OwnerUUID, MaidData and world-wide mastery. Preserve these identifiers.
-3. MaidEntityDataFormat v1 is gzip with CRC32 over COMPRESSED bytes and
-   MaidEntityDataUncompressedSize from ContractNbtGuard.serializedSize.
-   The size field is NOT the raw gzip-inflated byte count.
+The [current version comparison](VERSION_COMPARISON_1_20_1_1_21_1.md)
+distinguishes in-place NeoForge save/rejoin from **Forge-to-NeoForge migration,
+which is not supported**. Review the [release gate](RELEASE_GATE_1_21_1.md)
+for exact client/server evidence.
 
-Never create a new maid for a failed decode. Fail read-only for unknown schema.
-On manifest, validate owner, UUID and cross-dimension world-presence fact.
-Confirm successful spawn before consuming the stored snapshot. On capture,
-verify the full entity snapshot before removing the live maid. A missing chunk
-must not count as entity death, and copied items must not duplicate UUIDs.
+- Forge stores legacy contract fields and either a raw maid snapshot or a v1
+  gzip payload on the carrier, alongside separate recovery/world ledgers.
+- NeoForge stores a bounded typed reference on the item and native TLM identity,
+  state and sealed snapshots in server-owned SavedData. Transactions additionally
+  verify the actual affected entities/players and journal evidence. An item alone
+  cannot authorize recovery. Unknown or mixed data is rejected without deleting
+  other mods' data or manufacturing a new maid.
+- The legacy v1 fixture checks bounded gzip, CRC over the **compressed bytes**,
+  and the decoded tag's serialized NBT size, which is not the inflated stream byte
+  count. A successful decode is not a translation of Forge capabilities, items,
+  equipment or a world ledger. These fixtures are not a production import path.
 
-The present CompressedSnapshotEnvelope is ONLY a transport preflight:
-it does not deserialize old NBT or restore TLM/Forge capabilities.
-
-Golden fixtures required: ordinary contracts, dormant channels, SlashBlade
-carriers with 3rd-party data, fox contracts, full TLM inventories and models,
-owner and binding records, old SavedData, cancelled spawn, server restart,
-data corruption, duplicate UUID and multi-dimensional unload/reload.
-
-**No current evidence of automatic 1.20.1 world upgrade compatibility.**
-Test only on duplicate/backup worlds until all gates pass.
+A future import must be explicit, operate on a backed-up copy, preserve identity
+and third-party data, and fail read-only for unknown schemas or ambiguous evidence.
+Verify ordinary and fox carriers, dormant channels, optional SlashBlade
+components, TLM equipment and models, old SavedData, cancelled spawn, repeated
+import/restart, corruption and unloaded dimensions. Until that has been tested
+on real Forge saves, do not open a world you want to keep with this port.

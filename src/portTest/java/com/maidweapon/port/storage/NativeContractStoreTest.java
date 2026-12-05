@@ -75,6 +75,53 @@ class NativeContractStoreTest {
         assertThrows(IllegalStateException.class,()->store.readStored(first));
         assertEquals(snapshot(),store.readStored(newest));
     }
+    @Test void rotationAndManifestAbortKeepSnapshotDetachedAcrossSaveAndReload() throws Exception {
+        var store = new NativeContractStore();
+        store.registerLive(maid, owner, binding);
+        var capture = UUID.randomUUID();
+        var input = snapshot();
+        var equipment = new CompoundTag();
+        equipment.putByteArray("addonPayload", new byte[] {1, 2, 3});
+        input.put("equipment", equipment);
+        var expected = input.copy();
+        var initial = store.beginCapture(maid, owner, binding, capture, input);
+        equipment.getByteArray("addonPayload")[0] = 99;
+        store.completeCapture(initial, capture);
+
+        var transfer = UUID.randomUUID();
+        var rotated = store.beginCarrierTransfer(initial, transfer);
+        assertNotEquals(initial.ticket(), rotated.ticket());
+        assertEquals(NativeContractStore.Phase.CAPTURING, store.inspect(maid).phase());
+        var disk = store.save(new CompoundTag(), null);
+        var loaded = NativeContractStore.load(disk, null);
+        disk.getCompound("records").getCompound(maid.toString()).getCompound("snapshot")
+            .getCompound("equipment").getByteArray("addonPayload")[1] = 99;
+        loaded.completeCapture(rotated, transfer);
+        assertThrows(IllegalStateException.class, () -> loaded.readStored(initial));
+
+        var manifest = UUID.randomUUID();
+        loaded.beginManifest(rotated, manifest);
+        loaded.abortManifestWithStoredEvidence(rotated, manifest);
+        var exported = loaded.readStored(rotated);
+        assertEquals(expected, exported);
+        exported.getCompound("equipment").getByteArray("addonPayload")[2] = 99;
+        assertEquals(expected, loaded.readStored(rotated));
+    }
+
+    @Test void rotationRejectsInvalidStoredIdentityWithoutChangingLedger() throws Exception {
+        var store = new NativeContractStore();
+        store.registerLive(maid, owner, binding);
+        var capture = UUID.randomUUID();
+        var ref = store.beginCapture(maid, owner, binding, capture, snapshot());
+        store.completeCapture(ref, capture);
+        var disk = store.save(new CompoundTag(), null);
+        disk.getCompound("records").getCompound(maid.toString()).getCompound("snapshot")
+            .putUUID("Owner", UUID.randomUUID());
+        var corrupt = NativeContractStore.load(disk, null);
+        assertThrows(java.io.IOException.class, () -> corrupt.beginCarrierTransfer(ref, UUID.randomUUID()));
+        assertEquals(disk, corrupt.save(new CompoundTag(), null));
+    }
+
     @Test void unknownSchemaPreservedAndInvalidSnapshotDoesNotMutate() {
         var future = new CompoundTag();
         future.putInt("schema", 99);

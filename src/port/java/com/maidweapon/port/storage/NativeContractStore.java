@@ -11,10 +11,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * Native 1.21.1 proof of concept: snapshot and authority in the same SavedData
- * record. No entity bytes are stored in or synced with the carrier.
- * setDirty is NOT a durable commit across world/entity/player files. Pending
- * transactions fail closed; no automatic recovery or production upgrade yet.
+ * Snapshot and authority live in the same 1.21.1 SavedData record. The
+ * carrier stores a reference, not the entity snapshot. setDirty is not a
+ * durable commit; transfer callers journal and verify external effects.
  */
 public final class NativeContractStore extends SavedData {
     public static final String WORLD_KEY = "maid_weapon_port_native_contracts";
@@ -211,10 +210,30 @@ public final class NativeContractStore extends SavedData {
         return rotateStoredCarrier(ref,operation);
     }
     private ContractReference rotateStoredCarrier(ContractReference ref,UUID operation) throws IOException {
-        var snapshot=readStored(ref);var next=entry(ref.maid()).copy();var ticket=UUID.randomUUID();
-        next.putUUID("ticket",ticket);next.putUUID("operation",operation);
-        next.putString("phase",Phase.CAPTURING.name());next.put("snapshot",snapshot);
-        put(ref.maid(),next);return new ContractReference(ref.maid(),ref.owner(),ref.binding(),ticket);
+        // Preserve the original readStored validation, but there is no
+        // external caller to give a defensive copy to during ticket rotation.
+        CompoundTag current = entry(ref.maid());
+        validateStoredSnapshot(ref, current.getCompound("snapshot"));
+        CompoundTag next = copyEntryForTransition(current);
+        UUID ticket = UUID.randomUUID();
+        next.putUUID("ticket", ticket);
+        next.putUUID("operation", Objects.requireNonNull(operation));
+        next.putString("phase", Phase.CAPTURING.name());
+        put(ref.maid(), next);
+        return new ContractReference(ref.maid(), ref.owner(), ref.binding(), ticket);
+    }
+    /**
+     * Transitions only edit record metadata. The store owns the snapshot and
+     * never mutates it in place or exposes it: inputs, exported reads and
+     * persistence boundaries are all detached. Keep other tags defensive.
+     */
+    private static CompoundTag copyEntryForTransition(CompoundTag current) {
+        CompoundTag next = new CompoundTag();
+        for (String key : current.getAllKeys()) {
+            Tag value = current.get(key);
+            next.put(key, key.equals("snapshot") ? value : value.copy());
+        }
+        return next;
     }
     private void put(UUID maid, CompoundTag e) {
         records.put(maid.toString(), e);
@@ -248,9 +267,12 @@ public final class NativeContractStore extends SavedData {
     public CompoundTag readStored(ContractReference ref) throws IOException {
         require(ref, Phase.STORED);
         CompoundTag snapshot = entry(ref.maid()).getCompound("snapshot");
+        validateStoredSnapshot(ref, snapshot);
+        return snapshot.copy();
+    }
+    private static void validateStoredSnapshot(ContractReference ref, CompoundTag snapshot) throws IOException {
         ContractNbtBoundsGuard.validate(snapshot);
         VerifiedTlmSnapshot.requireIdentity(snapshot, ref.owner(), ref.maid());
-        return snapshot.copy();
     }
     /** Narrow server-owned bauble view. A previously validated native snapshot
      * need not be copied or inflated in full for an accessory capability check. */
@@ -279,7 +301,7 @@ public final class NativeContractStore extends SavedData {
     }
     public void beginManifest(ContractReference ref, UUID op) {
         require(ref, Phase.STORED);
-        CompoundTag next = entry(ref.maid()).copy();
+        CompoundTag next = copyEntryForTransition(entry(ref.maid()));
         next.putString("phase", Phase.MANIFESTING.name());
         next.putUUID("operation", Objects.requireNonNull(op));
         put(ref.maid(), next);
@@ -301,7 +323,7 @@ public final class NativeContractStore extends SavedData {
         View v = require(ref, expected);
         if (!Objects.requireNonNull(op).equals(v.operation))
             throw new IllegalStateException("Stale transaction");
-        CompoundTag next = entry(ref.maid()).copy();
+        CompoundTag next = copyEntryForTransition(entry(ref.maid()));
         next.putString("phase", nextPhase.name());
         next.remove("operation");
         if (nextPhase == Phase.STORED) { next.remove("live_ticket"); next.remove("resident"); }
