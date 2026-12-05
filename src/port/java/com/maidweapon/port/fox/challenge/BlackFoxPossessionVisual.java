@@ -4,138 +4,120 @@ import net.minecraft.world.phys.Vec3;
 import static com.maidweapon.port.fox.challenge.BlackFoxInkVariation.grain;
 import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 
-/** Authored silhouettes and directional lightning, all outside the damage and collision paths. */
+/** The void has weight and slow ragged edges. No lightning geometry or separate body. */
 final class BlackFoxPossessionVisual {
-    private static final int INK=0x221035, VIOLET=0x9362ee, COLD=0xd9c9ff, RUST=0xffc8a3;
+    private static final int INK=0x100c1d, SOOT=0x231633, DUSK=0x493052, SHEEN=0xa16eab, COLD=0xaa8cce;
 
-    static void transition(BlackFoxShadowVisual.Mesh m,float time,long seed) {
-        var p=BlackFoxPossessionBeat.at(time);
-        if(p.admit()>.005)
-            for(int i=0;i<5;i++) {
-                double angle=(.66+i*.41)*Math.PI+grain(seed,27+i)*.39;
-                double r=2.7+7.0*grain(seed,30+i)*(1-p.admit()*.29);
-                var remote=v(Math.cos(angle)*r,.48+2.7*grain(seed,54+i),Math.sin(angle)*r);
-                var inside=v((i-2)*.19,1.41+.18*(i%2),-.21);
-                stream(m,remote,inside,1,p.admit()*(.66+.30*grain(seed,61+i)),time,seed,i);
-            }
-        if(p.reject()>.005) {
-            double kick=smooth(43,54,time);
-            for(int i=0;i<6;i++) {
-                // The player's left is torn open; the flare remains clear on the opposite shoulder.
-                double z=(i-2)*1.11+1.4*(grain(seed,73+i)-.5);
-                var wrist=v(-.61,1.37+.20*(i%3),.36);
-                var end=v(-2.6-(6.7+7.1*grain(seed,78+i))*kick,.4+3.1*grain(seed,87+i),z*(.55+.88*kick));
-                stream(m,wrist,end,1.56,p.reject(),time,seed,11+i);
-                if(i<3) arc(m,wrist,end,p.reject()*.82,time,seed,13+i,i==0?RUST:COLD);
-            }
+    static void transition(BlackFoxShadowVisual.Mesh m,float t,long seed) {
+        // Three overlapping groups. Time offsets and curvature differ, and the edges of each packet
+        // trail its leading end. The outer ends never grow from her or point back out.
+        for(int i=0;i<11;i++) {
+            double angle=i*2.39996+grain(seed,117+i)*.67;
+            double start=22+(i/4)*12+7.2*grain(seed,201+i);
+            double travel=15.8+9.4*grain(seed,221+i);
+            var beat=BlackFoxPossessionBeat.packet(t,start,travel);
+            if(beat.coverage()<.009 || beat.head()-beat.tail()<.013) continue;
+            double reach=5.4+7.1*grain(seed,246+i);
+            double rim=grain(seed,214+i);
+            Vec3 outside=v(Math.cos(angle)*reach,.18+rim*2.83,Math.sin(angle)*reach);
+            Vec3 near=v(outside.x*.54-outside.z*.26,.61+rim*1.50,outside.z*.54+outside.x*.26);
+            Vec3 knot=v(outside.x*.17-outside.z*.12,2.18+rim*.54,outside.z*.17+outside.x*.12);
+            Vec3 inward=v((grain(seed,310+i)-.5)*.72,1.10+rim*.73,(grain(seed,330+i)-.5)*.42);
+            double width=1.32+1.89*grain(seed,280+i);
+            packet(m,outside,near,knot,inward,beat.tail(),beat.head(),width,
+                    beat.coverage()*(.69+.29*rim),i,seed);
         }
-        if(p.forced()>.005) {
-            double turn=smooth(66,85,time);
-            for(int i=0;i<7;i++) {
-                double a=(i*.62+.08*grain(seed,102+i))*Math.PI*2;
-                double r=(6.8+9.7*grain(seed,119+i))*(1-.56*turn);
-                Vec3 remote=v(Math.cos(a)*r, .34+5.4*grain(seed,141+i),Math.sin(a)*r);
-                Vec3 latch=v((i-3)*.15,1.39+.19*(i%3),-.41+.18*(i%2));
-                stream(m,remote,latch,1.6,p.forced()*(.61+.39*grain(seed,167+i)),time,seed,28+i);
-                if(i!=5) {
-                    // Leakage is outbound after the contact, unlike the sweeping inbound ink.
-                    var ground=v(remote.x*.79,.11,remote.z*.75);
-                    float spark=(1-smooth(67+i*.33f,78+i*.9f,time))*p.forced();
-                    arc(m,latch,ground,spark*(.74+.23*grain(seed,191+i)),time,seed,50+i,i==1?RUST:COLD);
-                }
-            }
-        }
-        echo(m,time,p.charge(),seed);
+        if(t>57)echo(m,t,BlackFoxPossessionBeat.at(t).charge(),seed);
     }
 
-    static void echo(BlackFoxShadowVisual.Mesh m,double time,double power,long seed) {
+    private static void packet(BlackFoxShadowVisual.Mesh m,Vec3 a,Vec3 b,Vec3 c,Vec3 d,
+                               double from,double to,double width,double alpha,int id,long seed) {
+        // Paint the solid rounded core first. Around it, a separate broad washed skin
+        // breaks up gently; the texture alone does not define the silhouette.
+        int cells=14;
+        int sides=12;
+        Vec3[] ring=null;
+        for(int k=0;k<=cells;k++){
+            double u=k/(double)cells,p=from+(to-from)*u;
+            Vec3 g=curve(a,b,c,d,p);
+            Vec3 axis=curve(a,b,c,d,Math.min(1,p+.012)).subtract(curve(a,b,c,d,Math.max(0,p-.012))).normalize();
+            Vec3 n=axis.cross(v(.08,1,0)).normalize();
+            if(n.lengthSqr()<.01)n=v(1,0,0);
+            Vec3 roll=axis.cross(n).normalize();
+            double w=width*shape(u,p)*(.45+.097*Math.sin(u*11+id));
+            Vec3[] next=new Vec3[sides];
+            for(int j=0;j<sides;j++){
+                double angle=j*2*Math.PI/sides+.40*Math.sin(u*5+id*.42);
+                double worn=.87+.12*grain(seed,582+id*27+j)+.075*Math.sin(j*2.1+u*7.3+id);
+                next[j]=g.add(n.scale(w*Math.cos(angle)*worn)).add(roll.scale(w*Math.sin(angle)*worn*.83));
+            }
+            if(ring!=null) for(int j=0;j<sides;j++){
+                int l=(j+1)%sides;
+                boolean lit=j>=2 && j<=4 || (j==9 && id%3==0);
+                int rgb=lit?DUSK:(j%3==1?SOOT:INK);
+                double shade=alpha*(lit?.87:.94)*(.60+.40*Math.sin(Math.PI*u));
+                m.softMatter(rgb,shade,(k-1)/(double)cells,u,j/(double)sides,
+                        (j+1)/(double)sides,ring[j],ring[l],next[l],next[j]);
+            }
+            ring=next;
+        }
+        for(int k=0;k<8;k++){
+            double u=k/8.,w=(k+1)/8.;
+            double p=from+(to-from)*u,q=from+(to-from)*w;
+            Vec3 g=curve(a,b,c,d,p),h=curve(a,b,c,d,q);
+            Vec3 n=h.subtract(g).normalize().cross(v(.08,1,0)).normalize();
+            if(n.lengthSqr()<.01)n=v(1,0,0);
+            double e=width*shape(u,p),f=width*shape(w,q);
+            double side=id%2==0?1:-1;
+            sheet(m,0,id%3==0?COLD:SHEEN,alpha*.48,u,w,
+                    g.add(n.scale(side*e*.37)).add(0,e*.14,0),
+                    h.add(n.scale(side*f*.37)).add(0,f*.17,0),n,e*.28,f*.24);
+        }
+    }
+    private static double shape(double local,double world) {
+        double bulge=.042+.958*Math.pow(Math.sin(local*Math.PI),.56)*(.65+.35*local);
+        return bulge*(.34+.66*(1-world*world));
+    }
+    private static Vec3 curve(Vec3 a,Vec3 b,Vec3 c,Vec3 d,double t) {
+        double x=1-t;return a.scale(x*x*x).add(b.scale(3*x*x*t)).add(c.scale(3*x*t*t)).add(d.scale(t*t*t));
+    }
+    private static void sheet(BlackFoxShadowVisual.Mesh m,int cell,int rgb,double a,double u,double w,
+                              Vec3 p,Vec3 q,Vec3 n,double f,double g) {
+        m.strokeSection(cell,rgb,a,u,w,p.subtract(n.scale(f)),p.add(n.scale(f)),
+                q.add(n.scale(g)),q.subtract(n.scale(g)));
+    }
+
+    static void echo(BlackFoxShadowVisual.Mesh m,double t,double power,long seed) {
         if(power<.01)return;
-        double beat=time-(Math.floor(time/29)*29);
-        double flick=smooth(6,8,(float)beat)*(1-smooth(8.4f,12,(float)beat))*power;
-        double flick2=smooth(17,19,(float)beat)*(1-smooth(19.3f,24,(float)beat))*power;
-        if(flick>.008) arc(m,v(.22,1.52,-.27),v(1.67,.35,-2.01),flick*.7,time,seed,11,COLD);
-        if(flick2>.008) arc(m,v(-.31,1.48,-.27),v(-1.63,.15,1.47),flick2*.51,time,seed,19,VIOLET);
-        m.stroke(2,VIOLET,.26*power,-.46,.59,-.86,-1.69,.45,-.34,
-                -2.37,1.09,-3.37,-1.73,1.67,-3.02);
+        for(int i=0;i<3;i++){
+            double phase=(t+i*13-Math.floor((t+i*13)/47)*47)/47;
+            double a=power*.40*Math.pow(Math.sin(phase*Math.PI),1.7);
+            double sign=i==1?-1:1,fan=.45+grain(seed,i+273);
+            double drift=phase*fan;
+            m.stroke(2,DUSK,a,sign*.17,.88,-.48,sign*.79,1.41,-.34,
+                    sign*(1.36+drift),1.65+drift,-2.63-drift,
+                    sign*(.7+drift),.80+drift,-3.43-drift);
+            m.stroke(3,SHEEN,a*.65,sign*.49,1.12,-.49,sign*.79,1.37,-.32,
+                    sign*(1.27+drift),1.43+drift,-2.02-drift,
+                    sign*(.9+drift),1.1+drift,-2.82-drift);
+        }
     }
 
     static void collapse(BlackFoxShadowVisual.Mesh m,BlackFoxCollapseBeat b,long seed) {
         if(b.cut()+b.wake()<.002)return;
-        double pulse=b.cut(),wake=b.wake();
-        int count=12;
-        for(int i=0;i<count;i++) {
+        for(int i=0;i<12;i++) {
             double x=-22.6+i*4.03+(grain(seed,51+i)-.50)*2.9;
             double span=2+3.2*grain(seed,71+i), high=2.2+6.4*grain(seed,91+i);
-            double flash=pulse*(.37+.63*grain(seed,107+i));
-            double z=.69+1.95*grain(seed,137+i)*(1+pulse);
-            double top=high*(.54+.30*pulse+.53*wake);
-            double side=(grain(seed,98+i)-.5)*3.5;
-            // A broken vertical cross-section rises behind the tell, never a travelling object.
-            m.stroke(1,INK,.75*flash+.34*wake,x-span,.22,z,x+span*.66,.18,z+2.5,
-                    x+side+span*.68,top,z+2.9,x+side-span*.41,top*.82,z+.12);
-            m.stroke(0,i%4==1?RUST:COLD,.75*flash+.33*wake,x-span*.6,.31,z,
-                    x+span*.14,.55,z+.9,x+side+.72,top,z+1.1,x+side-.93,top*.8,z-.03);
-            if(i%3==1 && flash>.05) arc(m,v(x,.48,z),v(x+side,top,z+4),flash*.72,b.age(),seed,i+47,COLD);
-        }
-    }
-
-    private static void stream(BlackFoxShadowVisual.Mesh m,Vec3 a,Vec3 b,double w,double op,double t,long seed,int i) {
-        Vec3 n=b.subtract(a).normalize();
-        Vec3 side=n.cross(v(0,1,0)).normalize();
-        if(side.lengthSqr()<.01)side=v(1,0,0);
-        double ripple=Math.sin(i*2.4+t*.18);
-        Vec3 bend=a.lerp(b,.51).add(side.scale((.42+.86*grain(seed,i+332))*ripple))
-                .add(0,.46+.4*grain(seed,i+340),0);
-        brush(m,a,bend,b,side,w,INK,op*.86,1);
-        brush(m,a.add(0,.16,0),bend.add(0,.31,0),b.add(0,.09,0),
-                side,w*.78,VIOLET,op*.70,0);
-        Vec3 vertical=n.cross(side).normalize();
-        brush(m,a,bend.add(vertical.scale(.26)),b,vertical,w*.66,INK,op*.64,1);
-    }
-    private static void brush(BlackFoxShadowVisual.Mesh m,Vec3 a,Vec3 b,Vec3 c,Vec3 n,double w,
-                              int color,double opacity,int cell) {
-        // Curved centerline sampled into a continuous strip so the mirrored sheets feel like pulled ink.
-        for(int i=0;i<6;i++) {
-            double u=i/6.,v=(i+1)/6.;
-            Vec3 p=point(a,b,c,u),q=point(a,b,c,v);
-            double wa=w*(.26+.64*Math.sin(Math.PI*u))*(1-.68*u);
-            double wb=w*(.26+.64*Math.sin(Math.PI*v))*(1-.68*v);
-            m.strokeSection(cell,color,opacity,u,v,p.subtract(n.scale(wa)),p.add(n.scale(wa)),
-                    q.add(n.scale(wb)),q.subtract(n.scale(wb)));
-        }
-    }
-    private static Vec3 point(Vec3 a,Vec3 b,Vec3 c,double t) {
-        double q=1-t;return a.scale(q*q).add(b.scale(2*q*t)).add(c.scale(t*t));
-    }
-    private static void arc(BlackFoxShadowVisual.Mesh m,Vec3 a,Vec3 b,double power,double t,long seed,int id,int color) {
-        if(power<.012)return;
-        long frame=seed^(long)Math.floor(t*.66)*0x9e3779b97f4a7c15L;
-        Vec3 axis=b.subtract(a),base=axis.normalize(),side=base.cross(v(.15,1,.21)).normalize();
-        if(side.lengthSqr()<.01)side=v(0,0,1);
-        Vec3 up=base.cross(side).normalize();
-        int pieces=8;
-        Vec3 prev=a;
-        for(int i=1;i<=pieces;i++){
-            double u=i/(double)pieces;
-            double shiver=axis.length()*.115*Math.sin(Math.PI*u);
-            Vec3 next=a.lerp(b,u).add(side.scale(shiver*(2*grain(frame,id*19+i)-1)))
-                    .add(up.scale(shiver*(2*grain(frame,id*21+i+201)-1)));
-            wire(m,prev,next,.096,VIOLET,.28*power);
-            wire(m,prev,next,.034,color,.95*power*(1-.34*u));
-            if(i==3 || i==5){
-                Vec3 fork=next.add(base.scale(.65)).add(side.scale(.9*(2*grain(frame,id*32+i)-1)))
-                        .add(up.scale(.31+.65*grain(frame,id+i+551)));
-                wire(m,next,fork,.027,color,power*.48);
-            }
-            prev=next;
-        }
-    }
-    private static void wire(BlackFoxShadowVisual.Mesh m,Vec3 a,Vec3 b,double w,int color,double power) {
-        var axis=b.subtract(a).normalize();
-        for(Vec3 up:new Vec3[]{v(0,1,0),v(1,0,0)}){
-            var n=axis.cross(up).normalize().scale(w);
-            Vec3 l=a.subtract(n),r=a.add(n),s=b.add(n),t=b.subtract(n);
-            m.quad(l.x,l.y,l.z,r.x,r.y,r.z,s.x,s.y,s.z,t.x,t.y,t.z,color,power);
+            double cut=b.cut()*(.37+.63*grain(seed,107+i));
+            double z=.72+2.23*grain(seed,137+i)*(1+b.cut());
+            double top=high*(.54+.30*b.cut()+.53*b.wake());
+            double lean=(grain(seed,98+i)-.5)*3.7;
+            m.stroke(1,INK,.84*cut+.43*b.wake(),x-span,.22,z,x+span*.66,.18,z+2.5,
+                    x+lean+span*.85,top,z+3.7,x+lean-span*.58,top*.83,z+.18);
+            m.stroke(2,DUSK,.61*cut+.62*b.wake(),x-span*.87,.35,z,
+                    x+span*.45,.64,z+1.6,x+lean+1.62,top,z+2.2,x+lean-1.91,top*.80,z-.06);
+            m.stroke(3,SHEEN,.39*cut+.36*b.wake(),x-span*.58,.41,z,
+                    x+span*.18,.38,z+.86,x+lean+.92,top*1.02,z+1.34,x+lean-.95,top*.88,z+.24);
         }
     }
     private static Vec3 v(double x,double y,double z) {return new Vec3(x,y,z);}

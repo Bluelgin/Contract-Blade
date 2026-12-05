@@ -6,6 +6,17 @@ in vec2 uv;
 in vec4 ink;
 out vec4 fragColor;
 void main() {
+    if(uv.y>=96.) {
+        vec2 q=vec2(uv.x,uv.y-96.);
+        vec2 rough=texture(Weave,fract(vec2(q.x*.41+Clock*.099,q.y))).rg;
+        float inkGrain=texture(Weave,fract(vec2(q.x*.99+.16*rough.r+Clock*.13,q.y-.09*rough.g))).g;
+        float wet=smoothstep(.29,.78,inkGrain*.70+rough.r*.3);
+        float fade=smoothstep(0.,.14,q.x)*(1.-smoothstep(.88,1.,q.x));
+        float lighting=pow(max(0.,.5+.5*cos((q.y-.27)*6.2831853)),4.);
+        vec3 pigment=ink.rgb*(.62+.47*wet)+vec3(.072,.036,.085)*wet*lighting;
+        fragColor=vec4(pigment,ink.a*fade*(.59+.41*wet));
+        return;
+    }
     // Brush sheet UVs have a disjoint address space from the original repeating world weave.
     if(uv.y>=64.) {
         float cell=floor((uv.y-64.)*.5);

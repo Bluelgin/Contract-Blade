@@ -61,8 +61,8 @@ final class BlackFoxShadowLens {
             shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
             if(mind.mark()>.002f) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
             shader.safeGetUniform("Collapse").set(collapse.brace(),collapse.cut(),collapse.wake(),collapse.age());
-            shader.safeGetUniform("Possession").set(possession==null?0:possession.admit(),
-                    possession==null?0:possession.reject(),possession==null?0:possession.forced());
+            shader.safeGetUniform("Possession").set(possession==null?0:possession.draw(),
+                    possession==null?0:possession.intake(),possession==null?0:possession.settle());
             shader.safeGetUniform("TideOrigin").set((float)tideOrigin.x,(float)tideOrigin.y,(float)tideOrigin.z);
             shader.safeGetUniform("BodyAt").set((float)body.x,(float)body.y,(float)body.z);
             shader.safeGetUniform("BodyRight").set((float)Math.cos(bodyYaw),(float)Math.sin(bodyYaw));

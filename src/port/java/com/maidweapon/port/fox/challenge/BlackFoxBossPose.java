@@ -110,9 +110,9 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
             }
             case UNBOUND -> {
                 var b=BlackFoxPossessionBeat.at(t);
-                pull=.54*b.admit()+.88*b.reject()+.74*b.forced();
-                spread=.4*b.admit()+1.24*b.reject()+1.41*b.forced()+.23*b.charge();
-                twist=.43*b.admit()-.79*b.reject()+.61*b.forced();
+                pull=.22*b.draw()+.41*b.intake()+.23*b.settle();
+                spread=.27*b.draw()+.52*b.intake()+.30*b.charge();
+                twist=.23*b.draw()+.35*b.settle();
             }
             case TETHER -> { pull=.54+.21*ramp(4,20,t); spread=.36; twist=-.40; }
             case RELEASE -> { spread=.32*(1-ramp(9,43,t)); pull=.52*(1-ramp(5,50,t)); }
@@ -122,14 +122,11 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
         if (p!=BlackFoxShadowPattern.IDLE) {
             motion(bones,"UpperBody",-.26*pull,twist*.30,twist*.12);
             motion(bones,"LeftArm",-.99*pull,twist*.17,-.18-.79*pull);
-            double throwOff=p==BlackFoxShadowPattern.UNBOUND ? BlackFoxPossessionBeat.at(t).reject() : 0;
-            motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,
-                    twist*.54-.73*throwOff,.12+.62*pull+.66*throwOff);
+            motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,twist*.54,.12+.62*pull);
             motion(bones,"LeftForeArm",-.46*pull,0,.62*pull);
             motion(bones,"RightForeArm",-.72*pull,0,-.46*pull);
             double nod=p==BlackFoxShadowPattern.UNBOUND
-                    ? .40*ramp(20,35,t)-.59*ramp(41,46,t)+.33*ramp(49,56,t)
-                      -.76*ramp(65,68,t)+.50*ramp(73,88,t)
+                    ? .36*ramp(22,41,t)-.59*ramp(47,62,t)+.21*ramp(69,87,t)
                     : p==BlackFoxShadowPattern.TETHER?.28*ramp(3,16,t)
                     : p==BlackFoxShadowPattern.RELEASE?.23*(1-ramp(19,42,t)):0;
             motion(bones,"Head",.14*pull+nod,twist*-.33,.06*breath*pull);

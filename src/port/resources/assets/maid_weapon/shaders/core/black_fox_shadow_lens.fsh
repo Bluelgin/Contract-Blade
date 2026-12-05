@@ -367,9 +367,11 @@ void main(){
     if(Possession.y+Possession.z>.002 && depth<.999997) {
         vec3 p=ray*limit-TideOrigin;
         float distance=length(p.xz)+max(0.,p.y)*.66;
-        float power=Possession.y*.46+Possession.z;
-        float light=power*(1.-smoothstep(1.5,15.,distance));
-        color=color*(1.+.42*light)+vec3(.11,.039,.24)*light;
+        float power=Possession.y*.58+Possession.z*.26;
+        float light=power*(1.-smoothstep(1.5,11.,distance));
+        vec2 ash=texture(Weave,fract(p.xz*.092+BasinSeed+vec2(.04*p.y))).rg;
+        // Dense wet shadow under the flow, with violet color only in its grain.
+        color=mix(color,color*vec3(.58,.47,.79)+vec3(.043,.019,.071)*ash.g,light*.72);
     }
 
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.

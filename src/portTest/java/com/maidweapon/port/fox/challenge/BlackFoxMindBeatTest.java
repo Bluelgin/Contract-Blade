@@ -3,15 +3,13 @@ package com.maidweapon.port.fox.challenge;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
-import static com.maidweapon.port.fox.challenge.BlackFoxPossessionBeat.FORCE;
 
 class BlackFoxMindBeatTest {
-    @Test void theMarkIsInTheHostAndDimsWhenSheTakesControl() {
+    @Test void theMarkFormsAsTheInwardTideSettlesThenDimsAfterMaw() {
         assertEquals(0,BlackFoxMindBeat.at(IDLE,53,false).mark());
-        assertTrue(BlackFoxMindBeat.at(UNBOUND,32,true).mark()>0);
-        assertEquals(0,BlackFoxMindBeat.at(UNBOUND,60,true).mark());
-        assertTrue(BlackFoxMindBeat.at(UNBOUND,FORCE,true).mark()>.5f);
-        assertEquals(BlackFoxMindBeat.at(IDLE,0,true),BlackFoxMindBeat.at(UNBOUND,105,true));
+        assertEquals(0,BlackFoxMindBeat.at(UNBOUND,29,true).mark());
+        assertTrue(BlackFoxMindBeat.at(UNBOUND,60,true).mark()>.7);
+        assertEquals(BlackFoxMindBeat.at(IDLE,0,true),BlackFoxMindBeat.at(UNBOUND,UNBOUND.length-1,true));
         assertTrue(BlackFoxMindBeat.at(MAW,MAW.impact+19,true).mark()<.4f);
     }
     @Test void theHostIsCleanBeforeTheSpaceReturns() {

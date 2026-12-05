@@ -82,7 +82,7 @@ public final class BlackFoxShadowVisual {
         var plane=fox.shadowCenter().add(-Math.sin(yaw)*ahead,0,Math.cos(yaw)*ahead).subtract(eye);
         var local=eye.subtract(Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0));
         float fog=stage==MAW ? (float)(.67+.5*smooth(2,40,age)*(1-smooth(60,100,age))) :
-            stage==UNBOUND ? (float)(.48+.29*smooth(22,37,age)+.34*smooth(66,78,age)) :
+            stage==UNBOUND ? (float)(.47+.25*smooth(23,40,age)+.33*smooth(49,67,age)) :
             stage==RELEASE ? (float)(.58-.41*smooth(4,80,age)) : fox.shadowUnbound()?.74f:.47f;
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long impulse=cast(basin,fox.shadowStartedAt());
@@ -145,7 +145,7 @@ public final class BlackFoxShadowVisual {
             if(tether.isPresent()) drawTether(b,eye,actual,tether.get().getPosition(partial),t);
             return;
         }
-        double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.22+.38*smooth(39,59,t):
+        double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.18+.34*smooth(40,64,t):
                 p.attacks()? .19+.46*smooth(0,p.impact,t):.19;
         if(p.attacks() && t>p.impact) pulse*=1-.75*smooth(p.impact,p.length,t);
         if(!fox.shadowUnbound()) tails(body,t,pulse,false);
@@ -395,6 +395,16 @@ public final class BlackFoxShadowVisual {
             strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,1,0,xxxx,yyyy,zzzz,rgb,a);
+        }
+        void softMatter(int color,double alpha,double u,double v,double a,double b,
+                        Vec3 p,Vec3 q,Vec3 r,Vec3 s) {
+            pigmentVertex(p,u,a,color,alpha); pigmentVertex(q,u,b,color,alpha); pigmentVertex(r,v,b,color,alpha);
+            pigmentVertex(p,u,a,color,alpha); pigmentVertex(r,v,b,color,alpha); pigmentVertex(s,v,a,color,alpha);
+        }
+        void pigmentVertex(Vec3 v,double u,double angular,int color,double a) {
+            Vec3 p=point(v.x,v.y,v.z);
+            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)u,96+(float)angular)
+                    .setColor(color>>16&255,color>>8&255,color&255,(int)(Math.clamp(a,0,1)*255));
         }
         void strokeSection(int cell,int color,double a,double u,double v,Vec3 p,Vec3 q,Vec3 r,Vec3 s) {
             strokeVertex(cell,u,0,p.x,p.y,p.z,color,a); strokeVertex(cell,u,1,q.x,q.y,q.z,color,a);
