@@ -3,6 +3,8 @@ package com.maidweapon.port.fox.challenge;
 /** Layer tracks for the original painted ink drawing. No combat or collision code uses these. */
 record BlackFoxImpactRig(Part head,Part ears,Part tail,float eye,float contrast,float tailReveal) {
     record Part(float forward,float lateral,float height,float width,float span,float roll,float opacity) { }
+    record BrushFlow(float gather,float snap,float wake) { }
+    private static final BrushFlow STILL=new BrushFlow(0,0,0);
     private static final Part NONE_PART=new Part(0,0,0,1,1,0,0);
     private static final BlackFoxImpactRig NONE=new BlackFoxImpactRig(NONE_PART,NONE_PART,NONE_PART,0,0,0);
     private static final Part HOLD=new Part(-2.1f,-4.1f,7f,30,17,-.105f,.73f);
@@ -52,6 +54,18 @@ record BlackFoxImpactRig(Part head,Part ears,Part tail,float eye,float contrast,
                 .73f*(1-ease(23,42,t)));
         return new BlackFoxImpactRig(face,ear,tail,eye,root.contrast(),1-ease(23,43,t));
     }
+    /** Three overlapping drawing exposures relative to impact, not three hits. */
+    static BrushFlow brush(BlackFoxShadowPattern pattern,float age) {
+        if(pattern!=BlackFoxShadowPattern.MAW) return STILL;
+        float t=age-BlackFoxShadowPattern.MAW.impact;
+        if(t<=-24 || t>=43) return STILL;
+        float gather=ease(-24,-13,t)*(1-ease(-7,-2,t));
+        // Just the short piece of torn paper crosses the cut; the wider dry wash arrives later.
+        float snap=t<0 ? 0 : 1-ease(.8f,5.4f,t);
+        float wake=ease(2.5f,12,t)*(1-ease(23,43,t));
+        return new BrushFlow(gather,snap,wake);
+    }
+
     private static Part part(BlackFoxImpactPose a) {
         return new Part(a.forward(),a.lateral(),a.height(),a.width(),a.spanY(),a.roll(),a.opacity());
     }

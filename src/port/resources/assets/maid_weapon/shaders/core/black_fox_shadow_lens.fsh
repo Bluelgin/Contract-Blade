@@ -13,6 +13,7 @@ uniform vec4 EarPose;
 uniform vec3 TailAnchor;
 uniform vec4 TailPose;
 uniform float TailReveal;
+uniform vec3 BrushFlow;
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
 uniform vec3 Normal;
@@ -104,6 +105,37 @@ vec3 rigMask(vec2 q) {
     float muzzle=smoothstep(.43,.61,q.y+.13*(q.x-.70));
     return vec3(body*muzzle,body*(1.-muzzle),1.-body);
 }
+// Two uneven brush marks on the hanging tail plane. Using the same weave as the arena
+// leaves broken, fibrous edges rather than new sprites, a radial ring or a full-screen flash.
+vec3 brushWake(vec3 scene,vec2 q) {
+    float action=max(BrushFlow.x,max(BrushFlow.y,BrushFlow.z));
+    if(action<.002 || q.x<-.25 || q.x>1.05 || q.y<-.2 || q.y>1.08) return scene;
+    float recede=smoothstep(3.,36.,Beat);
+    float intake=smoothstep(-24.,-5.,Beat);
+    vec2 grain=texture(Weave,fract(q*vec2(1.23,1.92)+ImpulseSeed+
+                       vec2(.35*intake-.34*recede,.18*recede))).rg;
+    float x=q.x;
+    float fork=sin((x+.05)*5.5+ImpulseSeed.x)*.106+grain.r*.065;
+    float y0=.66-.25*x+fork+.105*recede-.15*(1.-intake)*BrushFlow.x;
+    float y1=.36+.22*x*x-fork*.68-.12*recede;
+    float tear=sin(x*15.+grain.g*4.)*.018;
+    float d0=abs(q.y-y0-tear);
+    float d1=abs(q.y-y1+tear*.61);
+    float reach=smoothstep(-.19,.29,x)*(1.-smoothstep(.50,.96,x));
+    float holes=smoothstep(.23,.72,grain.g*.72+grain.r*.28);
+    float pull=BrushFlow.x*(.68+.32*sin(x*13.-intake*6.+grain.r*2.));
+    float dry=BrushFlow.z*(.46+.54*holes);
+    float swell=(.062+.10*dry)*(.69+.31*grain.r);
+    float wash=reach*((1.-smoothstep(.023,swell,d0))*(pull*.43+dry*.72)
+                     +(1.-smoothstep(.014,swell*.55,d1))*dry*.49);
+    // The rust-colored core stays narrow and brief; it breaks into irregular fibers behind the muzzle.
+    float fiber=(1.-smoothstep(.004,.021+grain.r*.013,d0))*holes*reach;
+    float splinter=(1.-smoothstep(.003,.011+grain.r*.009,d1))*holes*reach;
+    float raw=BrushFlow.y*(.72*fiber+.28*splinter)+dry*(.25*fiber+.37*splinter)+pull*.13*fiber;
+    vec3 ink=mix(vec3(.038,.025,.068),vec3(.28,.126,.24),holes);
+    scene=mix(scene,ink,min(.55,wash));
+    return scene+vec3(.51,.24,.157)*raw*(.56+.44*Distortion);
+}
 vec3 stampInk(vec3 scene,vec3 ray,float limit) {
     if(max(InkPose.z,max(EarPose.z,TailPose.z))<.001)return scene;
     float toward=dot(ray,Normal);
@@ -127,6 +159,7 @@ vec3 stampInk(vec3 scene,vec3 ray,float limit) {
         t+=(noise-.5)*vec2(.074,.053)*freely;
     }
 
+    if(projected(t)) scene=brushWake(scene,t);
     vec4 head=dryBrush(h);
     vec4 ears=dryBrush(e);
     vec4 tail=dryBrush(t);
@@ -135,7 +168,9 @@ vec3 stampInk(vec3 scene,vec3 ray,float limit) {
     // Reveal travels toward the face first; after impact the remaining wash retracts in the same direction.
     float irregular=texture(Weave,fract(t*vec2(2.1,1.2)+ImpulseSeed)).r;
     float tailEdge=TailReveal*.73 + .075*(irregular-.5);
-    float tailA=tail.a*rigMask(t).z*TailPose.z*(1.-smoothstep(tailEdge-.09,tailEdge+.04,t.x));
+    // Dry from the front inward with ragged lengthwise fibers instead of a straight alpha wipe.
+    float dryGrain=(1.-smoothstep(.20,.61,irregular))*.086*BrushFlow.z;
+    float tailA=tail.a*rigMask(t).z*TailPose.z*(1.-smoothstep(tailEdge-.10,tailEdge+.05,t.x+dryGrain));
     float total=headA+earA+tailA;
     if(total<.001)return scene;
 

@@ -30,4 +30,18 @@ class BlackFoxImpactRigTest {
         assertFalse(at(43).visible());
         assertFalse(BlackFoxImpactRig.at(FOLD,FOLD.impact).visible());
     }
+    @Test void gatheringFallsQuietBeforeTheCutAndTheDryWakeOutlastsTheFace() {
+        var gather=BlackFoxImpactRig.brush(MAW,MAW.impact-14);
+        assertTrue(gather.gather()>.9f);
+        assertEquals(0,gather.snap());
+        assertEquals(0,gather.wake());
+        var still=BlackFoxImpactRig.brush(MAW,MAW.impact-1);
+        assertEquals(0,still.gather()+still.snap()+still.wake());
+        var cut=BlackFoxImpactRig.brush(MAW,MAW.impact);
+        assertEquals(1,cut.snap());
+        assertEquals(0,cut.wake());
+        assertTrue(BlackFoxImpactRig.brush(MAW,MAW.impact+32).wake()>.5f);
+        assertEquals(0,BlackFoxImpactRig.brush(MAW,MAW.impact+43).wake());
+        assertEquals(0,BlackFoxImpactRig.brush(FOLD,FOLD.impact).snap());
+    }
 }

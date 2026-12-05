@@ -63,7 +63,7 @@ public final class BlackFoxShadowVisual {
         float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,inkOrigin,handed);
+                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),inkOrigin,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
