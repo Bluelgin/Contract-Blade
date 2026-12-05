@@ -11,7 +11,8 @@
     "FoxIngredientProtectionMixin",
     "BlackNativeTargetsMixin",
     "BlackNativeGuardMixin",
-    "BlackNativeProjectileTraceMixin"
+    "BlackNativeProjectileTraceMixin",
+    "NativePlayerSaveInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

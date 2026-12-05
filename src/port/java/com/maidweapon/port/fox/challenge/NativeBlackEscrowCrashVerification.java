@@ -98,7 +98,8 @@ final class NativeBlackEscrowCrashVerification {
         }
         if (boundary.equals(stage)) halt(boundary);
         if (("intent-replace".equals(boundary) && "intent-write-failure".equals(stage))
-                || ("receipt-replace".equals(boundary) && "receipt-write-failure".equals(stage))) {
+                || ("receipt-replace".equals(boundary) && "receipt-write-failure".equals(stage))
+                || ("claim-receipt-replace".equals(boundary) && "claim-receipt-write-failure".equals(stage))) {
             throw new UncheckedIOException(new IOException("Injected Black Fox journal replacement failure"));
         }
     }
@@ -173,7 +174,7 @@ final class NativeBlackEscrowCrashVerification {
         DurableNbtFile.replace(file, tag, 2L * 1024 * 1024, () -> { });
     }
 
-    private static void halt(String stage) {
+    static void halt(String stage) {
         System.out.println("NATIVE_BLACK_ESCROW_CRASH_HALT " + stage);
         System.out.flush();
         Runtime.getRuntime().halt(86);

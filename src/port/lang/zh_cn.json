@@ -34,5 +34,7 @@
   "maid_weapon.native.channel.page": "%s / %s",
   "maid_weapon.fox.offering.unavailable": "暂时无法建立神社契约，已保留供奉资格。",
   "item.maid_weapon.white_fox_seal": "白狐魂符",
-  "maid_weapon.native.fox.seal.tip": "仅可在契约缔结台迁居，无法直接显现。"
+  "maid_weapon.native.fox.seal.tip": "仅可在契约缔结台迁居，无法直接显现。",
+  "maid_weapon.fox.black.claim.collect": "已取回原刀，解锁「终式·封界剑核」试验招式。",
+  "maid_weapon.fox.black.claim.slot": "请腾出一个背包格，并放下光标上的物品。原刀仍留在刀架。"
 }

@@ -196,6 +196,8 @@ if CRASH:
         "intent-write-failure", "receipt-write-failure", "unknown-marker", "returned-marker-rollback",
         "victory-replace", "victory-intent-durable", "victory-capture-intent", "victory-ledger-durable",
         "victory-contract-durable", "victory-stand-durable", "victory-receipt-durable",
+        "claim-replace", "claim-intent-durable", "claim-stand-mutated", "claim-stand-durable",
+        "claim-player-mutated", "claim-player-durable", "claim-receipt-durable", "claim-receipt-write-failure",
     )
     selection = os.environ.get("CONTRACT_PORT_ESCROW_STAGES")
     if selection is not None:
@@ -210,6 +212,8 @@ if CRASH:
         configure_world(WORLD)
         boot_and_verify("contractportverifyshrine", {"NATIVE_BLACK_ESCROW_CRASH_HALT " + stage}, crash_stage=stage)
         markers = {"NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS " + stage}
+        if stage.startswith("claim-"):
+            markers.add("NATIVE_BLACK_PICKUP_PASS " + stage)
         if stage == "victory-receipt-durable":
             markers.add("NATIVE_BLACK_SWORD_ART_PASS")
         if stage in ("unknown-marker", "returned-marker-rollback"):

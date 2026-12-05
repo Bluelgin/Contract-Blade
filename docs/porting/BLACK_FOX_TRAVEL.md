@@ -98,3 +98,30 @@ CONTRACT_PORT_ESCROW_CRASH=1 CONTRACT_PORT_ESCROW_STAGES=victory-replace,victory
 `victory-replace` 预期返还未认主原刀，且无黑狐契约。其余阶段预期通过同一份胜利凭据恢复原刀认主，并在下一次重启验证相同身份、原组件、异主拒绝、日志收据及禁止复领奖。使用 `NATIVE_BLACK_VICTORY_CORE_PASS`、`NATIVE_BLACK_VICTORY_OWNER_PASS` 和 `PORT_NATIVE_ESCROW_CRASH_MATRIX_PASS` 核查日志。
 
 本地 Java 21 构建与 64 项单测已通过。胜利矩阵通过了 7 次真实服务器退出（退出码 86）、7 次恢复和 7 次再启动。独立读取每个世界的实体区块、托管票据和原生契约账本，确认只有一把原组件完整的原刀。胜利提交前中断没有认主记录，其余六例均只有同一玩家的一份 STORED 黑狐契约，实体快照与转移日志一致。
+
+## Original blade player claim (trial only)
+
+Eligible victory stands remain protected from vanilla pickup. An empty inventory
+slot and the original owner are required to start the dedicated-server handoff.
+The existing custody journal writes a claim intent with the selected slot.
+The server confirms the exact stand is empty in the entity region before
+publishing the unlocked original to inventory, calls the native player save,
+then forces and reads back the player file before committing delivery. The
+existing contract receipt and native channel ledger continue to own ability
+permission. A pending claim cannot authorize SA or companion functions.
+
+A reconnect or owner interaction can resume the same journal with the existing
+stand and exact player inventory. If a file changed unexpectedly, a slot is
+occupied, or evidence suggests both files contain the original, stop rather
+than overwrite or supply another blade. Full inventory rejects before any
+source mutation. Neighboring items remain untouched. A completed receipt
+cannot be replayed; stale original stand images remain protected. New claims
+require the experimental setting, and single-player/integrated servers are
+not opened by this change.
+
+The fault fixture exercises the native player data file with FakePlayer, real
+process halts and subsequent boots. It does not substitute for connected
+client interaction, GUI synchronization, interrupted login/timeouts with real
+players, modded inventory adapters, or a physical-power-loss guarantee.
+The full black-fox Slash Art (Combo B and its high mastery mechanics) and
+normal release gates are still open.

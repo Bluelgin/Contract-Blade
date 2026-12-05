@@ -37,5 +37,7 @@
   "maid_weapon.native.channel.page": "%s / %s",
   "maid_weapon.fox.offering.unavailable": "The shrine contract is unavailable; the reserved offering has been preserved.",
   "item.maid_weapon.white_fox_seal": "White Fox Soul Seal",
-  "maid_weapon.native.fox.seal.tip": "Transfer only at a Contract Binding Table. Cannot manifest directly."
+  "maid_weapon.native.fox.seal.tip": "Transfer only at a Contract Binding Table. Cannot manifest directly.",
+  "maid_weapon.fox.black.claim.collect": "Original blade recovered. Sealed Sword Core trial enabled.",
+  "maid_weapon.fox.black.claim.slot": "Free an inventory slot and put down the item on your cursor. Your original blade is still on the stand."
 }

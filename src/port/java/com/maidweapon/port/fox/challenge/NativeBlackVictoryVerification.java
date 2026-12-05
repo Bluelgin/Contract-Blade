@@ -31,8 +31,12 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 
 /** Tests the native final core, escrow and real process recovery. The recognized blade stays on the stand. */
 final class NativeBlackVictoryVerification {
-    static final Set<String> STAGES = Set.of("victory-replace", "victory-intent-durable", "victory-capture-intent",
-            "victory-ledger-durable", "victory-contract-durable", "victory-stand-durable", "victory-receipt-durable");
+    static final Set<String> CLAIM_STAGES = Set.of("claim-replace", "claim-intent-durable", "claim-stand-mutated",
+            "claim-stand-durable", "claim-player-mutated", "claim-player-durable", "claim-receipt-durable", "claim-receipt-write-failure");
+    static final Set<String> STAGES = java.util.stream.Stream.concat(CLAIM_STAGES.stream(), java.util.stream.Stream.of(
+            "victory-replace", "victory-intent-durable", "victory-capture-intent", "victory-ledger-durable",
+            "victory-contract-durable", "victory-stand-durable", "victory-receipt-durable"))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     private NativeBlackVictoryVerification() { }
 
@@ -95,6 +99,28 @@ final class NativeBlackVictoryVerification {
         LogUtils.getLogger().info("NATIVE_BLACK_VICTORY_CORE_PASS: real core, unchanged loss, re-entry, same-tick and foreign rejection");
         BlackFoxEncounters.stop(challenger);
         escrow.settle(server, ownerId);
+        if (CLAIM_STAGES.contains(expected.getString("crash_stage"))) {
+            var recognized = BlackFoxVictoryCapture.carrier(grant,
+                    BlackFoxVictoryCapture.reference(ownerId, grant, operation), original);
+            require(exactBlade(stand, recognized) && !escrow.pickup(stranger, stand, true, true),
+                    "foreign player cannot start claim");
+            for (int slot = 0; slot < 36; slot++)
+                owner.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.STICK, 64));
+            require(!escrow.pickup(owner, stand, true, true) && exactBlade(stand, recognized),
+                    "full inventory leaves the exact original on its stand");
+            owner.getInventory().clearContent();
+            require(!escrow.pickup(owner, stand, true, false) && exactBlade(stand, recognized),
+                    "closed trial blocks a new claim with no changes");
+            owner.getInventory().setItem(1, new ItemStack(net.minecraft.world.item.Items.STICK, 17));
+            boolean claimed = escrow.pickup(owner, stand, true, true);
+            if ("claim-receipt-write-failure".equals(expected.getString("crash_stage"))) {
+                require(!claimed && stand.getItem().isEmpty() && !escrow.playerClaimed(ownerId)
+                        && NativeBlackFoxEscrow.isHomeCarrier(owner.getInventory().getItem(0)),
+                        "a failed receipt replacement must leave the sole confirmed player blade intact");
+                NativeBlackEscrowCrashVerification.halt("claim-receipt-write-failure");
+            }
+            throw new IllegalStateException("Claim crash fixture returned without halting");
+        }
     }
 
     static int recover(ServerLevel level, BladeStandEntity stand, ServerPlayer owner, ServerPlayer stranger,
@@ -106,6 +132,7 @@ final class NativeBlackVictoryVerification {
         var ownerId = owner.getUUID();
         var grant = stand.getUUID();
         var ref = BlackFoxVictoryCapture.reference(ownerId, grant, operation);
+        if (CLAIM_STAGES.contains(stage)) return recoverClaim(owner, stranger, stand, original, expected, fixture);
         boolean won = !"victory-replace".equals(stage);
         boolean replay = expected.getBoolean("settled");
         require(!escrow.retry(server, stranger.getUUID()), "foreign restart request");
@@ -178,6 +205,53 @@ final class NativeBlackVictoryVerification {
         LogUtils.getLogger().info(replay ? "NATIVE_BLACK_ESCROW_CRASH_REPLAY_PASS {}"
                 : "NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS {}", stage);
         if (won) LogUtils.getLogger().info("NATIVE_BLACK_VICTORY_OWNER_PASS {}: exact blade and stable native owner, SA unchanged", stage);
+        return 1;
+    }
+
+    private static int recoverClaim(ServerPlayer owner, ServerPlayer stranger, BladeStandEntity stand, ItemStack source,
+                                    CompoundTag expected, Path fixture) throws IOException {
+        var server = owner.getServer();
+        var escrow = NativeBlackFoxEscrow.get(server);
+        var op = expected.getUUID("victory_operation");
+        var ref = BlackFoxVictoryCapture.reference(owner.getUUID(), stand.getUUID(), op);
+        var recognized = BlackFoxVictoryCapture.carrier(stand.getUUID(), ref, source);
+        var delivery = recognized.copy();
+        mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(delivery).orElseThrow()
+                .setSlashArtsKey(com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth.ABILITY);
+        var stage = expected.getString("crash_stage");
+        boolean replay = expected.getBoolean("settled");
+        boolean complete = escrow.playerClaimed(owner.getUUID());
+        boolean beforeIntent = stage.equals("claim-replace");
+        var data = NbtIo.readCompressed(BlackFoxPlayerCheckpoint.file(owner), NbtAccounter.create(BlackFoxPlayerCheckpoint.MAX_BYTES));
+        owner.load(data); // Disposable FakePlayer simulates vanilla reading this native file after restart.
+        boolean hadBlade = ItemStack.isSameItemSameComponents(owner.getInventory().getItem(0), delivery);
+        require(complete == (replay || stage.equals("claim-receipt-durable")), "exact persisted claim state");
+        require(hadBlade == (complete || stage.equals("claim-player-durable") || stage.equals("claim-receipt-write-failure")), "native player save at the boundary");
+        require(!escrow.pickup(stranger, stand, true, true), "foreign restart cannot claim");
+        if (!complete) {
+            if (beforeIntent) require(exactBlade(stand, recognized), "undurable intent leaves the blade at the original stand");
+            if (!beforeIntent) require(!NativeBlackFoxEscrow.permitsCarrier(server, owner.getUUID(), delivery),
+                    "pending delivery is not authorized as a usable carrier");
+            require(escrow.pickup(owner, stand, true, beforeIntent), "exact owner resumes a proven handoff after reboot");
+        }
+        require(escrow.playerClaimed(owner.getUUID()) && stand.getItem().isEmpty()
+                && !escrow.pickup(owner, stand, true, true), "committed claim never grants a second original");
+        require(owner.getInventory().getItem(0).getCount() == 1
+                && ItemStack.isSameItemSameComponents(owner.getInventory().getItem(0), delivery)
+                && owner.getInventory().getItem(1).is(net.minecraft.world.item.Items.STICK)
+                && owner.getInventory().getItem(1).getCount() == 17
+                && ref.equals(NativeChannelService.selected(server, owner.getUUID(), owner.getInventory().getItem(0))),
+                "unlocked original, sole native authority, adjacent inventory untouched");
+        int count = 0;
+        for (int i = 0; i < owner.getInventory().getContainerSize(); i++) if (NativeBlackFoxEscrow.isHomeCarrier(owner.getInventory().getItem(i))) count++;
+        require(count == 1, "exactly one delivered original in native inventory");
+        var claim = receipt(fixture, op).getCompound("claim");
+        require(claim.getBoolean("delivered") && claim.getInt("slot") == 0, "terminal disk receipt");
+        expected.putBoolean("settled", true);
+        NativeBlackEscrowCrashVerification.saveFixture(fixture, expected);
+        LogUtils.getLogger().info(replay ? "NATIVE_BLACK_ESCROW_CRASH_REPLAY_PASS {}"
+                : "NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS {}", stage);
+        LogUtils.getLogger().info("NATIVE_BLACK_PICKUP_PASS {}: exact native owner inventory, SA unlock, foreign/full/replay denied",stage);
         return 1;
     }
 

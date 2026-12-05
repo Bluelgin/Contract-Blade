@@ -38,17 +38,27 @@ public final class NativeBlackFoxEscrow {
     private static final Map<MinecraftServer, NativeBlackFoxEscrow> SERVERS = new WeakHashMap<>();
 
     private record Victory(UUID encounter, UUID core) { }
+    private record Claim(int slot, boolean delivered) {
+        Claim {
+            if (slot < 0 || slot >= 36) throw new IllegalArgumentException("Invalid Black Fox claim slot");
+        }
+    }
 
     private record Ticket(UUID operation, UUID owner, UUID stand, ResourceKey<Level> dimension,
                           BlockPos anchor, UUID previous, ItemStack blade, boolean returned, BlackFoxReturnPoint returnPoint,
-                          Victory victory) {
+                          Victory victory, Claim claim) {
+        Ticket claim(int slot, boolean delivered) {
+            if (!returned || victory == null) throw new IllegalStateException("Black Fox victory has no settled stand");
+            return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, true, returnPoint,
+                    victory, new Claim(slot, delivered));
+        }
         Ticket receipt() {
-            return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, true, returnPoint, victory);
+            return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, true, returnPoint, victory, claim);
         }
 
         Ticket won(UUID encounter, UUID core) {
             return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, false, returnPoint,
-                    new Victory(encounter, core));
+                    new Victory(encounter, core), null);
         }
 
         boolean locks(ItemFrame frame) {
@@ -98,8 +108,8 @@ public final class NativeBlackFoxEscrow {
         }
         CompoundTag data = stand.getPersistentData();
         if (newest == null) return data.contains(STAND_MARKER);
-        return !newest.returned || !newest.identifies(stand)
-                || !newest.operation.equals(marker(stand));
+        return !newest.returned || !newest.identifies(stand) || !newest.operation.equals(marker(stand))
+                || newest.claim != null && (!newest.claim.delivered || newest.stand.equals(stand.getItem().get(PortDataTypes.BLACK_FOX_HOME.get())));
     }
 
     public static boolean protectedStand(ItemFrame stand) {
@@ -138,6 +148,7 @@ public final class NativeBlackFoxEscrow {
             if (!ticket.returned || ticket.victory == null || !ticket.stand.equals(home) || !ticket.owner.equals(owner)) {
                 continue;
             }
+            if (ticket.claim != null && !ticket.claim.delivered) return false;
             var expected = BlackFoxVictoryCapture.reference(owner, home, ticket.operation);
             var ref = black.reference();
             return expected.maid().equals(ref.maid()) && expected.owner().equals(ref.owner())
@@ -184,7 +195,7 @@ public final class NativeBlackFoxEscrow {
                         .cell(player.getUUID()))))) return false;
         var server = player.getServer();
         var ticket = new Ticket(UUID.randomUUID(), player.getUUID(), stand.getUUID(), stand.level().dimension(),
-                stand.getPos().immutable(), marker(stand), stand.getItem().copy(), false, point, null);
+                stand.getPos().immutable(), marker(stand), stand.getItem().copy(), false, point, null, null);
         inFlight.put(ticket.owner, ticket);
         try {
             if (!checkpoint(stand)) return false;
@@ -301,19 +312,153 @@ public final class NativeBlackFoxEscrow {
 
     public static void retryOnLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (NativeSlashBladeSupport.loaded() && event.getEntity() instanceof ServerPlayer player) {
-            get(player.getServer()).retry(player.getServer(), player.getUUID());
+            var escrow = get(player.getServer());
+            escrow.retry(player.getServer(), player.getUUID());
+            var claim = escrow.claimForOwner(player.getUUID());
+            if (claim != null && claim.claim != null && !claim.claim.delivered
+                    && player.serverLevel().getEntity(claim.stand) instanceof ItemFrame stand) {
+                escrow.pickup(player, stand, false, false);
+            }
         }
     }
 
     public static void interact(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof ItemFrame stand)
                 || !protectedStand(stand)) return;
-        // Hold recognized blades on the original stand until the owner pickup handoff is verified.
+        // Never allow vanilla to bypass a recognized-blade or unfinished transaction.
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.FAIL);
         var escrow = get(player.getServer());
         Ticket ticket = escrow.pendingTicket(player.getUUID());
-        if (ticket != null && ticket.identifies(stand)) escrow.retry(player.getServer(), player.getUUID());
+        if (ticket != null && ticket.identifies(stand)) {
+            escrow.retry(player.getServer(), player.getUUID());
+        } else if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
+            boolean trial = BlackFoxChallengeLifecycle.experimental();
+            if (escrow.pickup(player, stand, false, trial)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "maid_weapon.fox.black.claim.collect"), true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            } else if (trial && (player.getInventory().getFreeSlot() < 0 || !player.containerMenu.getCarried().isEmpty())) {
+                var ownerReceipt = escrow.claimForOwner(player.getUUID());
+                if (ownerReceipt != null && ownerReceipt.claim == null && ownerReceipt.identifies(stand)
+                        && ownerReceipt.operation.equals(marker(stand))) {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                            "maid_weapon.fox.black.claim.slot"), true);
+                }
+            }
+        }
+    }
+
+    private Ticket claimForOwner(UUID owner) {
+        return records.values().stream().filter(t -> t.returned && t.victory != null && t.owner.equals(owner))
+                .findFirst().orElse(null);
+    }
+
+    /** Experimental pickup. Commit intent before moving the only copy, then confirm both files. */
+    boolean pickup(ServerPlayer player, ItemFrame stand, boolean fixture, boolean canStart) {
+        var server = player.getServer();
+        var owner = player.getUUID();
+        var ticket = claimForOwner(owner);
+        if (ticket == null || invalid || inFlight.containsKey(owner) || !ticket.identifies(stand)
+                || !ticket.operation.equals(marker(stand)) || stand.isRemoved() || stand.level() != player.level()
+                || !NativeSlashBladeSupport.isStand(stand) || !server.isDedicatedServer()
+                || ticket.claim != null && ticket.claim.delivered
+                || !player.isAlive() || player.isSpectator() || player.isCreative()
+                || !fixture && (server.getPlayerList().getPlayer(owner) != player || player.distanceToSqr(stand) > 64)
+                || fixture && !Boolean.getBoolean("contractblade.shrineVerify")) return false;
+        if (!player.containerMenu.getCarried().isEmpty()) return false;
+        var ref = BlackFoxVictoryCapture.reference(owner, ticket.stand, ticket.operation);
+        var original = BlackFoxVictoryCapture.carrier(ticket.stand, ref, ticket.blade);
+        var delivery = original.copy();
+        var art = mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(delivery).orElse(null);
+        if (art == null) return false;
+        art.setSlashArtsKey(com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth.ABILITY);
+        boolean originalOnStand = stand.getItem().getCount() == 1
+                && ItemStack.isSameItemSameComponents(stand.getItem(), original);
+        if (!originalOnStand && !stand.getItem().isEmpty()) return false;
+        boolean wrotePlayerSlot = false;
+        boolean playerSaved = false;
+        boolean receiptCommitted = false;
+        int slot = ticket.claim == null ? player.getInventory().getFreeSlot() : ticket.claim.slot;
+        if (slot < 0 || slot >= 36) return false;
+        int present = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            var stack = player.getInventory().getItem(i);
+            if (!ticket.stand.equals(stack.get(PortDataTypes.BLACK_FOX_HOME.get()))) continue;
+            if (i != slot || stack.getCount() != 1 || !ItemStack.isSameItemSameComponents(stack, delivery)) return false;
+            present++;
+        }
+        if (present > 1 || present != 0 && originalOnStand
+                || present == 0 && !player.getInventory().getItem(slot).isEmpty()) return false;
+        if (ticket.claim == null && (!canStart || !originalOnStand || present != 0
+                || !ref.equals(NativeChannelService.selected(server, owner, original)))) return false;
+
+        inFlight.put(owner, ticket);
+        try {
+            if (ticket.claim == null) {
+                BlackFoxPlayerCheckpoint.confirm(player);
+                BlackFoxStandCheckpoint.confirm(stand);
+                ticket = ticket.claim(slot, false);
+                if (!commit(server, ticket, "claim")) return false;
+                NativeBlackEscrowCrashVerification.boundary(server, "claim-intent-durable");
+            }
+            if (originalOnStand) {
+                stand.setItem(ItemStack.EMPTY);
+                NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-mutated");
+            }
+            BlackFoxStandCheckpoint.confirm(stand);
+            NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-durable");
+            if (present == 0) {
+                // Saves can notify other mods. Recheck the slot before writing anything.
+                if (!player.getInventory().getItem(slot).isEmpty()) return false;
+                player.getInventory().setItem(slot, delivery);
+                player.getInventory().setChanged();
+                wrotePlayerSlot = true;
+            }
+            if (!proofOfDelivery(player, stand, ticket, slot, delivery)) throw new IOException("Claim state changed before player save");
+            NativeBlackEscrowCrashVerification.boundary(server, "claim-player-mutated");
+            BlackFoxPlayerCheckpoint.confirm(player);
+            playerSaved = true;
+            if (!proofOfDelivery(player, stand, ticket, slot, delivery)) throw new IOException("Claim state changed during player save");
+            NativeBlackEscrowCrashVerification.boundary(server, "claim-player-durable");
+            if (!commit(server, ticket.claim(slot, true), "claim-receipt")) throw new IOException("Claim receipt not durable");
+            receiptCommitted = true;
+            NativeBlackEscrowCrashVerification.boundary(server, "claim-receipt-durable");
+            player.containerMenu.broadcastChanges();
+            return true;
+        } catch (IOException | RuntimeException blocked) {
+            LogUtils.getLogger().error("Black Fox player claim withheld; original claim evidence retained", blocked);
+            // Once the file is confirmed, leave it intact even if the receipt replacement is uncertain.
+            // Reverting here could delete the sole blade while a delivered receipt is already on disk.
+            if (receiptCommitted) return true;
+            if (!playerSaved && wrotePlayerSlot && player.getInventory().getItem(slot) == delivery) {
+                player.getInventory().setItem(slot, ItemStack.EMPTY);
+                player.getInventory().setChanged();
+            }
+            if (!fixture && player.connection != null) player.connection.disconnect(
+                    net.minecraft.network.chat.Component.translatable("maid_weapon.fox.black.ritual_unavailable"));
+            return false;
+        } finally {
+            inFlight.remove(owner);
+        }
+    }
+
+    private static boolean proofOfDelivery(ServerPlayer player, ItemFrame stand, Ticket ticket, int slot,
+                                           ItemStack delivery) {
+        if (stand.isRemoved() || !stand.getItem().isEmpty() || !ticket.operation.equals(marker(stand))
+                || !player.containerMenu.getCarried().isEmpty()) return false;
+        var current = player.getInventory().getItem(slot);
+        if (current.getCount() != 1 || !ItemStack.isSameItemSameComponents(current, delivery)) return false;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (i != slot && ticket.stand.equals(player.getInventory().getItem(i).get(PortDataTypes.BLACK_FOX_HOME.get())))
+                return false;
+        }
+        return true;
+    }
+
+    boolean playerClaimed(UUID owner) {
+        var ticket = claimForOwner(owner);
+        return ticket != null && ticket.claim != null && ticket.claim.delivered;
     }
 
     private static boolean checkpoint(ItemFrame stand) {
@@ -369,7 +514,10 @@ public final class NativeBlackFoxEscrow {
                     BlockPos.of(data.getLong("anchor")), data.hasUUID("previous") ? data.getUUID("previous") : null,
                     blade, data.getBoolean("returned"), data.contains("return") ?
                             BlackFoxReturnPoint.load((CompoundTag) data.get("return")) : null,
-                    data.contains("victory") ? readVictory(data.getCompound("victory")) : null);
+                    data.contains("victory") ? readVictory(data.getCompound("victory")) : null,
+                    data.contains("claim") ? readClaim(data.getCompound("claim")) : null);
+            if (ticket.claim != null && (!ticket.returned || ticket.victory == null))
+                throw new IllegalArgumentException("Claim without a settled victory");
             if (ticket.returnPoint != null && !ticket.dimension.equals(ticket.returnPoint.dimension())) {
                 throw new IllegalArgumentException("Black Fox return dimension differs from the stand");
             }
@@ -387,6 +535,12 @@ public final class NativeBlackFoxEscrow {
                 throw new IllegalArgumentException("Conflicting Black Fox tickets");
             }
         }
+    }
+
+    private static Claim readClaim(CompoundTag tag) {
+        if (!tag.contains("slot", Tag.TAG_INT) || !tag.contains("delivered", Tag.TAG_BYTE))
+            throw new IllegalArgumentException("Malformed player claim evidence");
+        return new Claim(tag.getInt("slot"), tag.getBoolean("delivered"));
     }
 
     private static Victory readVictory(CompoundTag tag) {
@@ -409,6 +563,12 @@ public final class NativeBlackFoxEscrow {
             victory.putUUID("encounter", ticket.victory.encounter);
             victory.putUUID("core", ticket.victory.core);
             tag.put("victory", victory);
+        }
+        if (ticket.claim != null) {
+            var claim = new CompoundTag();
+            claim.putInt("slot", ticket.claim.slot);
+            claim.putBoolean("delivered", ticket.claim.delivered);
+            tag.put("claim", claim);
         }
         return tag;
     }
