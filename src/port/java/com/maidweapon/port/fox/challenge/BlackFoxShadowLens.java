@@ -35,7 +35,7 @@ final class BlackFoxShadowLens {
                      float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
                      BlackFoxCollapseBeat collapse,BlackFoxHuntMotion hunt,BlackFoxDomainBeat domain,
                      BlackFoxMindBeat mind,Vec3 inkOrigin,Vec3 tideOrigin,Vec3 body,double bodyYaw,
-                     BlackFoxPossessionBeat possession) {
+                     BlackFoxPossessionBeat possession,BlackFoxPossessionBeat.Flood flood) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -63,6 +63,8 @@ final class BlackFoxShadowLens {
             shader.safeGetUniform("Collapse").set(collapse.brace(),collapse.cut(),collapse.wake(),collapse.age());
             shader.safeGetUniform("Possession").set(possession==null?0:possession.draw(),
                     possession==null?0:possession.intake(),possession==null?0:possession.settle());
+            shader.safeGetUniform("Flood").set(flood==null ? 0 : flood.front(),flood==null ? 0 : flood.cover(),
+                    flood==null ? 0 : flood.crest(),flood==null ? 0 : flood.sink());
             shader.safeGetUniform("TideOrigin").set((float)tideOrigin.x,(float)tideOrigin.y,(float)tideOrigin.z);
             shader.safeGetUniform("BodyAt").set((float)body.x,(float)body.y,(float)body.z);
             shader.safeGetUniform("BodyRight").set((float)Math.cos(bodyYaw),(float)Math.sin(bodyYaw));

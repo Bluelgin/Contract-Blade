@@ -11,6 +11,7 @@ uniform float DomainFill;
 uniform vec3 Mind;    // landscape, embedded mark, recovery
 uniform vec4 Collapse; // brace, hard cut, wake, age
 uniform vec3 TideOrigin;
+uniform vec4 Flood; // inward front radius, opacity, crest height, final sink
 uniform vec3 BodyAt;
 uniform vec2 BodyRight;
 uniform vec3 Possession;
@@ -92,7 +93,8 @@ vec2 domainSurface(vec3 viewPos) {
     float seam=smoothstep(.392,.495,max(tile.x,tile.y));
     float rock=clamp((from.y-.30)*1.62,0.,16.);
     float frontier=DomainTide.x-r+min(7.,lobes)-rock+5.3*(detail.g-.52)+1.42*seam;
-    float colorIn=mix(smoothstep(-1.22,1.26,frontier),1.,DomainTide.w);
+    float floodStain=Flood.y*smoothstep(-.52,4.98,r-Flood.x)*.71;
+    float colorIn=mix(max(floodStain,smoothstep(-1.22,1.26,frontier)),1.,DomainTide.w);
     float edge=(1.-smoothstep(.22,1.72,abs(frontier)))*(1.-DomainTide.w);
     return vec2(colorIn,edge*(.33+.67*detail.r)*(.49+.51*seam));
 }
@@ -108,6 +110,18 @@ float domainFog(vec3 viewPos,float density){
     float flank=(1.-smoothstep(1.4,6.4,abs(r-radius)))*
         (1.-smoothstep(.19,2.6,abs(p.y-.54-.36*spiral)))*DomainTide.z;
     return density*(1.-.53*drawIn)+tower*(.59+1.22*spiral)+flank*(.91+1.58*spiral);
+}
+float floodMist(vec3 viewPos) {
+    vec3 p=viewPos-TideOrigin;
+    float r=length(p.xz);
+    if(p.y<-.16 || p.y>5.3 || r>34.)return 0.;
+    float wave=texture(Weave,fract(p.xz*.078+BasinSeed+vec2(Clock*.046,-Clock*.031))).g;
+    float trail=r-Flood.x+2.9*(wave-.52);
+    float bank=smoothstep(-2.55,.17,trail)*(1.-smoothstep(3.1,9.1,trail));
+    float height=.8+1.87*Flood.z+.89*wave;
+    float volume=(1.-smoothstep(.2,height,p.y));
+    float throat=Flood.w*(1.-smoothstep(.74,3.74,r))*(1.-smoothstep(1.9,4.25,p.y));
+    return Flood.y*bank*volume*(.51+1.52*wave)+throat*(.81+.77*wave);
 }
 vec3 paintedSky(vec3 ray,vec3 oldSky) {
     float angle=atan(ray.x,ray.z);
@@ -376,21 +390,24 @@ void main(){
 
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.
     float end=max(0.,limit-3.);
-    if (end>4.0) {
+    float start=Flood.y>.002 ? 1.65 : 4.;
+    if (end>start) {
         float sum=0.;
         float jitter=texture(Weave,fract(ray.xz*.37+vec2(ray.y*.2))).b*.5-.25;
         for(int i=0;i<5;i++) {
-            float dist=4.+(end-4.)*(float(i)+.5+jitter)/5.;
+            float dist=start+(end-start)*(float(i)+.5+jitter)/5.;
             vec3 samplePos=ray*dist;
             float d=veil(CameraLocal+samplePos);
             if(HuntField.x>-19.) d=huntFog(samplePos,d);
             if(DomainTide.y+DomainTide.z>.002) d=domainFog(samplePos,d);
+            if(Flood.y>.002 || Flood.w>.002) d+=floodMist(samplePos);
             sum+=d;
         }
-        float fog=1.-exp(-sum*.2*Fog*.079*(end-4.));
+        float fog=1.-exp(-sum*.2*Fog*.079*(end-start));
         float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock+BasinSeed)).r;
         vec3 vapor=mix(vec3(.19,.215,.282),vec3(.36,.231,.405),purple);
         vapor=mix(vapor,vapor*vec3(.76,.72,1.05),DomainFill*DomainTide.w*.66);
+        vapor=mix(vapor,vapor*vec3(.55,.43,.70),Flood.y*.76);
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }

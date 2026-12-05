@@ -202,6 +202,12 @@
       ]
     },
     {
+      "name": "Flood",
+      "type": "float",
+      "count": 4,
+      "values": [0, 0, 0, 0]
+    },
+    {
       "name": "TideOrigin",
       "type": "float",
       "count": 3,

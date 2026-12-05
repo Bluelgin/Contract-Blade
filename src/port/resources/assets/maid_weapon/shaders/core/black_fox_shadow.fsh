@@ -6,15 +6,21 @@ in vec2 uv;
 in vec4 ink;
 out vec4 fragColor;
 void main() {
-    if(uv.y>=96.) {
-        vec2 q=vec2(uv.x,uv.y-96.);
-        vec2 rough=texture(Weave,fract(vec2(q.x*.41+Clock*.099,q.y))).rg;
-        float inkGrain=texture(Weave,fract(vec2(q.x*.99+.16*rough.r+Clock*.13,q.y-.09*rough.g))).g;
-        float wet=smoothstep(.29,.78,inkGrain*.70+rough.r*.3);
-        float fade=smoothstep(0.,.14,q.x)*(1.-smoothstep(.88,1.,q.x));
-        float lighting=pow(max(0.,.5+.5*cos((q.y-.27)*6.2831853)),4.);
-        vec3 pigment=ink.rgb*(.62+.47*wet)+vec3(.072,.036,.085)*wet*lighting;
-        fragColor=vec4(pigment,ink.a*fade*(.59+.41*wet));
+    if(uv.y>=112.) {
+        vec2 q=vec2(uv.x,uv.y-112.);
+        // Animation runs down the slope, opposite the rising UV coordinate.
+        vec2 flow=texture(Weave,fract(vec2(q.x*7.0-.16*q.y,
+                                              q.y*.93+Clock*.93))).rg;
+        float chop=texture(Weave,fract(vec2(q.x*17.+flow.r*.49,
+                                           q.y*1.67+flow.g*.24+Clock*1.40))).g;
+        float fleck=smoothstep(.29,.78,chop*.68+flow.r*.32);
+        float pocket=smoothstep(.01,.166,q.y)*(1.-smoothstep(.66,.996,q.y));
+        float edge=fleck*(1.-smoothstep(.028,.135,abs(q.y-.397-.12*(flow.g-.5))));
+        float scour=smoothstep(.56,.81,chop)*smoothstep(.91,.98,sin(76.*q.x+8.*flow.g))
+                    *smoothstep(.28,.48,q.y)*(1.-smoothstep(.73,.96,q.y));
+        vec3 fluid=ink.rgb*(.37+.62*fleck)+vec3(.099,.043,.139)*fleck;
+        fluid+=vec3(.24,.142,.34)*(.92*edge+.80*scour);
+        fragColor=vec4(fluid,ink.a*pocket*(.57+.43*fleck));
         return;
     }
     // Brush sheet UVs have a disjoint address space from the original repeating world weave.

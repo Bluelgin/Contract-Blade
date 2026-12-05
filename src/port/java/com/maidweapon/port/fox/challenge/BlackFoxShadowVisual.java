@@ -97,7 +97,8 @@ public final class BlackFoxShadowVisual {
                 : inkOrigin;
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
                 basin,impulse,sky,collapse,hunt,domain,mind,inkOrigin,tideOrigin,placement,
-                Math.toRadians(fox.yBodyRot),stage==UNBOUND ? BlackFoxPossessionBeat.at(age) : null);
+                Math.toRadians(fox.yBodyRot),stage==UNBOUND ? BlackFoxPossessionBeat.at(age) : null,
+                stage==UNBOUND ? BlackFoxPossessionBeat.flood(age) : null);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -396,14 +397,14 @@ public final class BlackFoxShadowVisual {
             strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,1,0,xxxx,yyyy,zzzz,rgb,a);
         }
-        void softMatter(int color,double alpha,double u,double v,double a,double b,
+        void floodSheet(int color,double alpha,double u,double v,double a,double b,
                         Vec3 p,Vec3 q,Vec3 r,Vec3 s) {
-            pigmentVertex(p,u,a,color,alpha); pigmentVertex(q,u,b,color,alpha); pigmentVertex(r,v,b,color,alpha);
-            pigmentVertex(p,u,a,color,alpha); pigmentVertex(r,v,b,color,alpha); pigmentVertex(s,v,a,color,alpha);
+            floodVertex(p,u,a,color,alpha); floodVertex(q,v,a,color,alpha); floodVertex(r,v,b,color,alpha);
+            floodVertex(p,u,a,color,alpha); floodVertex(r,v,b,color,alpha); floodVertex(s,u,b,color,alpha);
         }
-        void pigmentVertex(Vec3 v,double u,double angular,int color,double a) {
+        void floodVertex(Vec3 v,double u,double flow,int color,double a) {
             Vec3 p=point(v.x,v.y,v.z);
-            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)u,96+(float)angular)
+            b.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)u,112+(float)flow)
                     .setColor(color>>16&255,color>>8&255,color&255,(int)(Math.clamp(a,0,1)*255));
         }
         void strokeSection(int cell,int color,double a,double u,double v,Vec3 p,Vec3 q,Vec3 r,Vec3 s) {

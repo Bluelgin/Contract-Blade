@@ -3,31 +3,34 @@ package com.maidweapon.port.fox.challenge;
 import net.minecraft.world.phys.Vec3;
 import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 
-/** Approach, gather, absorb, settle. Each packet moves only toward the host. */
+/** A single arena-scale waterline, then a short unbroken rush into the body. */
 record BlackFoxPossessionBeat(float approach,float draw,float intake,float settle,float charge) {
-    static final int CENTER=24, FORCE=54, END=92;
+    static final int CENTER=24, BREACH=36, FORCE=52, END=86;
     static final double HOVER=.43;
-    record Packet(double tail,double head,double coverage) {}
+    record Flood(float front,float cover,float crest,float sink) {}
 
-    static BlackFoxPossessionBeat at(float t) {
-        float draw=smooth(19,35,t)*(1-smooth(61,78,t));
-        float intake=smooth(37,55,t)*(1-smooth(62,79,t));
-        float settle=smooth(47,63,t)*(1-smooth(70,90,t));
-        return new BlackFoxPossessionBeat(smooth(0,CENTER,t),draw,intake,settle,smooth(32,72,t));
+    static Flood flood(float age) {
+        float rush=Math.clamp((age-BREACH)/(FORCE-BREACH),0,1);
+        // Start moving immediately and accelerate into the center; never sweep outward.
+        float eased=rush*(.68f+.32f*rush);
+        float front=.2f+23f*(1-eased);
+        float cover=smooth(23,34,age)*(1-smooth(FORCE+1,FORCE+10,age));
+        float rise=.68f+.32f*smooth(BREACH,BREACH+4,age);
+        float crest=rise*(1-.58f*smooth(FORCE-4,FORCE+4,age));
+        float sink=smooth(FORCE-5,FORCE+1,age)*(1-smooth(FORCE+4,FORCE+16,age));
+        return new Flood(front,cover,crest,sink);
     }
-    static Packet packet(float time,double start,double travel) {
-        double u=Math.clamp((time-start)/travel,0,1);
-        double head=u*u*(1.41-.41*u);
-        double drain=Math.clamp((time-start-travel)/7,0,1);
-        double tail=Math.max(0,head-(.57-.125*head)*(1-drain));
-        double gain=Math.clamp((time-start)/5,0,1)*(1-drain);
-        return new Packet(tail,head,gain);
+    static BlackFoxPossessionBeat at(float t) {
+        var f=flood(t);
+        float draw=smooth(22,34,t)*(1-smooth(51,69,t));
+        float intake=f.cover()*smooth(BREACH,39,t);
+        return new BlackFoxPossessionBeat(smooth(0,CENTER,t),draw,intake,f.sink(),smooth(41,61,t));
     }
     static Vec3 position(Vec3 from,Vec3 center,float time) {
-        return from.lerp(center,smooth(0,CENTER,time)).add(0,HOVER*smooth(46,68,time),0);
+        return from.lerp(center,smooth(0,CENTER,time)).add(0,HOVER*smooth(FORCE-3,FORCE+9,time),0);
     }
     static float recoil(float age,float distance) {
-        return .19f*pulse(age,CENTER,distance)+.76f*pulse(age,FORCE,distance);
+        return .17f*pulse(age,CENTER,distance)+.88f*pulse(age,FORCE,distance);
     }
     private static float pulse(float age,float impact,float distance) {
         float t=age-impact-Math.clamp(distance*.12f,.12f,5);

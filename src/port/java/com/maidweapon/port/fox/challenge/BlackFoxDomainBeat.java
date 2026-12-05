@@ -11,8 +11,8 @@ record BlackFoxDomainBeat(float reach,float pull,float strike,float settled,floa
                 ? new BlackFoxDomainBeat(0,0,0,1,1-smooth(6,56,age)):CLEAR;
         if(pattern!=UNBOUND)return unbound?OPEN:CLEAR;
         var surge=BlackFoxPossessionBeat.at(age);
-        float reach=-4+16*smooth(22,45,age)+80*smooth(48,79,age);
-        return new BlackFoxDomainBeat(reach,surge.draw()*.83f,surge.intake(),smooth(73,88,age),1);
+        float reach=-4+16*smooth(24,44,age)+80*smooth(49,76,age);
+        return new BlackFoxDomainBeat(reach,surge.draw()*.83f,surge.intake(),smooth(70,84,age),1);
     }
 
     static float smooth(float a,float b,float v) {

@@ -10,7 +10,7 @@ class BlackFoxPossessionBeatTest {
     @Test void thePullOverlapsTheIntakeWithoutAnOutwardReversalOrSilence() {
         assertTrue(at(32).draw()>.6f);
         assertTrue(at(45).draw()>.9f && at(45).intake()>.3f);
-        assertTrue(at(56).intake()>.9f);
+        assertTrue(at(56).intake()>.6f);
         float held=0;
         for(int i=0;i<=END;i++){
             assertTrue(at(i).charge()+.0001>=held);
@@ -21,17 +21,18 @@ class BlackFoxPossessionBeatTest {
         assertEquals(0,recoil(79,7));
         assertFalse(UNBOUND.attacks());
     }
-    @Test void aPacketOnlyMovesInwardAndItsTailDrainsAtTheMouth() {
-        var first=packet(36,30,20);
-        var faster=packet(46,30,20);
-        var touch=packet(50,30,20);
-        var drain=packet(54,30,20);
-        assertTrue(first.head()>first.tail());
-        assertTrue(faster.head()>first.head());
-        assertEquals(1,touch.head());
-        assertEquals(1,drain.head());
-        assertTrue(drain.tail()>touch.tail() && drain.coverage()<touch.coverage());
-        assertEquals(0,packet(57,30,20).coverage());
+    @Test void theWaterlineIsHeldThenClosesToTheBodyInSixteenTicks() {
+        assertEquals(flood(24).front(),flood(BREACH).front());
+        float previous=flood(BREACH).front();
+        for(int t=BREACH+1;t<=FORCE;t++){
+            assertTrue(flood(t).front()<previous);
+            previous=flood(t).front();
+        }
+        assertTrue(flood(BREACH+8).front()<15);
+        assertTrue(flood(FORCE).front()<.3f);
+        assertTrue(flood(FORCE).sink()>.8f && flood(FORCE).cover()>.9f);
+        assertEquals(0,flood(FORCE+11).cover());
+        assertEquals(0,flood(END).sink());
     }
     @Test void escortToCenterThenAReachableHoverWithoutHorizontalDrift() {
         var from=new Vec3(-7,.10,12);
