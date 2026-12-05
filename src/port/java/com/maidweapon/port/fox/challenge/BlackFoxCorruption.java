@@ -211,10 +211,11 @@ public final class BlackFoxCorruption {
         }
     }
     private void broken() {
+        Vec3 knot=core==null ? actor.body().position().add(0,.7,0) : core.position();
         if (core != null) core.discard(); core = null;
         clearHazards(); actions.nativeCombo().stop();
         actor.body().playSound(actor.combat().shadowMode() ? BlackFoxShadowSound.RELEASE.get() : SoundEvents.GLASS_BREAK, 1, .72f);
-        actor.combat().finishDefeat();
+        actor.combat().finishDefeat(knot);
     }
     private void clearHazards() { ranged.clear(); rifts.clear(); }
     public void close() {

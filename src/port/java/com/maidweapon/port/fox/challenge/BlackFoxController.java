@@ -222,10 +222,10 @@ public final class BlackFoxController {
             } else corruption.startUltimate(target);
         }
     }
-    void finishDefeat() {
+    void finishDefeat(Vec3 knot) {
         if (fight.skill() == BlackFoxFight.Skill.DEFEATED) return;
         fight.start(BlackFoxFight.Skill.DEFEATED);
-        if (shadowMode()) shadow().phase(BlackFoxShadowPattern.RELEASE);
+        if (shadowMode()) shadow().release(knot);
         seals.close();
         phaseOne.close();
         corruption.close();
@@ -234,7 +234,10 @@ public final class BlackFoxController {
         var player = player();
         if (player != null) {
             BlackFoxEncounters.markDefeated(actor);
-            player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
+            if(shadowMode()) {
+                for (var member:BlackFoxEncounters.members(actor))
+                    member.sendSystemMessage(Component.translatable("maid_weapon.fox.shadow.purified"));
+            } else player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
         }
         BlackFoxEffects.tell(boss(), true); synchronize();
     }

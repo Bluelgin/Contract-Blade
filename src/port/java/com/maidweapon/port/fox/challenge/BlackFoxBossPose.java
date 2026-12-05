@@ -108,9 +108,10 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
                 pull=ramp(0,32,t)*(1-ramp(54,84,t)); twist=pull*-.86;
                 spread=.22+1.03*ramp(0,45,t);
             }
-            case UNBOUND -> { pull=ramp(7,27,t); spread=1.36*pull; twist=pull*.75; }
-            case TETHER -> { pull=.73; spread=.64; twist=-.32; }
-            case RELEASE -> { spread=.54*(1-ramp(9,48,t)); pull=.64*(1-ramp(0,56,t)); }
+            case UNBOUND -> { pull=ramp(12,32,t)*(1-.77*ramp(36,44,t))+.53*ramp(46,52,t);
+                spread=1.18*ramp(15,38,t); twist=.74*pull; }
+            case TETHER -> { pull=.54+.21*ramp(4,20,t); spread=.36; twist=-.40; }
+            case RELEASE -> { spread=.32*(1-ramp(9,43,t)); pull=.52*(1-ramp(5,50,t)); }
             default -> spread=entity.shadowUnbound()?.36:.14;
         }
         double breath=Math.sin((entity.level().getGameTime()+partial)*.115);
@@ -120,7 +121,11 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
             motion(bones,"RightArm",-(p==BlackFoxShadowPattern.SWEEP?.36:1.28)*pull,twist*.54,.12+.62*pull);
             motion(bones,"LeftForeArm",-.46*pull,0,.62*pull);
             motion(bones,"RightForeArm",-.72*pull,0,-.46*pull);
-            motion(bones,"Head",.14*pull,twist*-.33,.06*breath*pull);
+            double nod=p==BlackFoxShadowPattern.UNBOUND
+                    ? .32*ramp(6,24,t)-.75*ramp(46,52,t)+.21*ramp(53,59,t)
+                    : p==BlackFoxShadowPattern.TETHER?.28*ramp(3,16,t)
+                    : p==BlackFoxShadowPattern.RELEASE?.23*(1-ramp(19,42,t)):0;
+            motion(bones,"Head",.14*pull+nod,twist*-.33,.06*breath*pull);
         }
         motion(bones,"Tail",-.35*spread+.09*breath,0,.045*breath);
         motion(bones,"LeftSpirit_Tail",-.39*spread+.07*breath,-.57*spread,-.45*spread);

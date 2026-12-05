@@ -119,7 +119,10 @@ public final class NativeBlackBossVerification {
                     && target.hurt(guest.damageSources().playerAttack(guest),4)
                     && fox.shadowPattern()==BlackFoxShadowPattern.RELEASE && BlackFoxEncounters.defeated(fox),
                     "guest can break tether, foreign cannot; release persists");
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_PASS: server selects host and guest by the same footprint; outsider excluded; guest releases tether");
+            require(fox.isAlive() && fox.getHealth()==1 && target.isRemoved()
+                    && fox.shadowCenter().distanceToSqr(target.position())<.0001,
+                    "purification keeps her alive and starts at the broken knot, not the arena center");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_PASS: authorized guest frees the living fox, from the position of the broken knot; outsider excluded");
         } finally {
             if(!fox.isRemoved()) BlackFoxEncounters.retire(fox);
         }

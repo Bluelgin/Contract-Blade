@@ -90,10 +90,11 @@ public final class BlackFoxShadowVisual {
         var impact=BlackFoxImpactRig.at(stage,age);
         var hunt=BlackFoxHuntMotion.at(stage,age);
         var domain=BlackFoxDomainBeat.at(stage,age,fox.shadowUnbound());
+        var mind=BlackFoxMindBeat.at(stage,age,fox.shadowUnbound());
         float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,domain,inkOrigin,handed);
+                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,domain,mind,inkOrigin,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -126,18 +127,39 @@ public final class BlackFoxShadowVisual {
         Mesh body=new Mesh(b,actual.subtract(eye),Math.toRadians(fox.yBodyRot),0);
         fan(body,.025,0,0,1.7,-Math.PI,Math.PI,24,PLUM,.23,0);
         double localClock=fox.level().getGameTime()%2600+partial;
+        var mind=BlackFoxMindBeat.at(p,t,fox.shadowUnbound());
+        var floor=Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye);
+        var presence=floor.add(BlackFoxMindBeat.FOX_X,BlackFoxMindBeat.FOX_Y,BlackFoxMindBeat.FOX_Z);
         if(p==RELEASE) {
-            double k=1-smooth(15,69,t);
+            double k=1-smooth(12,58,t);
             if(k>.002) tails(body,t,k,true);
-            BlackFoxOpenFrame.draw(body,BlackFoxDomainBeat.at(p,t,fox.shadowUnbound()),p,t,localClock);
+            // A severed frame can never spring back just because the boss entered RELEASE.
+            var broken=fox.shadowCenter().subtract(eye);
+            if(mind.strings()>.002) shuttle(b,broken,presence,t,1,mind.strings(),true);
+            purification(b,broken,t,mind.restored());
             return;
         }
         if (p==TETHER) {
-            tails(body,t,.48,true);
+            double shed=1-smooth(0,20,t);
+            tails(body,t,.22+.17*shed,true);
+            if(fox.shadowUnbound() && shed>.002)
+                BlackFoxOpenFrame.draw(body,BlackFoxDomainBeat.at(RELEASE,6+50*(1-(float)shed),true),
+                        p,t,localClock);
             var tether=fox.level().getEntitiesOfClass(BlackFoxCoreEntity.class,fox.getBoundingBox().inflate(5),
                     core->core.shadowTether()&&core.ownerId()==fox.getId()).stream().findFirst();
-            if(tether.isPresent()) drawTether(b,eye,actual,tether.get().position(),t);
+            if(tether.isPresent()) {
+                var knot=tether.get().getPosition(partial);
+                drawTether(b,eye,actual,knot,t);
+                if(mind.strings()>.002) shuttle(b,knot.subtract(eye),presence,t,1,.92*mind.strings(),false);
+            }
             return;
+        }
+        if(mind.strings()>.002) {
+            double yaw=Math.toRadians(fox.yBodyRot);
+            Vec3 shoulder=new Vec3(Math.cos(yaw)*.70,0,Math.sin(yaw)*.70);
+            var from=actual.subtract(eye).add(0,1.84,0);
+            shuttle(b,from.add(shoulder),presence,localClock,1,mind.strings(),false);
+            shuttle(b,from.subtract(shoulder).add(0,-.51,0),presence,localClock,-1,.73*mind.strings(),false);
         }
         double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.22+.38*smooth(39,59,t):
                 p.attacks()? .19+.46*smooth(0,p.impact,t):.19;
@@ -326,6 +348,42 @@ public final class BlackFoxShadowVisual {
                 -.28-u*(1.3+5.1*p)+.47*Math.sin(u*9+t*.13+side)*u);
     }
     private static double tailWidth(double u,double p) {return (.2+.74*Math.sin(Math.PI*u))*(1-u*.85)*(.6+.8*p);}
+    /** Two taut but not identical strands lead from sleeve and spine to the remote painted gaze. */
+    private static void shuttle(BufferBuilder b,Vec3 near,Vec3 far,double t,int side,double a,boolean broken) {
+        double shorten=broken ? .11+.47*smooth(0,17,t) : 0;
+        Vec3 guide=far.add(side*1.75,-1.45,0);
+        Vec3 road=guide.subtract(near);
+        Mesh line=new Mesh(b,near,0,0);
+        Vec3 prev=null;
+        for(int i=0;i<=24;i++){
+            double u=shorten+(1-shorten)*i/24.;
+            double bow=Math.sin(u*Math.PI);
+            double pluck=Math.sin(u*7.7-t*.29+side)*bow;
+            Vec3 p=road.scale(u).add(side*.84*bow+.24*pluck,
+                    -1.4*bow+.26*pluck-(broken?1.26*bow*smooth(0,15,t):0),-1.3*bow);
+            if(prev!=null) {
+                double bright=a*(.31+.58*Math.pow(.5+.5*Math.sin(21*u-t*.67+side),4))*(1-.40*u);
+                line(line,prev.x,prev.y,prev.z,p.x,p.y,p.z,.062,PLUM,bright*.78);
+                line(line,prev.x,prev.y+.046,prev.z,p.x,p.y+.046,p.z,.022,broken?GOLD:LILAC,bright);
+            }
+            prev=p;
+        }
+    }
+
+    private static void purification(BufferBuilder b,Vec3 knot,float t,float restored) {
+        if(t>36)return;
+        Mesh m=new Mesh(b,knot,0,0);
+        double fade=1-smooth(10,36,t),up=smooth(0,27,t);
+        // Not a blast: the knot peels into separate pale fibers in place before the memory withdraws.
+        for(int i=0;i<7;i++){
+            double angle=6.283185*(i*.61803399),dx=Math.cos(angle),dz=Math.sin(angle);
+            double r=.18+up*(1.02+i*.23),y=.21+up*(1.22+i*.19);
+            m.stroke(3,i%3==0 ? GOLD : ICE,fade*(.71+.23*restored),
+                    .12*dx,-.18,.12*dz,.18*dx,.06,.18*dz,
+                    r*dx+.21*dz,y-.27,r*dz-.21*dx,
+                    r*dx-.17*dz,y+.52,r*dz+.17*dx);
+        }
+    }
     private static void drawTether(BufferBuilder b,Vec3 eye,Vec3 entity,Vec3 at,double t) {
         var d=at.subtract(entity);
         Mesh mesh=new Mesh(b,entity.subtract(eye),Math.atan2(-d.x,d.z),0);

@@ -25,6 +25,7 @@ final class BlackFoxShadowFight {
     void phase(BlackFoxShadowPattern next) {
         begin(next,center(),yaw);
     }
+    void release(Vec3 knot) { begin(RELEASE,knot,yaw); }
     private void begin(BlackFoxShadowPattern next, Vec3 at, double rotation) {
         pattern=next; start=now(); anchor=at; yaw=rotation;
         fox.syncShadow(next,at,(float)yaw,start,unbound);

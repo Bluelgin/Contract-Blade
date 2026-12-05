@@ -17,6 +17,8 @@ uniform vec3 BrushFlow;
 uniform vec3 HuntOrigin; // camera-relative, never rotates with the camera
 uniform vec4 DomainTide; // reach, inrush, shock, settled
 uniform float DomainFill;
+uniform vec4 Mind;    // landscape, gaze, recovery, eyelid
+uniform vec3 MindFox; // fixed arena-local position, shared with the near threads
 uniform vec4 HuntField;  // relative age, ink-front distance, gather, pressure
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
@@ -206,6 +208,70 @@ vec3 brushWake(vec3 scene,vec2 q) {
     scene=mix(scene,ink,min(.55,wash));
     return scene+vec3(.51,.24,.157)*raw*(.56+.44*Distortion);
 }
+float ghostGate(vec3 dir, vec3 eye, vec3 at, float size, vec2 normal) {
+    vec2 tangent=vec2(normal.y,-normal.x);
+    float den=dot(dir.xz,normal);
+    if(abs(den)<.03)return 0.;
+    float hit=dot(at.xz-eye.xz,normal)/den;
+    if(hit<10.)return 0.;
+    vec3 w=eye+dir*hit-at;
+    vec2 p=vec2(dot(w.xz,tangent),w.y)/size;
+    bool mirror=p.y<0.;
+    float y=abs(p.y);
+    float x=abs(p.x);
+    if(x>1.8 || y>1.32)return 0.;
+    float post=1.-smoothstep(.039,.085,abs(x-(.81-.10*y)));
+    float crossbar=(1.-smoothstep(.027,.061,abs(y-.80)))*(1.-smoothstep(1.21,1.28,x));
+    float roof=(1.-smoothstep(.046,.084,abs(y-1.02-.105*x*x)))*
+               (1.-smoothstep(1.52,1.68,x));
+    float ridge=(1.-smoothstep(.016,.048,abs(y-1.17-.068*x*x)))*
+                (1.-smoothstep(1.59,1.73,x));
+    float fade=smoothstep(.01,.10,y)*(1.-smoothstep(1.,1.09,y));
+    float gap=texture(Weave,fract(vec2(p.x*.18,p.y*.24)+BasinSeed)).g;
+    return max(post*fade,max(crossbar,max(roof,ridge*.83)))*(mirror?.19:1.)*(.57+.43*gap);
+}
+vec3 innerWorld(vec3 ray) {
+    float a=atan(ray.x,ray.z);
+    float e=atan(ray.y,length(ray.xz));
+    vec2 n=texture(Weave,fract(vec2(a*.25-e*.24,e*.71+a*.033)+BasinSeed+vec2(.003,0)*Clock)).rg;
+    vec2 src=vec2(.398+.24*sin(a+.48),.591-e*.69+n.r*.057);
+    vec3 art=texture(Firmament,clamped(src)).rgb;
+    float basin=exp(-abs(e+.022)*7.2);
+    float pale=exp(-abs(e-.037+.027*sin(3.*a+n.g*2.8))*22.);
+    float blank=1.-smoothstep(-.12,.60,e);
+    vec3 wall=mix(vec3(.014,.018,.051),vec3(.073,.058,.136),n.r);
+    wall+=art*vec3(.22,.19,.45)*(.37+.60*blank);
+    wall+=vec3(.143,.103,.218)*basin*(.36+.64*n.g);
+    wall+=vec3(.102,.127,.22)*pale*(.39+.61*n.r);
+    // The old hand-drawn MAW head, held at a distant world plane rather than glued to the view.
+    if(Mind.y>.001 && ray.z>.046) {
+        float d=(MindFox.z-CameraLocal.z)/ray.z;
+        if(d>8.) {
+            vec3 p=CameraLocal+ray*d-MindFox;
+            vec2 q=vec2(.675+p.x/62.5,.515-p.y/37.);
+            vec4 paint=dryBrush(q);
+            float face=smoothstep(.37,.62,q.x+.085*(.57-q.y));
+            float surface=paint.a*face*Mind.y;
+            if(surface>.001) {
+                float lamp=smoothstep(.34,.81,max(paint.r,max(paint.g,paint.b)));
+                vec3 blue=vec3(.061,.038,.117)+paint.rgb*vec3(.72,.56,.83)*
+                          mix(1.,.14,lamp*(1.-Mind.w));
+                vec3 sharp=mix(blue*.96,vec3(.88,.66,.56),lamp*.78*Mind.w);
+                wall=mix(wall,sharp,min(.98,surface));
+                float air=smoothstep(-.14,.10,e)*(1.-smoothstep(.12,.42,e));
+                wall+=vec3(.017,.002,.033)*air*surface;
+            }
+        }
+    }
+    // Her home survives only as a few incomplete, colored silhouettes, not the real arena walls.
+    // Side memories face the other approach so turning around never exposes the original exterior.
+    float nearGate=ghostGate(ray,CameraLocal,vec3(-8.4,-.68,35.),6.55,vec2(0.,1.));
+    float east=ghostGate(ray,CameraLocal,vec3(40.,-.65,8.),5.7,vec2(.99,.12));
+    float old=ghostGate(ray,CameraLocal,vec3(11.,-.15,-44.),7.1,vec2(-.15,-.99));
+    float gates=max(nearGate,max(east*.60,old*.64));
+    vec3 memory=mix(vec3(.37,.243,.43),vec3(.47,.306,.40),Mind.z);
+    return mix(wall,memory,gates*.88);
+}
 vec3 stampInk(vec3 scene,vec3 ray,float limit) {
     if(max(InkPose.z,max(EarPose.z,TailPose.z))<.001)return scene;
     float toward=dot(ray,Normal);
@@ -353,6 +419,26 @@ void main(){
         float solid=1.-smoothstep(.34,3.12,y);
         color=mix(color,cold,DomainFill*stain.x*mix(.59,.88,solid));
         color+=vec3(.28,.12,.40)*stroke*DomainFill*(.51+.47*DomainTide.z);
+    }
+
+    if(Mind.x>.001) {
+        vec3 local=CameraLocal+ray*limit;
+        float fromCell=max(abs(local.x),abs(local.z));
+        // Anything beyond the real walkable square becomes memory scenery. Real fighters,
+        // the floor inside the square, and the later world-space warnings retain their depth.
+        float shell=depth>=.999997 ? 1. : smoothstep(23.98,25.12,fromCell);
+        if(shell>.002) {
+            vec3 memory=innerWorld(ray);
+            color=mix(color,memory,Mind.x*shell);
+        } else {
+            float floorCover=1.-smoothstep(.14,1.01,abs(local.y));
+            vec3 stone=color*vec3(.49,.62,1.10)+vec3(.018,.017,.063);
+            // Broad near-floor reflections hint at a flooded memory, not a replaced collision plane.
+            vec2 pool=texture(Weave,fract(local.xz*vec2(.073,.033)+BasinSeed+Clock*.004)).rg;
+            float bank=smoothstep(.30,.75,pool.r)*smoothstep(3.,21.,limit)*(.52+.48*pool.g);
+            stone+=vec3(.034,.023,.058)*bank;
+            color=mix(color,stone,Mind.x*floorCover*.79);
+        }
     }
 
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.

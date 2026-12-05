@@ -47,9 +47,12 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
                 entity == null ? 0 : entity.level().getGameTime() - entity.motionStartedAt() + partialTick);
         boolean shadow = entity != null && entity.shadowMode();
         if(shadow) {
-            float flash=entity.shadowPattern()==BlackFoxShadowPattern.RELEASE
-                    ? Math.max(0,1-entity.shadowAge(partialTick)/95f) : 1;
-            tint=new float[]{.94f,.91f,1f,flash};
+            float t=entity.shadowAge(partialTick);
+            var mind=BlackFoxMindBeat.at(entity.shadowPattern(),t,entity.shadowUnbound());
+            float fade=entity.shadowPattern()==BlackFoxShadowPattern.RELEASE
+                    ? 1-BlackFoxDomainBeat.smooth(70,99,t):1;
+            // She returns to her own color and stays long enough to be seen before retiring.
+            tint=new float[]{.93f+.07f*mind.restored(),.89f+.11f*mind.restored(),1f,fade};
             // Local minimum light for model details only. The arena stays dark.
             light=Math.max(light,net.minecraft.client.renderer.LightTexture.pack(11,8));
         }

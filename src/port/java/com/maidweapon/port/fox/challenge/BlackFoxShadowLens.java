@@ -34,7 +34,7 @@ final class BlackFoxShadowLens {
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
                      float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
                      BlackFoxImpactRig rig,BlackFoxImpactRig.BrushFlow brush,BlackFoxHuntMotion hunt,
-                     BlackFoxDomainBeat domain,Vec3 inkOrigin,float handed) {
+                     BlackFoxDomainBeat domain,BlackFoxMindBeat mind,Vec3 inkOrigin,float handed) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -58,7 +58,8 @@ final class BlackFoxShadowLens {
             shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             shader.setSampler("Firmament",mc.getTextureManager().getTexture(FIRMAMENT).getId());
             shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
-            if(rig.visible()) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
+            if(rig.visible() || mind.gaze()>.001f)
+                shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
             inkLayer("Ink",rig.head(),inkOrigin,yaw,handed);
             inkLayer("Ear",rig.ears(),inkOrigin,yaw,handed);
             inkLayer("Tail",rig.tail(),inkOrigin,yaw,handed);
@@ -71,6 +72,8 @@ final class BlackFoxShadowLens {
                     hunt.field() ? hunt.age() : -20,hunt.head(),hunt.gather(),hunt.pressure());
             shader.safeGetUniform("DomainTide").set(domain.reach(),domain.pull(),domain.strike(),domain.settled());
             shader.safeGetUniform("DomainFill").set(domain.fill());
+            shader.safeGetUniform("Mind").set(mind.world(),mind.gaze(),mind.restored(),mind.eyes());
+            shader.safeGetUniform("MindFox").set(BlackFoxMindBeat.FOX_X,BlackFoxMindBeat.FOX_Y,BlackFoxMindBeat.FOX_Z);
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
             shader.safeGetUniform("Distortion").set(distortion);
