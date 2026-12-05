@@ -16,6 +16,38 @@ sourceSets {
     }
     test { java.setSrcDirs(['src/portTest/java', 'src/sharedTest/java']) }
 }
+// The 1.20.1 sources are the authority for implementations whose code works
+// unchanged on both versions. Keep platform adapters in src/port, not this list.
+def forgeFoxPackage = 'com.maidweapon.forge.system.fox.challenge'
+def nativeFoxPackage = 'com.maidweapon.port.fox.challenge'
+def reusableFoxSources = [
+    'FoxChallengeArena.java', 'FoxChallengeArenaDesign.java', 'FoxChallengeScenery.java',
+    'FoxChallengeCollapseTimeline.java', 'BlackFoxBalance.java', 'BlackFoxIaidoTimeline.java',
+    'BlackFoxStandingIaidoTimeline.java', 'BlackFoxDimensionTimeline.java', 'BlackFoxSlashTimeline.java'
+]
+def nativeFoxSources = tasks.register('generateNativeFoxSources', Sync) {
+    def original = file("src/main/java/${forgeFoxPackage.replace('.', '/')}")
+    into(layout.buildDirectory.dir('generated/nativeFoxSources'))
+    from(original) {
+        include(reusableFoxSources)
+        into(nativeFoxPackage.replace('.', '/'))
+        filter { line -> line == "package ${forgeFoxPackage};" ? "package ${nativeFoxPackage};" : line }
+    }
+    filteringCharset = 'UTF-8'
+    doFirst {
+        reusableFoxSources.each { name ->
+            def source = new File(original, name)
+            if (!source.isFile() || source.readLines('UTF-8').count { it == "package ${forgeFoxPackage};" } != 1) {
+                throw new GradleException("Missing original Black Fox source or unexpected package: ${name}")
+            }
+            if (new File(file("src/port/java/${nativeFoxPackage.replace('.', '/')}"), name).exists()) {
+                throw new GradleException("Black Fox source must not have a second maintained copy: ${name}")
+            }
+        }
+    }
+}
+sourceSets.main.java.srcDir(nativeFoxSources)
+
 repositories {
     mavenCentral()
     maven {

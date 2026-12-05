@@ -31,3 +31,21 @@ settle companions before travel, persist arena allocation so a crash cannot
 reassign a cell with a recorded return, and integrate loss/leave/death/login
 and victory settlement with the return route. Verify a blocked shrine's safe
 recovery and exact-once reward separately. Client/B1–B7 parity remains open.
+
+## Forge reuse and platform boundaries
+
+NeoForge compiles the original 1.20.1 arena, arena design, scenery, stance
+balance and five timelines directly from the maintained Forge sources. The
+build allowlist changes only their Java package declaration. No whole Forge
+source tree is added to the NeoForge classpath, and no second copies of these
+nine files are maintained. The 1.20.1 build and source paths are unchanged.
+
+The next shrine work follows Forge's `FoxChallengeEntry` (pre-sleep position,
+20 ticks, same bed and owner), `FoxChallengeService` (recall before travel,
+return without restoring an inventory snapshot), and `FoxChallengeDrops`
+(eligibility and ownership for actual drops). Adapt loader events, 1.21 item
+components and teleport calls to NeoForge; do not copy the old return marker
+as a second authority. Keep the durable escrow receipt for handoff and use
+the existing native TLM lifecycle for companion recall. The existing victory
+collapse clock is already reused; the award/delivery transition remains to
+be implemented and verified against the Forge behavior.
