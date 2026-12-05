@@ -3,6 +3,7 @@ package com.maidweapon.port.fox.challenge;
 import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;
 import com.maidweapon.port.ability.progression.ContractAbilityProgressionService;
 import com.maidweapon.port.config.NativeRules;
+import com.maidweapon.port.fox.NativeFoxAttributes;
 import com.maidweapon.port.domain.resonance.ResonanceRules.Payment;
 import com.maidweapon.port.domain.resonance.SpiritCosts;
 import com.maidweapon.port.resonance.NativeResonanceService;
@@ -21,6 +22,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
@@ -40,9 +43,11 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -51,6 +56,7 @@ public final class NativeBlackFoxSwordArt {
     private static final ResourceLocation ID = BlackFoxSwordCoreGrowth.ABILITY;
     static final ResourceLocation DEPLOY = BlackFoxSwordCoreGrowth.id("sword_core_deploy");
     static final ResourceLocation SWITCH = BlackFoxSwordCoreGrowth.id("sword_core_switch");
+    static final ResourceLocation ATTACK = BlackFoxSwordCoreGrowth.id("black_fox_attack");
     private static final ResourceLocation NONE = ResourceLocation.parse("slashblade:none");
     private static final ResourceLocation SWORD = ResourceLocation.parse("slashblade:abstract_summoned_sword");
     private static final String SHOT_TAG = "maid_weapon.black_fox_trial_shot";
@@ -107,6 +113,10 @@ public final class NativeBlackFoxSwordArt {
         bus.addListener(NativeBlackFoxSwordArt::registerArt);
         var events = NeoForge.EVENT_BUS;
         events.addListener(NativeBlackFoxSwordArt::playerTick);
+        events.addListener((LivingEquipmentChangeEvent event) -> {
+            if (event.getSlot() == EquipmentSlot.MAINHAND && event.getEntity() instanceof ServerPlayer player)
+                refreshWeapon(player);
+        });
         if (Boolean.getBoolean("contractblade.shrineVerify")) {
             events.addListener(NativeBlackSwordArtVerification::tick);
             events.addListener(NativeBlackSwordArtVerification::landed);
@@ -121,11 +131,15 @@ public final class NativeBlackFoxSwordArt {
         events.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 clear(player);
+                clearWeapon(player);
                 WINDOWS.remove(player);
             }
         });
         events.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) clear(player);
+        });
+        events.addListener((ServerStoppingEvent event) -> {
+            for (var player : event.getServer().getPlayerList().getPlayers()) clearWeapon(player);
         });
         events.addListener((ServerStoppedEvent event) -> {
             for (var player : List.copyOf(CORES.keySet())) if (player.getServer() == event.getServer()) clear(player);
@@ -259,7 +273,28 @@ public final class NativeBlackFoxSwordArt {
     }
 
     private static void playerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer p) tick(p);
+        if (event.getEntity() instanceof ServerPlayer p) {
+            if (p.tickCount % 10 == 0) refreshWeapon(p);
+            tick(p);
+        }
+    }
+
+    static void refreshWeapon(ServerPlayer p) {
+        double bonus = 0;
+        var blade = p.getMainHandItem();
+        if ((BlackFoxChallengeLifecycle.experimental() || Boolean.getBoolean("contractblade.shrineVerify"))
+                && p.isAlive() && !p.isSpectator() && NativeBlackFoxEscrow.isHomeCarrier(blade)) {
+            var art = BladeStateAccess.of(blade).orElse(null);
+            if (art != null && !art.isBroken() && !art.isSealed() && ID.equals(art.getSlashArtsKey())) {
+                var profile = BlackFoxSwordCoreGrowth.ready(ContractAbilityProgressionService.query(p,blade,ID));
+                if (profile != null) bonus = profile.number("weapon_attack_bonus",0);
+            }
+        }
+        NativeFoxAttributes.apply(p,Attributes.ATTACK_DAMAGE,ATTACK,bonus);
+    }
+
+    private static void clearWeapon(ServerPlayer p) {
+        NativeFoxAttributes.apply(p,Attributes.ATTACK_DAMAGE,ATTACK,0);
     }
 
     static void tick(ServerPlayer p) {
@@ -366,7 +401,7 @@ public final class NativeBlackFoxSwordArt {
             if (core.emitters.size() >= core.profile.count("max_targets", 8)) return;
             actor = BlackFoxBossCompat.HUNTER.get().create(core.level);
             if (actor == null) return;
-            actor.initialize(core,target,blade,core.owner.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE),
+            actor.initialize(core,target,blade,core.owner.getAttributeValue(Attributes.ATTACK_DAMAGE),
                     () -> CORES.get(core.owner) == core && !original(core).isEmpty() && eligible(core,target,false));
             actor.setPos(from);
             if (!core.level.addFreshEntity(actor)) {
@@ -424,6 +459,7 @@ public final class NativeBlackFoxSwordArt {
         if (!(target.level() instanceof ServerLevel level)) return;
         if (target instanceof ServerPlayer player) {
             clear(player);
+            clearWeapon(player);
             WINDOWS.remove(player);
             return;
         }
@@ -481,7 +517,7 @@ public final class NativeBlackFoxSwordArt {
             }
             var actor = BlackFoxBossCompat.HUNTER.get().create(core.level);
             if (actor == null) break;
-            actor.initialize(core,target,blade,core.owner.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE),
+            actor.initialize(core,target,blade,core.owner.getAttributeValue(Attributes.ATTACK_DAMAGE),
                     () -> canHunt(core,target));
             if (core.level.addFreshEntity(actor)) core.hunters.put(target.getUUID(),actor);
             else actor.discard();

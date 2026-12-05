@@ -39,9 +39,13 @@ public final class NativeTlmRoundTripCommand {
     private static final UUID BINDING = UUID.fromString("33333333-3333-4333-8333-333333333333");
 
     public static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("contractportverify")
-            .requires(source -> source.hasPermission(4))
-            .executes(ctx -> run(ctx.getSource())));
+        if (Boolean.getBoolean("contractblade.nativeGameplayVerify")) {
+            event.getDispatcher().register(Commands.literal("contractportverify")
+                .requires(source -> source.hasPermission(4))
+                .executes(ctx -> run(ctx.getSource())));
+            event.getDispatcher().register(Commands.literal("contractportverifyrestart")
+                .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
+        }
         if (Boolean.getBoolean("contractblade.shrineVerify")) {
             event.getDispatcher().register(Commands.literal("contractportverifyshrine")
                 .requires(source -> source.hasPermission(4))
@@ -50,8 +54,6 @@ public final class NativeTlmRoundTripCommand {
                 .requires(source -> source.hasPermission(4))
                 .executes(ctx -> com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.restart(ctx.getSource().getLevel())));
         }
-        event.getDispatcher().register(Commands.literal("contractportverifyrestart")
-            .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
     }
 
     private static int run(CommandSourceStack context) {

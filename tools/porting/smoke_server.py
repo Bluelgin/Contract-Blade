@@ -91,6 +91,8 @@ def boot_and_verify(command, markers, *, crash_stage=None):
     args = ["./gradlew", "--no-daemon", "runServer", f"-PnativeServerDirectory={WORLD.relative_to(ROOT)}"]
     if SHRINE:
         args += ["-PnativeSlashBlade", "-PnativeShrineVerification"]
+    else:
+        args += ["-PnativeGameplayVerification"]
     if crash_stage is not None:
         args += [f"-PnativeEscrowCrash={crash_stage}"]
     proc = subprocess.Popen(args, cwd=ROOT,
@@ -227,7 +229,7 @@ if CRASH:
 
 configure_world(WORLD)
 if SHRINE:
-    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_PURIFYING_EDGE_PASS", "NATIVE_BLACK_ARENA_PASS", "NATIVE_BLACK_COMBO_PASS", "NATIVE_BLACK_BOSS_PASS", "NATIVE_BLACK_ESCROW_PREPARED"})
+    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_WHITE_FOX_HELD_GROWTH_PASS", "NATIVE_PURIFYING_EDGE_PASS", "NATIVE_BLACK_ARENA_PASS", "NATIVE_BLACK_COMBO_PASS", "NATIVE_BLACK_BOSS_PASS", "NATIVE_BLACK_ESCROW_PREPARED"})
     boot_and_verify("contractportverifyshrinerestart", {"NATIVE_BLACK_ESCROW_RESTART_PASS"})
     boot_and_verify("contractportverifyshrinerestart", {"NATIVE_BLACK_ESCROW_SETTLED_PASS"})
     sys.exit(0)

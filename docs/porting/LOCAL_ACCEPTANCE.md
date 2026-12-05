@@ -16,7 +16,7 @@ python tools/porting/smoke_server.py
 ./gradlew --no-daemon runClient
 ```
 
-smoke 脚本只创建 `run/native-gameplay-ci-server` 的一次性世界，通过本地 RCON 执行真实 TLM 生命周期与重启夹具，不读取正式玩家存档。不要手工在该目录存放有价值的世界。完整测试列表与断言见脚本及 `NativeTlmRoundTripCommand`；管理指令仅用于隔离夹具，不是正式玩法入口。
+smoke 脚本只创建 `run/native-gameplay-ci-server` 的一次性世界，通过本地 RCON 执行真实 TLM 生命周期与重启夹具，不读取正式玩家存档。不要手工在该目录存放有价值的世界。完整测试列表与断言见脚本及 `NativeTlmRoundTripCommand`；普通夹具指令仅在烟雾脚本开启测试开关后注册，不是正式玩法入口，切勿在正常世界中开启。
 
 客户端验收先检查主菜单的 Mods 中是否加载 NeoForge、TLM 和 Contract Blade。
 

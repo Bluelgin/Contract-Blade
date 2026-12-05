@@ -27,9 +27,11 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import static com.maidweapon.port.fox.WhiteFoxGuardRuntime.Action.*;
 
 /** White fox support mechanics for the authorized shrine home or isolated DEV origin.
- * The ability query checks the original home and native world ledger; optional black synergy and SE remain pending.
+ * The ability query checks the original home and native world ledger; optional paired Black Fox effects remain pending.
  */
 public final class NativeWhiteFoxService {
+    private static final ResourceLocation HEALTH=ResourceLocation.parse("maid_weapon:white_fox_health");
+    private static final ResourceLocation SPEED=ResourceLocation.parse("maid_weapon:white_fox_attack_speed");
     private static final ResourceLocation MOVE=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","white_guard");
     private static final Map<ServerPlayer,WhiteFoxGuardRuntime> RUNTIME=new WeakHashMap<>();
     private record Shield(MobEffectInstance effect,int duration){}
@@ -98,6 +100,11 @@ public final class NativeWhiteFoxService {
         var granted=p.getEffect(effect);if(granted!=null&&granted.getAmplifier()==0)own.put(effect,granted);
     }
     private static void refresh(ServerPlayer p,Context c){
+        double health = c == null ? 0 : c.profile().number("health_bonus");
+        double speed = c == null ? 0 : c.profile().number("attack_speed_bonus");
+        NativeFoxAttributes.apply(p, Attributes.MAX_HEALTH, HEALTH, Math.max(0, Math.min(.5,health)));
+        NativeFoxAttributes.apply(p, Attributes.ATTACK_SPEED, SPEED, Math.max(0, Math.min(.3,speed)));
+        if(p.getHealth()>p.getMaxHealth())p.setHealth(p.getMaxHealth());
         if(c==null){
             passive(p,MobEffects.MOVEMENT_SPEED,false);passive(p,MobEffects.REGENERATION,false);
             passive(p,MobEffects.DAMAGE_RESISTANCE,false);clearShield(p);movement(p,0);
@@ -120,7 +127,9 @@ public final class NativeWhiteFoxService {
     public static void tick(PlayerTickEvent.Post e){
         if(!(e.getEntity() instanceof ServerPlayer p)||p.getServer()==null)return;
         var c=context(p);
-        if(c==null&&!RUNTIME.containsKey(p)&&!PASSIVE.containsKey(p))return;
+        if(c==null&&!RUNTIME.containsKey(p)&&!PASSIVE.containsKey(p)
+                &&!NativeFoxAttributes.present(p,Attributes.MAX_HEALTH,HEALTH)
+                &&!NativeFoxAttributes.present(p,Attributes.ATTACK_SPEED,SPEED))return;
         refresh(p,c);if(c==null||!p.isAlive())return;
         var f=c.profile();
         if(f.has("blessing_cleanse")&&needsCleanse(p)&&affordable(p,c,SpiritCosts.Action.WHITE_CLEANSE)
@@ -204,6 +213,8 @@ public final class NativeWhiteFoxService {
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)cleanup(p);}
     public static void death(LivingDeathEvent e){if(e.getEntity() instanceof ServerPlayer p&&!e.isCanceled())cleanup(p);}
     public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)cleanup(p);}
-    public static void stop(ServerStoppingEvent e){for(var p:new ArrayList<>(RUNTIME.keySet()))cleanup(p);}
+    public static void stop(ServerStoppingEvent e){
+        for(var p:e.getServer().getPlayerList().getPlayers())cleanup(p);
+    }
     private NativeWhiteFoxService(){}
 }

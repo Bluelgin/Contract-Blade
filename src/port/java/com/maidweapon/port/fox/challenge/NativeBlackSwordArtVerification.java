@@ -77,6 +77,8 @@ final class NativeBlackSwordArtVerification {
         owner.setItemInHand(InteractionHand.MAIN_HAND, blade);
         var forged = blade.copy();
         foreign.setItemInHand(InteractionHand.MAIN_HAND, forged);
+        NativeBlackFoxSwordArt.refreshWeapon(foreign);
+        require(attackModifier(foreign)==null,"foreign original copy receives no weapon growth modifier");
         require(NONE.equals(BladeStateAccess.of(forged).orElseThrow().doChargeAction(foreign, 60))
                 && !NativeBlackFoxSwordArt.active(foreign), "foreign exact copy cannot deploy");
         var level = owner.serverLevel();
@@ -229,6 +231,11 @@ final class NativeBlackSwordArtVerification {
         state.setComboSeq(NONE);
         require(NativeBlackFoxSwordArt.DEPLOY.equals(state.doChargeAction(p,60)) && NativeBlackFoxSwordArt.active(p),
                 "Lv10 deploy through native charge");
+        NativeBlackFoxSwordArt.refreshWeapon(p);
+        var modifier=attackModifier(p);
+        require(modifier!=null && modifier.amount()==2,"Lv10 confirmed owner gets the Forge held damage modifier");
+        NativeBlackFoxSwordArt.refreshWeapon(p);
+        require(attackModifier(p)==modifier,"repeated held refresh does not stack or replace the same modifier");
         GROWTH.put(server,new GrowthTrial(trial));
     }
 
@@ -256,8 +263,11 @@ final class NativeBlackSwordArtVerification {
         trial.wavePair |= waves==2;
         if (trial.rotations.containsAll(java.util.Set.of(0f,-90f,90f)) && trial.wavePair && trial.nativeDriveHit) {
             trial.target.discard();
-            NativeBlackFoxSwordArt.clear(trial.owner);
-            require(NativeBlackFoxSwordArt.liveShots(trial.owner).isEmpty(),"all native variants retired with formation");
+            trial.owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            NativeBlackFoxSwordArt.refreshWeapon(trial.owner);
+            NativeBlackFoxSwordArt.tick(trial.owner);
+            require(!NativeBlackFoxSwordArt.active(trial.owner) && NativeBlackFoxSwordArt.liveShots(trial.owner).isEmpty()
+                    && attackModifier(trial.owner)==null,"sheathed original retires all variants and clears held bonus");
             GROWTH.remove(server);
             LogUtils.getLogger().info("NATIVE_BLACK_SWORD_GROWTH_PASS: native horizontal, vertical and both WaveEdge drives; real scoped Drive hit and cleanup");
         } else if (trial.owner.level().getGameTime()>=trial.expires) {
@@ -266,6 +276,11 @@ final class NativeBlackSwordArtVerification {
             GROWTH.remove(server);
             LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: growth roll variants={}, WaveEdge pair={}, native Drive hit={}",trial.rotations,trial.wavePair,trial.nativeDriveHit);
         }
+    }
+
+    private static net.minecraft.world.entity.ai.attributes.AttributeModifier attackModifier(ServerPlayer owner) {
+        return owner.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                .getModifier(NativeBlackFoxSwordArt.ATTACK);
     }
 
     private NativeBlackSwordArtVerification() { }

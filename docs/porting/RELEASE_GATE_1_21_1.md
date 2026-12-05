@@ -79,3 +79,13 @@ existing upkeep window. The growth verification marker
 the WaveEdge call, a real Drive hit on the selected hostile and cleanup. It
 runs after the victory-receipt restart and Lv5 Combo B check; it does not
 claim a manual high-mastery playthrough.
+
+### Held stat growth and fixture isolation
+
+White Fox's original-home health and attack-speed multipliers and Black Fox's
+original-blade attack multiplier use the same values as Forge. The modifiers
+are transient and keyed, not written into the item. Dedicated fixtures reject
+a foreign current-looking copy, verify clearing on unequip, and show no
+stacking on repeated refresh. Ordinary gameplay and restart verification
+commands are registered only when the corresponding disposable-server flag
+is enabled by the smoke harness.
