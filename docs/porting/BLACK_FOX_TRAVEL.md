@@ -123,5 +123,19 @@ The fault fixture exercises the native player data file with FakePlayer, real
 process halts and subsequent boots. It does not substitute for connected
 client interaction, GUI synchronization, interrupted login/timeouts with real
 players, modded inventory adapters, or a physical-power-loss guarantee.
-The full black-fox Slash Art (Combo B and its high mastery mechanics) and
-normal release gates are still open.
+## Player Sword Core: Combo B
+
+The player form reuses the same registered B1–B7 driver as the boss, using an
+invisible bounded actor rather than changing the player's native combo. At Lv5,
+an accepted charge switches barrage / combo after the original 12-tick deployment;
+each switch costs 30 Proud Souls, with no extra resonance and the same upkeep
+payment window. The actor can only hit its currently assigned hostile, never
+an allied player or a neighboring unselected hostile. The switch back, blade
+loss, logout and dimension changes tear down the corresponding temporary attacks.
+
+`NATIVE_BLACK_PLAYER_COMBO_PASS` runs on a disposable dedicated world after
+victory recovery. The runtime marker covers real native callbacks, target damage,
+one hunter at Lv5 and teardown, not a real player's connected client.
+Lv7 multi-hunter, Lv8 target lock and Lv10 overlap are wired but need their
+own higher-mastery acceptance; original art, other attack/retaliation features
+and integrated-server release gates remain open.

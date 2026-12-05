@@ -15,7 +15,7 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | White Fox and Manka | Shrine acquisition, native TLM status, White Fox migration/SE and Manka's four forms have native fixtures. Recheck client play, all activation paths, audiovisual feedback and persistence. |
 | Interior | Real native dimension, plot generation and resident save/restore exist. Verify real player travel, capacity/invalid carriers and safe exit after death or disconnect. |
 | Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
-| Black Fox Sword Core | Native charge/deploy and basic phantom-sword barrage increment, owner/sealed-original proof and native two-resource commit. First executor only; no original Combo B, higher mastery attacks/reactions, Sword Core art, or default SA unlock. |
+| Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. Real connected-client play, outstanding mastery reactions and attack variants, and original Sword Core presentation are still required. |
 | Black Fox handoff | Trial-only native stand-to-inventory handoff is implemented with exact ownership, full-inventory refusal, durable readback and crash-recovery probes. Final connected-client acceptance (including recovery) and default access are still pending. |
 | Black Fox visuals and end-to-end | Dev renderers are substitutes. Port and verify original body/poses, skill/terminal core clarity and client release. A connected client must sleep at the shrine, beat the encounter, receive the original blade, then cast the granted SA and reload. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
@@ -24,11 +24,20 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 
 The first executable build attaches `maid_weapon:sealed_sword_core` to
 native SlashBlade charge selection plus its accepted combo click. The demo
-activation is gated; no stand pickup or default unlock changes. The release is
+activation and original stand pickup are both trial-only; nothing unlocks by default. The release is
 bound to the held original blade, owner and server tick. It uses the original
 20 Proud Soul and 5% resonance summon prices; attacks share Forge's half-open
 20-tick upkeep window at 1% rather than charging each sword or target. A
 disallowed target cannot consume the allowed target's damage; stale or
 unrecognized shots are rejected, including after a restart. The original
 duration and deployment delay come from the Forge timeline. Native projectiles
-are used for the base barrage; higher-level modes and presentation remain open.
+are used for the base barrage. At mastery five, a later accepted native charge
+switches to Combo B (30 Proud Souls, no extra resonance, shared 1% upkeep).
+The isolated sword actor shares the boss's native B1–B7 driver, but only
+executes against its selected hostile. Native damage, bystander isolation,
+same-tick fee protection and actor/projectile cleanup are checked by the
+`NATIVE_BLACK_PLAYER_COMBO_PASS` fixture. It is not a client playthrough.
+
+Integrated world host saves require separate proof: the vanilla login path
+prioritizes `level.dat / Data / Player` over the UUID player file. Confirming
+only the latter must not authorize an integrated host claim.

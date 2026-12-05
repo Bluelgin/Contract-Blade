@@ -71,7 +71,7 @@ public final class NativeBlackCombatScope implements AutoCloseable {
     }
     int shots(){return projectiles.size();}
     void prune(){projectiles.removeIf(e->{if(e.isRemoved()){SHOTS.remove(e,this);return true;}return false;});ranged.removeIf(e->{if(e.isRemoved()){SHOTS.remove(e,this);return true;}return false;});}
-    public static boolean actor(Entity entity){return ACTORS.containsKey(entity);}
+    public static boolean actor(Entity entity){return ACTORS.containsKey(entity)||entity instanceof BlackFoxSwordActorEntity;}
     private static NativeBlackCombatScope of(Entity source){
         var shot=SHOTS.get(source);if(shot!=null)return shot;
         if(source instanceof Projectile p)return ACTORS.get(p.getOwner());
@@ -83,7 +83,7 @@ public final class NativeBlackCombatScope implements AutoCloseable {
         Entity traced=ACTIVE_PROJECTILE.get();
         if(traced instanceof Projectile p&&p.getOwner()==source)source=traced;
         var scope=of(source);
-        if(scope==null)return source.getTags().contains(SHOT_TAG)?List.of():null;
+        if(scope==null)return source.getTags().contains(SHOT_TAG)?List.of():BlackFoxSwordActorEntity.targets(source,bounds,reach);
         boolean ranged=scope.ranged.contains(source);
         if(!scope.valid()||source.isRemoved()||(!ranged&&(!scope.combo()||source!=scope.actor&&!scope.projectiles.contains(source)))||ranged&&scope.held(source))return List.of();
         var target=scope.challenger;

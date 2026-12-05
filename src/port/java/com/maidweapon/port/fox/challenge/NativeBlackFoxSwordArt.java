@@ -43,20 +43,21 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
-/** First executable Sword Core increment. Native launch, collision and fees; no preview of missing Combo B. */
+/** Player Sword Core: native charge, projectiles and B-combo callbacks with an owner-bound formation. */
 public final class NativeBlackFoxSwordArt {
     private static final ResourceLocation ID = BlackFoxSwordCoreGrowth.ABILITY;
     static final ResourceLocation DEPLOY = BlackFoxSwordCoreGrowth.id("sword_core_deploy");
+    static final ResourceLocation SWITCH = BlackFoxSwordCoreGrowth.id("sword_core_switch");
     private static final ResourceLocation NONE = ResourceLocation.parse("slashblade:none");
     private static final ResourceLocation SWORD = ResourceLocation.parse("slashblade:abstract_summoned_sword");
     private static final String SHOT_TAG = "maid_weapon.black_fox_trial_shot";
-    private static final int SOULS = 20;
+    private static final int SOULS = 20, SWITCH_SOULS = 30;
     private static final Map<ServerPlayer, Release> RELEASES = new WeakHashMap<>();
     private static final Map<ServerPlayer, Formation> CORES = new IdentityHashMap<>();
     private static final Map<Entity, Shot> SHOTS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, ResonancePaymentWindow> WINDOWS = new WeakHashMap<>();
 
-    private record Release(ItemStack blade, ContractReference ref, long tick, BlackFoxSwordCoreGrowth.Profile profile) { }
+    private record Release(ItemStack blade, ContractReference ref, long tick, BlackFoxSwordCoreGrowth.Profile profile, Formation expected) { }
     private record Shot(Formation formation, UUID target, long expires) { }
     private static final class Formation {
         final ServerPlayer owner;
@@ -64,7 +65,11 @@ public final class NativeBlackFoxSwordArt {
         final long start;
         final ServerLevel level;
         final double power;
-        final BlackFoxSwordCoreGrowth.Profile profile;
+        BlackFoxSwordCoreGrowth.Profile profile;
+        final LinkedHashMap<UUID,BlackFoxSwordActorEntity> hunters = new LinkedHashMap<>();
+        boolean combo;
+        long lastSwitch = -100, lastTick = Long.MIN_VALUE;
+        long syncUntil = -1;
         final Set<Entity> shots = Collections.newSetFromMap(new IdentityHashMap<>());
         Vec3 centre;
         int lastBarrage = -100;
@@ -99,6 +104,8 @@ public final class NativeBlackFoxSwordArt {
         if (Boolean.getBoolean("contractblade.shrineVerify")) events.addListener(NativeBlackSwordArtVerification::tick);
         events.addListener(EventPriority.HIGHEST, NativeBlackFoxSwordArt::joined);
         events.addListener(EventPriority.HIGHEST, NativeBlackFoxSwordArt::impact);
+        events.addListener(EventPriority.HIGHEST, BlackFoxSwordActorEntity::joined);
+        events.addListener(EventPriority.HIGHEST, BlackFoxSwordActorEntity::incoming);
         events.addListener(EventPriority.HIGHEST, NativeBlackFoxSwordArt::protect);
         events.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
@@ -122,10 +129,12 @@ public final class NativeBlackFoxSwordArt {
                     .setComboStateSuper(NativeBlackFoxSwordArt::choose).setProudSoulCost(0));
         }
         if (event.getRegistryKey().equals(ComboState.REGISTRY_KEY)) {
-            event.register(ComboState.REGISTRY_KEY, DEPLOY, () -> ComboState.Builder.newInstance()
-                    .startAndEnd(0, 1).priority(-100)
-                    .next(e -> NONE).nextOfTimeout(e -> NONE)
-                    .clickAction(e -> { if (e instanceof ServerPlayer p) deploy(p); }).build());
+            for (var key : List.of(DEPLOY, SWITCH)) {
+                event.register(ComboState.REGISTRY_KEY, key, () -> ComboState.Builder.newInstance()
+                        .startAndEnd(0, 1).priority(-100)
+                        .next(e -> NONE).nextOfTimeout(e -> NONE)
+                        .clickAction(e -> { if (e instanceof ServerPlayer p) commit(p, key.equals(SWITCH)); }).build());
+            }
         }
     }
 
@@ -136,12 +145,25 @@ public final class NativeBlackFoxSwordArt {
         ItemStack blade = p.getMainHandItem();
         var ref = NativeChannelService.selected(p.getServer(), p.getUUID(), blade);
         var state = BladeStateAccess.of(blade).orElse(null);
-        if (state == null || !ID.equals(state.getSlashArtsKey()) || ref == null || CORES.containsKey(p)
-                || (!p.getAbilities().instabuild && state.getProudSoulCount() < SOULS)) return NONE;
+        var core = CORES.get(p);
+        if (state == null || state.isBroken() || state.isSealed() || !ID.equals(state.getSlashArtsKey())
+                || ref == null || !entitled(p,blade)) return NONE;
         var profile = BlackFoxSwordCoreGrowth.ready(ContractAbilityProgressionService.query(p, blade, ID));
         if (profile == null) return NONE;
-        RELEASES.put(p, new Release(blade, ref, p.level().getGameTime(), profile));
-        return DEPLOY;
+        if (core != null) {
+            if (!core.ref.equals(ref) || core.lastSwitch == p.level().getGameTime()) return NONE;
+            if (!profile.has(BlackFoxSwordCoreGrowth.COMBO)) return deny(p,"combo_locked");
+            if (!canSwitch(core, profile)) return deny(p,"follow_unavailable");
+        }
+        if (!p.getAbilities().instabuild && state.getProudSoulCount() < (core == null ? SOULS : SWITCH_SOULS))
+            return deny(p,"souls");
+        RELEASES.put(p, new Release(blade, ref, p.level().getGameTime(), profile, core));
+        return core == null ? DEPLOY : SWITCH;
+    }
+
+    private static ResourceLocation deny(ServerPlayer player, String reason) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("maid_weapon.fox.sa."+reason),true);
+        return NONE;
     }
 
     private static int cost(SpiritCosts.Action action) {
@@ -154,19 +176,43 @@ public final class NativeBlackFoxSwordArt {
         return result == Payment.PAID || result == Payment.WAIVED;
     }
 
-    private static void deploy(ServerPlayer p) {
+    private static boolean canSwitch(Formation core, BlackFoxSwordCoreGrowth.Profile profile) {
+        long age = core.level.getGameTime() - core.start;
+        return profile.has(BlackFoxSwordCoreGrowth.COMBO) && core.owner.serverLevel() == core.level
+                && age >= 0 && age < BlackFoxSwordCoreTimeline.DURATION
+                && BlackFoxSwordCoreTimeline.canFollow((int)age, core.combo);
+    }
+
+    private static void commit(ServerPlayer p, boolean switching) {
         var release = RELEASES.remove(p);
-        if (release == null || CORES.containsKey(p) || p.level().getGameTime() != release.tick
+        if (release == null || (release.expected != null) != switching || CORES.get(p) != release.expected
+                || p.level().getGameTime() != release.tick
                 || p.getMainHandItem() != release.blade || !p.isAlive() || p.isSpectator()
                 || !release.ref.equals(NativeChannelService.selected(p.getServer(), p.getUUID(), release.blade))
                 || !entitled(p, release.blade)) return;
         var state = BladeStateAccess.of(release.blade).orElse(null);
+        int souls = switching ? SWITCH_SOULS : SOULS;
         if (state == null || state.isBroken() || state.isSealed() || !ID.equals(state.getSlashArtsKey())
-                || (!p.getAbilities().instabuild && state.getProudSoulCount() < SOULS)) return;
-        var core = new Formation(p, release);
-        if (!pay(p, release.blade, SpiritCosts.Action.BLACK_SUMMON)) return;
-        if (!p.getAbilities().instabuild) state.setProudSoulCount(state.getProudSoulCount() - SOULS);
-        CORES.put(p, core);
+                || (!p.getAbilities().instabuild && state.getProudSoulCount() < souls)) return;
+        if (switching && (!canSwitch(release.expected, release.profile)
+                || release.expected.lastSwitch == release.tick)) return;
+        if (!pay(p, release.blade, switching ? SpiritCosts.Action.BLACK_MODE : SpiritCosts.Action.BLACK_SUMMON)) {
+            deny(p,"resonance");
+            return;
+        }
+        if (!p.getAbilities().instabuild) state.setProudSoulCount(state.getProudSoulCount() - souls);
+        if (!switching) {
+            CORES.put(p, new Formation(p, release));
+            return;
+        }
+        var core = release.expected;
+        clearAttacks(core);
+        core.profile = release.profile;
+        core.combo = !core.combo;
+        core.lastSwitch = release.tick;
+        core.lastBarrage = (int)(release.tick - core.start);
+        core.syncUntil = core.profile.has(BlackFoxSwordCoreGrowth.SYNC)
+                ? release.tick + core.profile.count("sync_duration",24) : -1;
     }
 
     private static ItemStack original(Formation core) {
@@ -208,6 +254,8 @@ public final class NativeBlackFoxSwordArt {
             clear(p);
             return;
         }
+        if (core.lastTick == now) return;
+        core.lastTick = now;
         for (var entity : List.copyOf(core.shots)) {
             var shot = SHOTS.get(entity);
             if (shot == null || entity.isRemoved() || now >= shot.expires) remove(entity);
@@ -220,8 +268,12 @@ public final class NativeBlackFoxSwordArt {
         }
         var hub = core.centre.add(0, 7, 0);
         if (age % 5 == 0) core.level.sendParticles(ParticleTypes.WITCH,hub.x,hub.y,hub.z,4,.35,.2,.35,0);
+        if (age < BlackFoxSwordCoreTimeline.DEPLOY) return;
+        boolean sync = now < core.syncUntil;
+        if (core.combo || sync) hunt(core, blade);
+        else clearHunters(core);
         int interval = core.profile.count("barrage_interval",12);
-        if (age < BlackFoxSwordCoreTimeline.DEPLOY || age - core.lastBarrage < interval) return;
+        if (core.combo && !sync || age - core.lastBarrage < interval) return;
         var radius = core.profile.barrageRadius();
         var targets = core.level.getEntitiesOfClass(LivingEntity.class, new AABB(core.centre,core.centre).inflate(radius),
                 target -> hostile(p,target) && target.position().distanceToSqr(core.centre) <= radius * radius).stream()
@@ -230,7 +282,7 @@ public final class NativeBlackFoxSwordArt {
                 .limit(core.profile.count("max_targets",8)).toList();
         if (targets.isEmpty()) return;
         core.lastBarrage = (int)age;
-        int budget = core.profile.count("projectile_count",4);
+        int budget = sync ? 1 : core.profile.count("projectile_count",4);
         for (int i = 0; i < budget && core.shots.size() < 46; i++) {
             int cycle = (int)(age / interval) + i;
             var target = i % 2 == 0 ? targets.getFirst() : targets.get(cycle % targets.size());
@@ -254,13 +306,82 @@ public final class NativeBlackFoxSwordArt {
                 continue;
             }
             // Reuse Forge's 20-tick contract window: extra targets or projectiles never multiply upkeep.
-            if (!WINDOWS.computeIfAbsent(p, ignored -> new ResonancePaymentWindow())
-                    .pay(p.getServer().overworld().getGameTime(),20,
-                            () -> pay(p,blade,SpiritCosts.Action.BLACK_UPKEEP))) {
+            if (!fund(p, blade)) {
                 remove(sword);
                 break;
             }
         }
+    }
+
+    private static boolean fund(ServerPlayer owner, ItemStack blade) {
+        return WINDOWS.computeIfAbsent(owner, ignored -> new ResonancePaymentWindow())
+                .pay(owner.getServer().overworld().getGameTime(),20,
+                        () -> pay(owner,blade,SpiritCosts.Action.BLACK_UPKEEP));
+    }
+
+    private static boolean canHunt(Formation core, LivingEntity target) {
+        return CORES.get(core.owner) == core && (core.combo || core.level.getGameTime() < core.syncUntil)
+                && !original(core).isEmpty() && huntTarget(core, target);
+    }
+
+    private static boolean huntTarget(Formation core, LivingEntity target) {
+        double radius = core.profile.comboRadius();
+        return target.level() == core.level && hostile(core.owner, target)
+                && target.position().distanceToSqr(core.centre) <= radius * radius
+                && core.level.clip(new ClipContext(core.centre.add(0,7,0), target.getEyePosition(),
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, core.owner)).getType() == HitResult.Type.MISS;
+    }
+
+    private static void hunt(Formation core, ItemStack blade) {
+        core.hunters.values().removeIf(hunter -> {
+            if (hunter.validVictim()) return false;
+            hunter.discard();
+            return true;
+        });
+        var bounds = new AABB(core.centre, core.centre).inflate(core.profile.comboRadius());
+        var lock = BladeStateAccess.of(blade).map(state -> core.level.getEntity(state.getTargetEntityId())).orElse(null);
+        var targets = core.level.getEntitiesOfClass(LivingEntity.class,bounds,t -> huntTarget(core,t)).stream()
+                .sorted(Comparator.comparingInt((LivingEntity t) -> core.profile.has(BlackFoxSwordCoreGrowth.FOCUS)
+                                && t == lock ? 0 : 1)
+                        .thenComparingDouble(t -> t.position().distanceToSqr(core.centre))
+                        .thenComparing(Entity::getUUID))
+                .limit(core.profile.count("max_targets",8)).toList();
+        if (targets.isEmpty() || !fund(core.owner, blade)) {
+            clearHunters(core);
+            return;
+        }
+        if (core.profile.has(BlackFoxSwordCoreGrowth.FOCUS) && !targets.isEmpty()
+                && targets.getFirst() == lock && !core.hunters.containsKey(lock.getUUID())
+                && core.hunters.size() >= core.profile.hunters()) {
+            var last = core.hunters.sequencedKeySet().getLast();
+            core.hunters.remove(last).discard();
+        }
+        for (var target : targets) {
+            if (core.hunters.size() >= core.profile.hunters()) break;
+            if (core.hunters.containsKey(target.getUUID())) continue;
+            var actor = BlackFoxBossCompat.HUNTER.get().create(core.level);
+            if (actor == null) break;
+            actor.initialize(target,blade,core.owner.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE),
+                    () -> canHunt(core,target));
+            if (core.level.addFreshEntity(actor)) core.hunters.put(target.getUUID(),actor);
+            else actor.discard();
+        }
+        core.hunters.values().forEach(BlackFoxSwordActorEntity::attack);
+    }
+
+    static List<BlackFoxSwordActorEntity> hunters(ServerPlayer p) {
+        var core = CORES.get(p);
+        return core == null ? List.of() : List.copyOf(core.hunters.values());
+    }
+
+    private static void clearHunters(Formation core) {
+        core.hunters.values().forEach(Entity::discard);
+        core.hunters.clear();
+    }
+
+    private static void clearAttacks(Formation core) {
+        clearHunters(core);
+        for (var sword : List.copyOf(core.shots)) remove(sword);
     }
 
     private static boolean accepts(Shot shot, Entity entity) {
@@ -295,7 +416,7 @@ public final class NativeBlackFoxSwordArt {
     static void clear(ServerPlayer p) {
         RELEASES.remove(p);
         var core = CORES.remove(p);
-        if (core != null) for (var sword : List.copyOf(core.shots)) remove(sword);
+        if (core != null) clearAttacks(core);
     }
 
     private static void remove(Entity entity) {

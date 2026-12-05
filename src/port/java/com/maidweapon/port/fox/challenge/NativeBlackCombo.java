@@ -4,7 +4,9 @@ import mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess;
 import mods.flammpfeil.slashblade.registry.ComboStateRegistry;
 import mods.flammpfeil.slashblade.registry.combo.ComboState;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.world.item.ItemStack;
 
 /** Original B1-B7 input and timeout driver, now typed against 1.21.1 native registries and components.
@@ -13,17 +15,25 @@ import net.minecraft.world.item.ItemStack;
 final class NativeBlackCombo implements AutoCloseable {
     private static final ResourceLocation NONE=ResourceLocation.parse("slashblade:none");
     private static final ResourceLocation STANDBY=ResourceLocation.parse("slashblade:standby");
-    private final NativeBlackCombatScope scope;
+    private final LivingEntity actor;
+    private final Supplier<LivingEntity> target;
+    private final BooleanSupplier allowed;
+    private final Runnable beforeTick, cleanup;
     private final ItemStack blade;
     private ResourceLocation stage;
     private long lastTick=Long.MIN_VALUE,stageStartedAt;
     NativeBlackCombo(NativeBlackCombatScope scope,ItemStack blade){
-        this.scope=scope;this.blade=blade;
-        if(BladeStateAccess.getData(blade).isEmpty()||scope.actor().getMainHandItem()!=blade)
+        this(scope.actor(),blade,scope::challenger,scope::combo,scope::prune,scope::endCombo);
+    }
+    NativeBlackCombo(LivingEntity actor,ItemStack blade,Supplier<LivingEntity> target,BooleanSupplier allowed,
+                     Runnable beforeTick,Runnable cleanup){
+        this.actor=actor;this.blade=blade;this.target=target;this.allowed=allowed;
+        this.beforeTick=beforeTick;this.cleanup=cleanup;
+        if(BladeStateAccess.getData(blade).isEmpty()||actor.getMainHandItem()!=blade)
             throw new IllegalArgumentException("Native equipped blade required");
     }
-    void start(java.util.function.Predicate<net.minecraft.world.entity.Entity> guard){
-        stop();scope.beginCombo(guard);change(ResourceLocation.parse("slashblade:combo_b1"));
+    void start(Runnable authorize){
+        stop();authorize.run();change(ResourceLocation.parse("slashblade:combo_b1"));
     }
     private ComboState resolve(ResourceLocation id){
         if(id==null||!id.getNamespace().equals("slashblade")||!(id.getPath().startsWith("combo_b")||id.equals(NONE)||id.equals(STANDBY)))
@@ -31,16 +41,16 @@ final class NativeBlackCombo implements AutoCloseable {
         return java.util.Objects.requireNonNull(ComboStateRegistry.REGISTRY.get(id),"Missing registered combo "+id);
     }
     private void change(ResourceLocation next){
-        resolve(next);stage=next;stageStartedAt=scope.actor().level().getGameTime();
+        resolve(next);stage=next;stageStartedAt=actor.level().getGameTime();
         var state=BladeStateAccess.of(blade).orElseThrow();
-        state.updateComboSeq(scope.actor(),next);
-        state.setTargetEntityId(scope.challenger().getId());
+        state.updateComboSeq(actor,next);
+        state.setTargetEntityId(target.get().getId());
     }
     void tick(){
         if(stage==null||stage.equals(NONE))return;
-        if(!scope.combo()||scope.actor().getMainHandItem()!=blade){stop();return;}
-        var boss=scope.actor();long now=boss.level().getGameTime();
-        if(lastTick==now)return;lastTick=now;scope.prune();
+        if(!allowed.getAsBoolean()||actor.getMainHandItem()!=blade){stop();return;}
+        var boss=actor;long now=boss.level().getGameTime();
+        if(lastTick==now)return;lastTick=now;beforeTick.run();
         var state=BladeStateAccess.of(blade).orElseThrow();
         var combo=resolve(stage);long elapsed=state.getElapsedTime(boss);
         var next=combo.getNext(boss);
@@ -49,18 +59,18 @@ final class NativeBlackCombo implements AutoCloseable {
         }else if(elapsed*50>combo.getTimeoutMS()){
             change(combo.getNextOfTimeout(boss));combo=resolve(stage);
         }
-        if(stage.equals(NONE)){scope.endCombo();return;}
+        if(stage.equals(NONE)){cleanup.run();return;}
         combo.tickAction(boss);
     }
     ResourceLocation stage(){return stage;}
     long stageStartedAt(){return stageStartedAt;}
     boolean finished(){return NONE.equals(stage);}
     void stop(){
-        scope.endCombo();
-        if(stage!=null&&scope.actor().getMainHandItem()==blade){
-            BladeStateAccess.of(blade).ifPresent(s->{s.setComboSeq(STANDBY);s.setLastActionTime(scope.actor().level().getGameTime());s.setTargetEntityId(-1);});
-            scope.actor().getPersistentData().remove("sb_yrot");
-            scope.actor().getPersistentData().remove("sb_yrot_prev");
+        cleanup.run();
+        if(stage!=null&&actor.getMainHandItem()==blade){
+            BladeStateAccess.of(blade).ifPresent(s->{s.setComboSeq(STANDBY);s.setLastActionTime(actor.level().getGameTime());s.setTargetEntityId(-1);});
+            actor.getPersistentData().remove("sb_yrot");
+            actor.getPersistentData().remove("sb_yrot_prev");
         }
         stage=null;lastTick=Long.MIN_VALUE;stageStartedAt=0;
     }

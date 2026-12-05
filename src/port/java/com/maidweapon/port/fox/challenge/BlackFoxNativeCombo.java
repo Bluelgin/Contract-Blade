@@ -11,7 +11,7 @@ final class BlackFoxNativeCombo {
         if(scope==null||!scope.valid())return;
         if(driver==null){
             driver=new NativeBlackCombo(scope,actor.body().getMainHandItem());
-            driver.start(source->actor.combat().parryNative(scope.challenger(),source));
+            driver.start(()->scope.beginCombo(source->actor.combat().parryNative(scope.challenger(),source)));
         }
         driver.tick();
     }

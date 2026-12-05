@@ -28,6 +28,7 @@ public final class BlackFoxTrialClientRenderers {
         event.registerEntityRenderer(BlackFoxBossCompat.BOSS.get(), BossPreview::new);
         event.registerEntityRenderer(BlackFoxBossCompat.CORE.get(), context ->
                 new MarkerPreview<>(context, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 1.2f));
+        event.registerEntityRenderer(BlackFoxBossCompat.HUNTER.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(BlackFoxBossCompat.MINOR.get(), context ->
                 new MarkerPreview<>(context, Blocks.AMETHYST_BLOCK.defaultBlockState(), .25f));
     }

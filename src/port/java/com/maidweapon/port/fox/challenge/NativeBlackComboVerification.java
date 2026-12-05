@@ -35,7 +35,7 @@ public final class NativeBlackComboVerification {
         actor.setItemSlot(EquipmentSlot.MAINHAND,blade);
         require(level.addFreshEntity(actor)&&level.addFreshEntity(foreign),"actual fixture entities");
         try(var scope=NativeBlackCombatScope.open(actor,p,origin);var combo=new NativeBlackCombo(scope,actor.getMainHandItem())){
-            combo.start(source->false);
+            combo.start(()->scope.beginCombo(source->false));
             var state=BladeStateAccess.of(actor.getMainHandItem()).orElseThrow();
             require(state.getComboSeq().getPath().equals("combo_b1"),"native B1 state");
             var bounds=new AABB(p.position().subtract(4,2,4),p.position().add(4,4,4));

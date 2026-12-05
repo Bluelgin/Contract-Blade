@@ -4,6 +4,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -16,8 +18,17 @@ public final class BlackFoxBossCompat{
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxBossEntity>> BOSS=TYPES.register("black_fox_boss",()->EntityType.Builder.of(BlackFoxBossEntity::new,MobCategory.MONSTER).sized(.65f,1.8f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_boss"));
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxCoreEntity>> CORE=TYPES.register("black_fox_core",()->EntityType.Builder.of(BlackFoxCoreEntity::new,MobCategory.MONSTER).sized(1.5f,1.5f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_core"));
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxMinorCutEntity>> MINOR=TYPES.register("black_fox_minor_cut",()->EntityType.Builder.of(BlackFoxMinorCutEntity::new,MobCategory.MISC).sized(.6f,.6f).clientTrackingRange(12).updateInterval(1).noSave().fireImmune().build("maid_weapon:black_fox_minor_cut"));
+    static final DeferredHolder<EntityType<?>,EntityType<BlackFoxSwordActorEntity>> HUNTER=TYPES.register(
+        "black_fox_sword_actor",()->EntityType.Builder.of(BlackFoxSwordActorEntity::new,MobCategory.MISC)
+            .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(2).noSave().fireImmune().build("maid_weapon:black_fox_sword_actor"));
     public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();NativeBlackFoxSwordArt.register(bus);}
-    private static void attributes(EntityAttributeCreationEvent e){e.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().build());e.put(CORE.get(),BlackFoxCoreEntity.attributes().build());}
+    private static void attributes(EntityAttributeCreationEvent event) {
+        // SlashBlade 2.2.1 reads this otherwise player-only attribute on every native B attack.
+        event.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().add(Attributes.SWEEPING_DAMAGE_RATIO).build());
+        event.put(CORE.get(),BlackFoxCoreEntity.attributes().build());
+        event.put(HUNTER.get(),Mob.createMobAttributes().add(Attributes.ATTACK_DAMAGE,8)
+                .add(Attributes.SWEEPING_DAMAGE_RATIO).build());
+    }
     static BlackFoxBossEntity spawn(ServerPlayer player,BlockPos origin){
         return Boolean.getBoolean("contractblade.shrineVerify") ? spawn(player, origin, false) : null;
     }

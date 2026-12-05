@@ -27,12 +27,20 @@ final class NativeBlackSwordArtVerification {
         final Husk target;
         final ItemStack blade;
         final float health;
+        final net.minecraft.world.phys.Vec3 targetPos, bystanderPos;
         final long expires;
         final int paid;
         boolean sawPaidVolley;
+        boolean switched;
+        float comboHealth, bystanderHealth;
+        Husk bystander;
+        final java.util.Set<String> stages = new java.util.HashSet<>();
+        long comboExpires;
         Trial(ServerPlayer owner, Husk target, ItemStack blade, long expires, int paid) {
             this.owner = owner; this.target = target; this.blade = blade;
             this.health = target.getHealth(); this.expires = expires; this.paid = paid;
+            targetPos = target.position();
+            bystanderPos = targetPos.add(0,0,1.5);
         }
     }
     private static int cost(SpiritCosts.Action action) {
@@ -62,7 +70,11 @@ final class NativeBlackSwordArtVerification {
         require(victim != null, "native target");
         victim.setNoAi(true);
         victim.setNoGravity(true);
-        victim.moveTo(x,y,z+9,180,0);
+        victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        victim.setHealth(1000);
+        victim.setPersistenceRequired();
+        victim.moveTo(x,y,z+5,180,0);
         require(level.addFreshEntity(victim),"publish actual hostile at the native shot position");
         int before = NativeResonanceService.currentStored(server,owner.getUUID(),blade);
         require(before >= 50, "stored native resonance");
@@ -81,7 +93,20 @@ final class NativeBlackSwordArtVerification {
         var trial = TRIALS.get(event.getServer());
         if (trial == null) return;
         var p = trial.owner;
+        if (trial.switched) {
+            // Keep the selection fixture stationary; native attacks can apply displacement independently of knockback.
+            trial.target.setPos(trial.targetPos);
+            trial.target.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            if (trial.bystander!=null) {
+                trial.bystander.setPos(trial.bystanderPos);
+                trial.bystander.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            }
+        }
         NativeBlackFoxSwordArt.tick(p);
+        if (trial.switched) {
+            verifyCombo(event.getServer(),trial);
+            return;
+        }
         if (!trial.sawPaidVolley && NativeBlackFoxSwordArt.shots(p) > 0) {
             require(NativeBlackFoxSwordArt.shots(p) > 1
                     && NativeResonanceService.currentStored(p.getServer(),p.getUUID(),trial.blade)
@@ -91,13 +116,25 @@ final class NativeBlackSwordArtVerification {
         }
         if (trial.target.getHealth() < trial.health) {
             require(trial.sawPaidVolley, "only a paid volley can register the hit");
-            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
-            NativeBlackFoxSwordArt.tick(p);
-            require(!NativeBlackFoxSwordArt.active(p) && NativeBlackFoxSwordArt.shots(p)==0,
-                    "loss of original blade cancels active shots");
-            trial.target.discard();
-            TRIALS.remove(event.getServer());
-            LogUtils.getLogger().info("NATIVE_BLACK_SWORD_ART_PASS: native charge, real souls/resonance, hostile projectile hit, foreign denial, cleanup");
+            var mastery = com.maidweapon.port.mastery.NativeMasteryData.get(p.getServer());
+            // Actual persisted progression API on a disposable fixture; no gameplay shortcut.
+            for (int i=0; i<12 && mastery.read(p.getUUID()).level()<5; i++)
+                mastery.credit(p.getUUID(),5,"minecraft:ender_dragon");
+            require(mastery.read(p.getUUID()).level()==5,"fixture has Lv5 Combo B");
+            var state = BladeStateAccess.of(trial.blade).orElseThrow();
+            state.setComboSeq(NONE);
+            int before = NativeResonanceService.currentStored(p.getServer(),p.getUUID(),trial.blade);
+            require(NativeBlackFoxSwordArt.SWITCH.equals(state.doChargeAction(p,60))
+                    && state.getProudSoulCount()==50
+                    && NativeResonanceService.currentStored(p.getServer(),p.getUUID(),trial.blade)==before,
+                    "Lv5 native switch costs thirty souls and no extra resonance");
+            state.setComboSeq(NONE);
+            state.doChargeAction(p,60);
+            require(state.getProudSoulCount()==50,"same-tick switch cannot double-pay");
+            require(NativeBlackFoxSwordArt.shots(p)==0,"switch removed previous barrage shots");
+            trial.comboHealth = trial.target.getHealth();
+            trial.comboExpires = p.level().getGameTime()+160;
+            trial.switched = true;
         } else if (p.level().getGameTime() >= trial.expires) {
             trial.target.discard();
             NativeBlackFoxSwordArt.clear(p);
@@ -105,5 +142,55 @@ final class NativeBlackSwordArtVerification {
             LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: paid Black Fox charge did not damage the native hostile target");
         }
     }
+    private static void verifyCombo(MinecraftServer server, Trial trial) {
+        var p = trial.owner;
+        var hunters = NativeBlackFoxSwordArt.hunters(p);
+        require(hunters.size()<=1,"Lv5 allows exactly one hunter");
+        if (!hunters.isEmpty()) {
+            var primary = hunters.getFirst().victim();
+            require(primary==trial.target,"fixture selected "+primary.getType()+" at "+primary.position()
+                    +" (bystander: "+(primary==trial.bystander)+") instead of expected "+trial.target.position()
+                    +" hp="+trial.target.getHealth()+" removed="+trial.target.isRemoved()+" stages="+trial.stages);
+            if (trial.bystander==null) {
+                trial.bystander = EntityType.HUSK.create(p.serverLevel());
+                require(trial.bystander!=null,"second real hostile");
+                trial.bystander.setNoAi(true);
+                trial.bystander.setNoGravity(true);
+                trial.bystander.setPersistenceRequired();
+                trial.bystander.moveTo(trial.bystanderPos);
+                require(p.serverLevel().addFreshEntity(trial.bystander),"publish neighboring hostile after primary assignment");
+                trial.bystanderHealth = trial.bystander.getHealth();
+            }
+            var stage = hunters.getFirst().stage();
+            if (stage!=null) trial.stages.add(stage.getPath());
+        }
+        var state = BladeStateAccess.of(trial.blade).orElseThrow();
+        require(!state.getComboSeq().getPath().startsWith("combo_b"),"proxy must not run Combo B on owner");
+        require(trial.bystander==null || trial.bystander.getHealth()==trial.bystanderHealth,"Combo B damaged a nearby unselected hostile");
+        if (java.util.stream.IntStream.rangeClosed(1,7).allMatch(i -> trial.stages.contains("combo_b"+i)) && trial.target.getHealth()<trial.comboHealth) {
+            state.setComboSeq(NONE);
+            require(NativeBlackFoxSwordArt.SWITCH.equals(state.doChargeAction(p,60)) && state.getProudSoulCount()==20
+                    && NativeBlackFoxSwordArt.hunters(p).isEmpty()
+                    && hunters.stream().allMatch(h -> h.isRemoved() && h.shots()==0),
+                    "second native switch clears hunter and captured projectiles");
+            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            NativeBlackFoxSwordArt.tick(p);
+            require(!NativeBlackFoxSwordArt.active(p) && NativeBlackFoxSwordArt.shots(p)==0,
+                    "loss of original blade clears active formation");
+            trial.target.discard();
+            if (trial.bystander!=null) trial.bystander.discard();
+            TRIALS.remove(server);
+            LogUtils.getLogger().info("NATIVE_BLACK_PLAYER_COMBO_PASS: Lv5 native B1-B7, scoped real damage, 30 souls once per switch, no extra resonance, hunter cleanup");
+            LogUtils.getLogger().info("NATIVE_BLACK_SWORD_ART_PASS: native charge, real souls/resonance, hostile projectile hit, foreign denial, cleanup");
+        } else if (p.level().getGameTime()>=trial.comboExpires) {
+            trial.target.discard();
+            if (trial.bystander!=null) trial.bystander.discard();
+            NativeBlackFoxSwordArt.clear(p);
+            TRIALS.remove(server);
+            LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: Combo B stages {}, target health before={}, now={}",
+                    trial.stages, trial.comboHealth, trial.target.getHealth());
+        }
+    }
+
     private NativeBlackSwordArtVerification() { }
 }
