@@ -205,14 +205,17 @@ public final class BlackFoxController {
         var before = fight.skill(); fight.hit(damage);
         if (before != fight.skill()) { BlackFoxEffects.tell(boss(), true); synchronize(); }
     }
-    public void defeat() {
+    public void defeat(DamageSource source) {
         if(fight.skill()==BlackFoxFight.Skill.DEFEATED) return;
         if(shadowMode()) {
             var target=player();
             if(target==null) return;
             if(shadow().voidForm()) {
-                var site=boss().position();
-                finishDefeat(site);
+                // The model changes but the arena and original blade are tied to this encounter.
+                // Restore a living scope before verifying the lethal hit and persisting victory.
+                boss().setHealth(1);
+                if(BlackFoxEncounters.confirmVoidVictory((BlackFoxBossEntity)actor,source))
+                    finishDefeat(boss().position());
             } else if(!shadow().unbound()) {
                 // A large hit cannot bypass the established phase-two reveal.
                 boss().setHealth(boss().getMaxHealth()*.49f);

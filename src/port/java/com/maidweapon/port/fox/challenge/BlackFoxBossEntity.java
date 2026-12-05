@@ -175,7 +175,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
         if (accepted && getHealth() < before) controller.damageAccepted();
         return accepted;
     }
-    @Override public void die(DamageSource source) { controller.defeat(); }
+    @Override public void die(DamageSource source) { controller.defeat(source); }
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) { return InteractionResult.FAIL; }
     @Override protected boolean shouldDespawnInPeaceful() { return false; }
     @Override public boolean removeWhenFarAway(double distance) { return false; }

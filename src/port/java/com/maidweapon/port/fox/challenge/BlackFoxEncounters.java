@@ -67,12 +67,23 @@ final class BlackFoxEncounters{
                 || !boss.combat().corruption().ownsFinalCore(core) || !authorized(source, boss)) {
             return false;
         }
+        return persistVictory(boss,session,core.getUUID());
+    }
+
+    static boolean confirmVoidVictory(BlackFoxBossEntity fox,DamageSource source) {
+        var session=SESSIONS.get(fox);
+        if(session==null || !fox.voidCombat() || !authorized(source,fox)) return false;
+        // The final form reuses the bound actor instead of spawning a separate core.
+        return persistVictory(fox,session,fox.getUUID());
+    }
+
+    private static boolean persistVictory(BlackFoxCombatant boss,Session session,UUID finalTarget) {
         // Isolated combat fixtures have no original blade to settle.
         if (session.custody == null) return true;
         var server = session.player.getServer();
         if (!NativeBlackFoxEscrow.get(server).confirmVictory(server, session.player.getUUID(), session.custody,
-                boss.body().getUUID(), core.getUUID())) return false;
-        var keepsake = server.getAdvancements().get(net.minecraft.resources.ResourceLocation.parse("maid_weapon:black_fox_witness"));
+                boss.body().getUUID(), finalTarget)) return false;
+        var keepsake=server.getAdvancements().get(net.minecraft.resources.ResourceLocation.parse("maid_weapon:black_fox_witness"));
         if (keepsake != null) for (var guest : GUESTS.getOrDefault(boss, Set.of())) {
             if (member(boss, guest)) guest.getAdvancements().award(keepsake, "with_party");
         }
