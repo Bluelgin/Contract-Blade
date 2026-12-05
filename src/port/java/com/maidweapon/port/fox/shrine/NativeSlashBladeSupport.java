@@ -11,6 +11,7 @@ import net.neoforged.neoforge.common.NeoForge;
 /** Optional class-loading boundary. Native persistent blade component, never legacy ForgeCaps/NBT. */
 public final class NativeSlashBladeSupport {
     public static boolean loaded(){return ModList.get().isLoaded("slashblade");}
+    public static boolean isBlade(ItemStack stack){return loaded()&&Api.isBlade(stack);}
     public static boolean isWhite(ItemStack stack){return loaded()&&Api.isWhite(stack);}
     public static boolean isBlack(ItemStack stack){return loaded()&&Api.isBlack(stack);}
     public static boolean isStand(Entity entity){return loaded()&&Api.isStand(entity);}
@@ -26,6 +27,9 @@ public final class NativeSlashBladeSupport {
 
     private static final class Api {
         private static final ResourceLocation WHITE=ResourceLocation.parse("slashblade:fox_white");
+        static boolean isBlade(ItemStack stack){
+            return stack!=null&&!stack.isEmpty()&&stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade;
+        }
         static boolean isWhite(ItemStack stack){
             return stack!=null&&!stack.isEmpty()&&stack.getItem() instanceof mods.flammpfeil.slashblade.item.ItemSlashBlade
                 &&mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.getData(stack)

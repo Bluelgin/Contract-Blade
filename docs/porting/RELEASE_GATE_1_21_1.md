@@ -172,3 +172,19 @@ tracking never shows the original, the visitor returns safely without a
 replacement. Normal despawn, destruction, rules added by other mods and
 abrupt interruption do not guarantee recovery. The optional receipt list
 does not grant access to old deaths for which no drop was recorded.
+
+### Contract intake parity
+
+The dedicated Maid Blade family accepts an unbound main-hand right-click
+as the shortcut around the altar. A rejected capture does not fall through
+to the TLM inventory, and a bound blade leaves the ordinary interaction alone.
+Ordinary SlashBlades and native weapons use the altar's soul-slab path, not the
+shortcut. The native fixture exercises slot admission, infusion, preservation of
+SlashBlade state and maid identity/inventory, manifest/recall, extraction, and
+rejection of a stale copy. This is not support for every external combat mod.
+
+A paid White Fox offering is independent of model-pack availability. When its
+cosmetic model is not registered, the native TLM model is used but the same
+White Fox grant and original-home checks apply. The native fixture separately
+exercises the normal fox model, missing art, a foreign payer, and duplicate
+claims. It does not reconstruct an already ambiguous persisted claim.

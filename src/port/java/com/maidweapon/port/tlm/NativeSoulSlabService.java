@@ -3,7 +3,7 @@ package com.maidweapon.port.tlm;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.maidweapon.port.init.PortDataTypes;
-import com.maidweapon.port.item.NativeContractSwordItem;
+import com.maidweapon.port.item.NativeCarriers;
 import com.maidweapon.port.storage.*;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 public final class NativeSoulSlabService {
     public static boolean filled(ItemStack s){return s.getCount()==1&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals("touhou_little_maid:smart_slab_has_maid")&&s.has(InitDataComponent.MAID_INFO.get());}
     public static boolean empty(ItemStack s){return s.getCount()==1&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals("touhou_little_maid:smart_slab_empty");}
-    public static boolean blankWeapon(ItemStack s){return s.getCount()==1&&!com.maidweapon.port.projection.NativeProjection.isCopy(s)&&s.getItem() instanceof NativeContractSwordItem&&!s.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!s.has(PortDataTypes.CONTRACT_CHANNELS.get())&&!ContractStackDataAccess.hasOwnedData(s);}
+    public static boolean blankWeapon(ItemStack s){return NativeCarriers.ordinaryTableWeapon(s)&&!s.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!s.has(PortDataTypes.CONTRACT_CHANNELS.get())&&!ContractStackDataAccess.hasOwnedData(s);}
 
     public static boolean importInto(ServerPlayer player,ItemStack weapon,ItemStack slab){
         if(player==null||!player.isAlive()||player.isSpectator()||!player.getServer().isSameThread()||!blankWeapon(weapon)||!filled(slab))return false;
@@ -58,7 +58,7 @@ public final class NativeSoulSlabService {
         return true;
     }
     public static boolean canExtract(net.minecraft.world.entity.player.Player player,ItemStack weapon,ItemStack slab){
-        if(!empty(slab)||!(weapon.getItem() instanceof NativeContractSwordItem))return false;
+        if(!empty(slab)||!NativeCarriers.ordinaryTableWeapon(weapon))return false;
         var c=weapon.get(PortDataTypes.CONTRACT_CHANNELS.get());
         if(c!=null&&(c.selectedIntrinsic().isPresent()||c.external().isEmpty()))return false;
         if(player.level().isClientSide)return NativeChannelService.displayReference(weapon)!=null;

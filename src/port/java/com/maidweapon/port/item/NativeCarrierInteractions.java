@@ -19,6 +19,14 @@ import net.minecraft.world.item.context.UseOnContext;
 
 /** Shared server-authoritative item interactions, used by formal swords and fixtures. */
 public final class NativeCarrierInteractions {
+    /** Same gesture as Forge: claim this click before TLM can open its ordinary inventory. */
+    public static void captureDedicated(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if(!(event.getTarget() instanceof EntityMaid maid)
+                || !NativeContractSwordItem.canDirectCapture(event.getItemStack(),event.getHand()))return;
+        event.setCancellationResult(interactLivingEntity(event.getItemStack(),event.getEntity(),maid,event.getHand()));
+        event.setCanceled(true);
+    }
+
     public static InteractionResult interactLivingEntity(ItemStack stack, Player player,
                                                   LivingEntity entity, InteractionHand hand) {
         if (!(entity instanceof EntityMaid maid)) return InteractionResult.PASS;

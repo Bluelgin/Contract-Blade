@@ -49,8 +49,7 @@ public final class NativeIntrinsicSpirits {
      * Publication to the actual main hand remains the caller's responsibility.
      */
     public static ItemStack claimShrineWhite(ServerPlayer p,net.minecraft.world.entity.decoration.ItemFrame stand){
-        if(!com.maidweapon.port.fox.shrine.NativeShrineOffering.canClaim(p,stand)
-            ||!com.maidweapon.port.fox.FoxModelPackBootstrap.isRegistered(com.maidweapon.port.fox.FoxModelPackBootstrap.WHITE_MODEL))return ItemStack.EMPTY;
+        if(!com.maidweapon.port.fox.shrine.NativeShrineOffering.canClaim(p,stand))return ItemStack.EMPTY;
         var original=stand.getItem();
         if(original.has(PortDataTypes.WHITE_FOX_HOME.get())||original.has(PortDataTypes.CONTRACT_REFERENCE.get())
             ||original.has(PortDataTypes.CONTRACT_CHANNELS.get()))return ItemStack.EMPTY;
@@ -58,7 +57,12 @@ public final class NativeIntrinsicSpirits {
         var grant=stand.getUUID();
         blade.set(PortDataTypes.WHITE_FOX_HOME.get(),grant);
         var definition=new Definition(com.maidweapon.port.fox.shrine.NativeShrineOffering.WHITE_ID,"白狐",(owner,stack)->false,
-            maid->maid.setModelId(com.maidweapon.port.fox.FoxModelPackBootstrap.WHITE_MODEL));
+            maid->{
+                var white=com.maidweapon.port.fox.FoxModelPackBootstrap.WHITE_MODEL;
+                if(com.maidweapon.port.fox.FoxModelPackBootstrap.isRegistered(white))maid.setModelId(white);
+                // An unavailable cosmetic pack cannot block a paid offering. The
+                // TLM default model is safe; the intrinsic ID still grants White Fox.
+            });
         return create(p.serverLevel(),p.getUUID(),blade,definition,grant)?blade:ItemStack.EMPTY;
     }
     public static boolean createForGrant(ServerPlayer p,ItemStack carrier,ResourceLocation id,UUID grant){

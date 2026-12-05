@@ -89,6 +89,9 @@ public final class NativeShrineVerification {
             check(NativeCompanionService.recallRequested(p,blade,live),"white final recall refused");
             NativePurifyingEdgeVerification.run(p,stranger,blade,donor);
             NativeWhiteFoxTransferVerification.run(p,stranger,blade);
+            var offhandBefore=p.getOffhandItem();
+            NativeContractIntakeVerification.run(p,stranger,donor,original,threshold);
+            p.setItemInHand(InteractionHand.OFF_HAND,offhandBefore);
             com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackComboVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackBossVerification.run(level.getServer());

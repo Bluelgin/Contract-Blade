@@ -23,7 +23,7 @@ public final class NativeMaidInjectorMenu extends AbstractContainerMenu {
     public NativeMaidInjectorMenu(int id,Inventory inv,RegistryFriendlyByteBuf data){this(id,inv,data.readBlockPos());}
     public NativeMaidInjectorMenu(int id,Inventory inv,BlockPos pos){
         super(NativeContent.INJECTOR_MENU.get(),id);owner=inv.player;access=ContainerLevelAccess.create(owner.level(),pos);
-        addSlot(new Slot(contents,0,35,35){@Override public boolean mayPlace(ItemStack s){return NativeCarriers.formalWeapon(s)&&NativeCarriers.accepts(s);}@Override public int getMaxStackSize(){return 1;}});
+        addSlot(new Slot(contents,0,35,35){@Override public boolean mayPlace(ItemStack s){return NativeCarriers.tableWeapon(s);}@Override public int getMaxStackSize(){return 1;}});
         addSlot(new Slot(contents,1,71,35){@Override public boolean mayPlace(ItemStack s){return NativeSoulSlabService.filled(s)||NativeSoulSlabService.empty(s)||NativeWhiteFoxTransfer.isSeal(s);}@Override public int getMaxStackSize(){return 1;}});
         addSlot(new Slot(contents,2,116,35){@Override public boolean mayPlace(ItemStack s){return false;}});
         addSlot(new Slot(contents,3,142,35){@Override public boolean mayPlace(ItemStack s){return false;}});
@@ -50,7 +50,7 @@ public final class NativeMaidInjectorMenu extends AbstractContainerMenu {
         if(index<0||index>=slots.size())return ItemStack.EMPTY;var slot=slots.get(index);if(!slot.hasItem())return ItemStack.EMPTY;
         var source=slot.getItem();var old=source.copy();
         if(index<4){if(!moveItemStackTo(source,4,40,true))return ItemStack.EMPTY;}
-        else if(NativeCarriers.formalWeapon(source)){if(!moveItemStackTo(source,0,1,false))return ItemStack.EMPTY;}
+        else if(NativeCarriers.tableWeapon(source)){if(!moveItemStackTo(source,0,1,false))return ItemStack.EMPTY;}
         else if(NativeSoulSlabService.filled(source)||NativeSoulSlabService.empty(source)||NativeWhiteFoxTransfer.isSeal(source)){if(!moveItemStackTo(source,1,2,false))return ItemStack.EMPTY;}
         else return ItemStack.EMPTY;
         if(source.isEmpty())slot.set(ItemStack.EMPTY);else slot.setChanged();slot.onTake(p,source);return old;
