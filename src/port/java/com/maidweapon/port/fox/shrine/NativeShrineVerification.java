@@ -1,0 +1,112 @@
+package com.maidweapon.port.fox.shrine;
+
+import com.maidweapon.port.ability.progression.ContractAbilityProgressionService;
+import com.maidweapon.port.ability.progression.WhiteFoxBlessingGrowth;
+import com.maidweapon.port.companion.NativeCompanionService;
+import com.maidweapon.port.config.MaidWeaponConfig;
+import com.maidweapon.port.fox.FoxModelPackBootstrap;
+import com.maidweapon.port.storage.NativeChannelService;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+/** Opt-in disposable server verification of real template, native stand and native TLM lifecycle. */
+public final class NativeShrineVerification {
+    public static int run(ServerLevel level){
+        try{
+            check(Boolean.getBoolean("contractblade.shrineVerify")&&NativeSlashBladeSupport.loaded(),"optional runtime required");
+            var template=level.getStructureManager().get(ResourceLocation.parse("maid_weapon:shinkitsu_shrine")).orElseThrow();
+            check(template.getSize().equals(new net.minecraft.core.Vec3i(47,15,47)),"authored dimensions");
+            var spawn=new ChunkPos(level.getSharedSpawnPos());
+            var origin=new BlockPos(spawn.getMinBlockX()+32,level.getMinBuildHeight()+24,spawn.getMinBlockZ()+32);
+            // Same per-chunk clipping as world generation, not nine copies of the full stand.
+            for(int dx=0;dx<48;dx+=16)for(int dz=0;dz<48;dz+=16){
+                var cell=origin.offset(dx,0,dz);level.getChunkAt(cell);
+                var bounds=new BoundingBox(cell.getX(),level.getMinBuildHeight(),cell.getZ(),
+                    cell.getX()+15,level.getMaxBuildHeight()-1,cell.getZ()+15);
+                check(template.placeInWorld(level,origin,origin,NativeShrinePiece.settings().setBoundingBox(bounds),level.getRandom(),2),
+                    "template placement failed");
+            }
+            var stands=level.getEntitiesOfClass(ItemFrame.class,new AABB(net.minecraft.world.phys.Vec3.atLowerCornerOf(origin),net.minecraft.world.phys.Vec3.atLowerCornerOf(origin.offset(47,15,47))).inflate(2),
+                NativeShrineOffering::isProtected);
+            check(stands.size()==1,"expected one native offering stand, found "+stands.size());
+            var stand=stands.getFirst();
+            check(NativeSlashBladeSupport.isWhite(stand.getItem()),"native named blade missing");
+            var original=stand.getItem().copy();
+            var p=FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"ShrineOwner"));
+            var stranger=FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"ShrineOther"));
+            p.getInventory().clearContent();stranger.getInventory().clearContent();
+            p.getInventory().selected=0;stranger.getInventory().selected=0;
+            p.moveTo(stand.getX()+1,stand.getY(),stand.getZ(),0,0);
+            stranger.moveTo(stand.getX()+1,stand.getY(),stand.getZ(),0,0);
+            var donor=NativeSlashBladeSupport.newWhite(level.registryAccess());
+            check(!NativeShrineOffering.isHomeCarrier(donor),"ordinary named blade is a shrine home");
+            int threshold=MaidWeaponConfig.SHRINE_WHITE_FOX_KILLS.get();
+            check(threshold>0,"disposable fixture requires positive threshold");
+            NativeSlashBladeSupport.fixtureKills(donor,threshold-1);
+            p.setItemInHand(InteractionHand.OFF_HAND,donor);
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CAKE));
+            click(p,stand,InteractionHand.MAIN_HAND);
+            check(p.getMainHandItem().is(Items.CAKE)&&!p.getMainHandItem().isEmpty(),"under threshold consumed cake");
+            NativeSlashBladeSupport.fixtureKills(donor,threshold);
+            click(p,stand,InteractionHand.MAIN_HAND);
+            check(p.getMainHandItem().isEmpty()&&NativeShrineOffering.isProtected(stand),"offer consumed incorrectly or gave blade immediately");
+            click(stranger,stand,InteractionHand.MAIN_HAND);
+            check(stranger.getMainHandItem().isEmpty()&&NativeShrineOffering.isProtected(stand),"foreign claim");
+            stand.hurt(p.damageSources().playerAttack(p),1);
+            check(NativeShrineOffering.isProtected(stand)&&ItemStack.isSameItemSameComponents(original,stand.getItem()),"stand attack changed offering");
+            click(p,stand,InteractionHand.MAIN_HAND);
+            var blade=p.getMainHandItem();
+            check(NativeShrineOffering.originalHome(p,blade)&&stand.getItem().isEmpty(),"formal claim missing");
+            check(NativeChannelService.selected(level.getServer(),p.getUUID(),blade)!=null,"missing stored native authority");
+            check(NativeChannelService.selected(level.getServer(),stranger.getUUID(),blade)==null,"foreign authority");
+            check(ContractAbilityProgressionService.query(p,blade,WhiteFoxBlessingGrowth.ID).status()
+                ==ContractAbilityProgressionService.Status.READY,"white blessing origin not connected");
+            // Move to an unobstructed position; the shrine stand itself is inside authored geometry.
+            p.moveTo(origin.getX()+8.5,origin.getY()+19,origin.getZ()+8.5,0,0);
+            level.getChunkAt(p.blockPosition());
+            check(NativeCompanionService.manifestRequested(p,blade),"white fox manifest refused");
+            var live=NativeChannelService.selectedLive(level.getServer(),p.getUUID(),blade);
+            check(live!=null&&live.getModelId().equals(FoxModelPackBootstrap.WHITE_MODEL),"white fox native model/identity missing");
+            live.getMaidInv().setStackInSlot(0,new ItemStack(Items.DIAMOND,3));
+            check(NativeCompanionService.recallRequested(p,blade,live),"white fox recall refused");
+            check(NativeChannelService.selected(level.getServer(),p.getUUID(),blade)!=null,"white recall lost authority");
+            check(NativeCompanionService.manifestRequested(p,blade),"white fox remanifest refused");
+            live=NativeChannelService.selectedLive(level.getServer(),p.getUUID(),blade);
+            check(live!=null&&live.getMaidInv().getStackInSlot(0).getCount()==3,"white inventory lost");
+            check(NativeCompanionService.recallRequested(p,blade,live),"white final recall refused");
+            NativePurifyingEdgeVerification.run(p,stranger,blade,donor);
+            NativeWhiteFoxTransferVerification.run(p,stranger,blade);
+            var offhandBefore=p.getOffhandItem();
+            NativeContractIntakeVerification.run(p,stranger,donor,original,threshold);
+            p.setItemInHand(InteractionHand.OFF_HAND,offhandBefore);
+            com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
+            com.maidweapon.port.fox.challenge.NativeBlackComboVerification.run(level.getServer());
+            com.maidweapon.port.fox.challenge.NativeBlackBossVerification.run(level.getServer());
+            com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.prepare(
+                p,stranger,origin,(mods.flammpfeil.slashblade.entity.BladeStandEntity)stand);
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_SHRINE_PASS: nine clipped chunks, one real native stand, kill threshold, cake, foreign claim, stand attack, original home, white route, native TLM manifest/recall");
+            return 1;
+        }catch(Throwable failure){
+            com.mojang.logging.LogUtils.getLogger().error("NATIVE_SHRINE_FAIL",failure);return 0;
+        }
+    }
+    private static void click(ServerPlayer player,ItemFrame stand,InteractionHand hand){
+        var event=new PlayerInteractEvent.EntityInteract(player,hand,stand);
+        NeoForge.EVENT_BUS.post(event);check(event.isCanceled(),"protected interaction not owned");
+    }
+    private static void check(boolean result,String reason){if(!result)throw new IllegalStateException(reason);}
+    private NativeShrineVerification(){}
+}

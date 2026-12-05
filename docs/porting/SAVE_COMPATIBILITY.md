@@ -1,0 +1,25 @@
+# Save compatibility and migration boundary
+
+The [current version comparison](VERSION_COMPARISON_1_20_1_1_21_1.md)
+distinguishes in-place NeoForge save/rejoin from **Forge-to-NeoForge migration,
+which is not supported**. Review the [release gate](RELEASE_GATE_1_21_1.md)
+for exact client/server evidence.
+
+- Forge stores legacy contract fields and either a raw maid snapshot or a v1
+  gzip payload on the carrier, alongside separate recovery/world ledgers.
+- NeoForge stores a bounded typed reference on the item and native TLM identity,
+  state and sealed snapshots in server-owned SavedData. Transactions additionally
+  verify the actual affected entities/players and journal evidence. An item alone
+  cannot authorize recovery. Unknown or mixed data is rejected without deleting
+  other mods' data or manufacturing a new maid.
+- The legacy v1 fixture checks bounded gzip, CRC over the **compressed bytes**,
+  and the decoded tag's serialized NBT size, which is not the inflated stream byte
+  count. A successful decode is not a translation of Forge capabilities, items,
+  equipment or a world ledger. These fixtures are not a production import path.
+
+A future import must be explicit, operate on a backed-up copy, preserve identity
+and third-party data, and fail read-only for unknown schemas or ambiguous evidence.
+Verify ordinary and fox carriers, dormant channels, optional SlashBlade
+components, TLM equipment and models, old SavedData, cancelled spawn, repeated
+import/restart, corruption and unloaded dimensions. Until that has been tested
+on real Forge saves, do not open a world you want to keep with this port.
