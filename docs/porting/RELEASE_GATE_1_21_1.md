@@ -40,4 +40,4 @@ same-tick fee protection and actor/projectile cleanup are checked by the
 
 Integrated world host saves require separate proof: the vanilla login path
 prioritizes `level.dat / Data / Player` over the UUID player file. Confirming
-only the latter must not authorize an integrated host claim.
+only the latter must not authorize an integrated host claim. A separate adapter verifies both files; keep integrated claims gated until the complete transfer and crash-recovery flow passes.

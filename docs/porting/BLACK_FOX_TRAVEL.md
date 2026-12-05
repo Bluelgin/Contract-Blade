@@ -139,3 +139,21 @@ one hunter at Lv5 and teardown, not a real player's connected client.
 Lv7 multi-hunter, Lv8 target lock and Lv10 overlap are wired but need their
 own higher-mastery acceptance; original art, other attack/retaliation features
 and integrated-server release gates remain open.
+
+## Integrated-host save boundary
+
+An integrated host can load inventory from `level.dat / Data / Player`,
+not from the UUID file a dedicated server uses. The checkpoint adapter calls
+the normal player save, then the vanilla level metadata writer for a host.
+It forces and reads both files and compares the UUID and full inventory
+against the live server player. It never loads unrelated player records or
+forces a world-wide chunk save for the extra metadata step.
+
+A connected client can rehearse just this boundary by launching the pinned
+dependencies and development JAR with `-Dcontractblade.hostCheckpointVerify=true`.
+Create a fresh throwaway single-player world named `CB Host Checkpoint Fixture`
+with commands enabled, then run `/contractportverifyhostcheckpoint`. The
+fixture places 17 named amethyst shards in a vacant slot only in that world.
+Look for `NATIVE_BLACK_INTEGRATED_CHECKPOINT_PASS`, then reopen and verify the
+same slot. This checks the real client/host save path, not escrow crash recovery,
+and does not enable single-player blade pickup.

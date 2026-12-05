@@ -12,7 +12,8 @@
     "BlackNativeTargetsMixin",
     "BlackNativeGuardMixin",
     "BlackNativeProjectileTraceMixin",
-    "NativePlayerSaveInvoker"
+    "NativePlayerSaveInvoker",
+    "NativeLevelStorageAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
