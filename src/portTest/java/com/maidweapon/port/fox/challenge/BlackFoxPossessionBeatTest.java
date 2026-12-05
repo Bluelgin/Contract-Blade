@@ -22,6 +22,19 @@ class BlackFoxPossessionBeatTest {
         assertFalse(vulnerable(UNBOUND,END-1));
         assertTrue(next(true,0,6).impact>0);
     }
+    @Test void openingPrecedesTheRisingFrontAndTheFrontNeverTeleportsToTheHost() {
+        assertEquals(0,aperture(14));
+        assertTrue(aperture(RISE-1)>.98);
+        assertEquals(0,front(RISE));
+        float previous=0;
+        for(int tick=RISE+1;tick<=INTAKE;tick++){
+            assertTrue(front(tick)>previous);
+            previous=front(tick);
+        }
+        assertEquals(1,front(INTAKE));
+        assertEquals(1,front(FORCE-1));
+        assertEquals(0,aperture(FORCE+3));
+    }
     @Test void onlyTheTailGetsPulledInAndTheMarkStaysAfterward() {
         assertEquals(1,at(FORCE-5).reach());
         float previous=1;

@@ -109,16 +109,6 @@ float domainFog(vec3 viewPos,float density){
         (1.-smoothstep(.19,2.6,abs(p.y-.54-.36*spiral)))*DomainTide.z;
     return density*(1.-.53*drawIn)+tower*(.59+1.22*spiral)+flank*(.91+1.58*spiral);
 }
-float intakeMist(vec3 viewPos) {
-    vec3 p=viewPos-BodyAt;
-    float r=length(p.xz);
-    if(p.y<.61 || p.y>5. || r>17.)return 0.;
-    float textureIn=texture(Weave,fract(vec2(r*.091+Clock*1.02,atan(p.z,p.x)*.40+p.y*.16))).g;
-    float lace=smoothstep(.32,.83,textureIn);
-    float height=(1.-smoothstep(.56,2.05,abs(p.y-2.31)));
-    return (Possession.x*.59+Possession.y*.40)*height*smoothstep(.65,2.7,r)
-               *(1.-smoothstep(6.,16.,r))*lace;
-}
 vec3 paintedSky(vec3 ray,vec3 oldSky) {
     float angle=atan(ray.x,ray.z);
     float elev=atan(ray.y,length(ray.xz));
@@ -381,7 +371,7 @@ void main(){
         float light=power*(1.-smoothstep(.40,3.8,distance));
         vec2 ash=texture(Weave,fract(p.xz*.092+BasinSeed+vec2(.04*p.y))).rg;
         // Bound the pressure tint to her body, rather than a traveling stain on the tiles.
-        color=mix(color,color*vec3(.58,.47,.79)+vec3(.043,.019,.071)*ash.g,light*.72);
+        color=mix(color,color*(.46+.18*ash.g),light*.72);
     }
 
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.
@@ -396,14 +386,12 @@ void main(){
             float d=veil(CameraLocal+samplePos);
             if(HuntField.x>-19.) d=huntFog(samplePos,d);
             if(DomainTide.y+DomainTide.z>.002) d=domainFog(samplePos,d);
-            if(Possession.x+Possession.y>.002) d+=intakeMist(samplePos);
             sum+=d;
         }
         float fog=1.-exp(-sum*.2*Fog*.079*(end-start));
         float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock+BasinSeed)).r;
         vec3 vapor=mix(vec3(.19,.215,.282),vec3(.36,.231,.405),purple);
         vapor=mix(vapor,vapor*vec3(.76,.72,1.05),DomainFill*DomainTide.w*.66);
-        vapor=mix(vapor,vapor*vec3(.55,.43,.70),Possession.y*.35);
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }

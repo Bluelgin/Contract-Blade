@@ -8,17 +8,19 @@ import static com.maidweapon.port.fox.challenge.BlackFoxDomainBeat.smooth;
 final class BlackFoxPossessionVisual {
     private static final int INK=0x100c1d, SOOT=0x1c1329, DUSK=0x493052, SHEEN=0xa16eab;
     private static final double TAU=Math.PI*2;
-    // Arrive at the torso from the flanks and the shoulder blades, at unequal angles and heights.
-    private static final double[] ANGLES={.19,2.67,3.61,5.42};
+    private static final double SOURCE_X=-1.5, SOURCE_Z=.25;
 
-    static void transition(BlackFoxShadowVisual.Mesh m,BlackFoxShadowVisual.Mesh from,float t,long seed) {
+    static void transition(BlackFoxShadowVisual.Mesh m,BlackFoxShadowVisual.Mesh from,float t,double floor,long seed) {
         if(t<12) {
             blink(from,t,false);
             blink(m,t,true);
         }
         var beat=BlackFoxPossessionBeat.at(t);
-        if(beat.draw()>.002) draw(m,t,beat.draw(),seed);
-        if(beat.intake()>.002) influx(m,t,beat,seed);
+        double opening=BlackFoxPossessionBeat.aperture(t);
+        if(opening>.002) mouth(m,t,floor,opening,seed);
+        double tip=BlackFoxPossessionBeat.front(t);
+        if(tip>.002 && t<BlackFoxPossessionBeat.FORCE)
+            influx(m,t,floor,tip,1-beat.reach(),seed);
     }
 
     private static void blink(BlackFoxShadowVisual.Mesh m,float age,boolean arrival) {
@@ -32,46 +34,66 @@ final class BlackFoxPossessionVisual {
                 .50+shear,1.81,.06,-.42+shear,2.02,.10);
     }
 
-    private static void draw(BlackFoxShadowVisual.Mesh m,float t,float power,long seed) {
-        // The anticipation only inclines the fog. No solid material reaches her body until intake.
-        for(int i=0;i<ANGLES.length;i++) {
-            double a=ANGLES[i]+.2*grain(seed,191+i), dx=Math.cos(a),dz=Math.sin(a);
-            double r=8.6-2.7*power+2.9*grain(seed,197+i);
-            m.stroke(2,DUSK,.43*power,
-                    dx*r-dz*.81,1.90,dz*r+dx*.81,dx*r+dz*.94,3.1,dz*r-dx*.94,
-                    dx*(r+4),3.7,dz*(r+4),dx*(r+5),2.1,dz*(r+5));
+    private static void mouth(BlackFoxShadowVisual.Mesh m,float t,double floor,double open,long seed) {
+        // A small split below the floating fox, not an arena-wide coating or another portal actor.
+        int slices=25;
+        double stretch=.40+.60*open;
+        for(int i=0;i<slices;i++) {
+            double u=i/(double)slices, v=(i+1)/(double)slices;
+            var a=lip(u,t,floor,stretch,open,seed);
+            var b=lip(v,t,floor,stretch,open,seed);
+            var c=lip(u,t,floor,stretch,open,seed+41);
+            var e=lip(v,t,floor,stretch,open,seed+41);
+            m.quad(a.x,a.y,a.z,b.x,b.y,b.z,e.x,e.y,2*SOURCE_Z-e.z,
+                    c.x,c.y,2*SOURCE_Z-c.z,0,Math.min(1,open*1.7));
         }
     }
 
-    private static void influx(BlackFoxShadowVisual.Mesh m,float t,BlackFoxPossessionBeat beat,long seed) {
-        // Continuous, connected sheets with crossed sections: material has depth from different seats.
-        // The UV coordinate increases AWAY from the body; shader advection travels the opposite way.
-        for(int i=0;i<ANGLES.length;i++) {
-            double az=ANGLES[i]+.42*(grain(seed,210+i)-.5);
-            double length=(10.1+5.7*grain(seed,221+i))*beat.reach();
-            double size=(i==2?.66:.92)+.40*grain(seed,229+i);
-            double bend=(grain(seed,239+i)-.48)*1.1;
+    private static Vec3 lip(double u,float t,double floor,double stretch,double open,long seed) {
+        double s=Math.sin(u*Math.PI);
+        double split=1.52*(2*u-1)*stretch;
+        double jag=(.5+grain(seed,340+(int)(u*25))*.5)*Math.pow(Math.max(0,s),.69);
+        double width=open*jag*(.28+.49*s+.13*Math.sin(u*10+t*.14));
+        return v(SOURCE_X+split,floor+.039,SOURCE_Z+width);
+    }
+
+    private static void influx(BlackFoxShadowVisual.Mesh m,float t,double floor,double tip,double drain,long seed) {
+        // The leading end travels from the mouth to the host. The following body is a single feed.
+        for(int i=0;i<3;i++) {
             double phase=TAU*grain(seed,251+i);
+            double lag=i==0 ? 0 : .06+.024*i;
+            double head=Math.clamp((tip-lag)/(1-lag),0,1);
+            if(head<=drain+.002) continue;
+            Vec3 mouth=v(SOURCE_X-.69+.58*i,floor+.07,SOURCE_Z-.25+.24*i);
+            Vec3 lift=v(mouth.x-1.52+.71*i,1.84+i*.43,-.92+.11*i);
+            Vec3 hook=v(-1.98+.89*i,2.03+.27*i,-.2-i*.46);
+            Vec3 entry=v(-.035+.045*i,1.10+.10*i,.045-.049*i);
             for(int k=0;k<3;k++) {
                 Vec3 pa=null,pb=null;
-                double roll=k==0?.14:k==1?1.44:-.73;
-                double offset=k*.123;
-                for(int j=0;j<=15;j++) {
-                    double u=j/15.;
-                    double angle=az+bend*u+(.14*Math.sin(4*u+phase+t*.12)+offset)*u;
-                    double r=length*Math.pow(u,1.14);
-                    double dx=Math.cos(angle), dz=Math.sin(angle);
-                    double y=1.16+.16*(i%3)+Math.min(1,length*.24)*u*(.70+1.28*grain(seed,265+i)
-                            +.47*Math.sin(u*5+phase+t*.10));
-                    double w=size*Math.min(1,length*.56)*(.11+2.0*Math.pow(u,.72))
-                            *(.91+.20*Math.sin(u*8+phase+t*.165));
-                    double tilt=roll+u*.32*Math.sin(5*u+phase);
-                    Vec3 axis=v(-dz*Math.sin(tilt)*w,Math.cos(tilt)*w,dx*Math.sin(tilt)*w);
-                    var center=v(dx*r,y,dz*r);
-                    var a=center.subtract(axis.scale(.68));
+                for(int j=0;j<=18;j++) {
+                    double u=drain+(head-drain)*j/18.;
+                    double q=1-u, f=Math.sin(Math.PI*u);
+                    Vec3 center=mouth.scale(q*q*q).add(lift.scale(3*q*q*u))
+                            .add(hook.scale(3*q*u*u)).add(entry.scale(u*u*u))
+                            .add(.14*f*Math.sin(5*u+t*.23+phase),
+                                 .16*f*Math.sin(8*u-t*.31+phase),.22*f*Math.cos(6*u-t*.27+phase));
+                    Vec3 tangent=lift.subtract(mouth).scale(q*q).add(hook.subtract(lift).scale(2*q*u))
+                            .add(entry.subtract(hook).scale(u*u)).normalize();
+                    Vec3 right=tangent.cross(v(0,0,1)).normalize();
+                    Vec3 across=tangent.cross(right);
+                    double roll=k*1.047+.27*f*Math.sin(t*.19+5*u+phase);
+                    double r=(i==0?.61:i==1?.42:.31)*(.22+.95*f);
+                    double edge=(.87+.24*Math.sin(9*u-t*.53+phase));
+                    double taper=.51+.49*smooth(0,.19f,(float)(head-u));
+                    if(tip>=1) taper=1;
+                    var axis=right.scale(Math.cos(roll)*r*edge*taper)
+                            .add(across.scale(Math.sin(roll)*r*edge*taper));
+                    var a=center.subtract(axis.scale(.77));
                     var b=center.add(axis);
-                    if(j>0) m.influxSheet(k==0 ? SOOT : DUSK,beat.intake()*(k==0 ? .97 : .58),
-                            (j-1)/15.,u,(i*3+k)*.10,pa,a,b,pb);
+                    if(j>0) {
+                        double prev=drain+(head-drain)*(j-1)/18.;
+                        m.influxSheet(0,k==0 ? 1 : .88,prev,u,(i*3+k)*.10,pa,a,b,pb);
+                    }
                     pa=a; pb=b;
                 }
             }

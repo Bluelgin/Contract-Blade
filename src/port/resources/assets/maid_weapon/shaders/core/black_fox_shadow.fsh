@@ -9,26 +9,17 @@ out vec4 fragColor;
 void main() {
     if(uv.y>=112.) {
         vec2 q=vec2(uv.x,uv.y-112.);
-        // Decode the disjoint layer addresses. The .025 gutters cannot sample a neighbor.
         float cell=floor(q.y*10.+.0001);
-        float across=clamp((q.y-cell*.10)/.075,0.,1.);
-        float moving=q.x+IntakeClock*1.19;
-        vec2 grain=texture(Weave,fract(vec2(moving*.86+cell*.271,
-                                            across*.47+cell*.113))).rg;
-        float veins=texture(Weave,fract(vec2(moving*1.21-grain.g*.075+cell*.17,
-                                              across*3.2+grain.r*.23))).g;
-        float fiber=smoothstep(.52,.80,veins*.65+grain.g*.35);
-        float fray=mix(.059,.27,grain.r);
-        float side=smoothstep(0.,fray,across)*(1.-smoothstep(1.-fray,1.,across));
-        float lengthFade=(1.-smoothstep(.63,.995,q.x))*(.62+.38*smoothstep(0.,.15,q.x));
-        vec3 dense=ink.rgb*(.24+.73*grain.g)+vec3(.063,.039,.114)*fiber;
-        float ridge=smoothstep(.66,.88,veins)*(1.-smoothstep(.05,.24,abs(across-.32)));
-        // Broken, long seams stretch with the current. They are pigment rather than emissive arcs.
-        float striation=texture(Weave,fract(vec2(moving*.72+cell*.31,across*12.+grain.g*.36))).r;
-        float ribbon=smoothstep(.52,.83,striation*.68+veins*.32);
-        float torn=smoothstep(.30,.68,grain.r);
-        dense+=vec3(.43,.26,.48)*(.85*ridge+.48*ribbon*torn+.21*fiber);
-        fragColor=vec4(dense,ink.a*side*lengthFade*(.68+.32*grain.r));
+        float side=clamp((q.y-cell*.10)/.075,0.,1.);
+        // u runs from the opening to the body. This translates raggedness into the body,
+        // rather than translating the whole mesh or lighting the surface.
+        float moving=q.x-IntakeClock*1.44;
+        vec2 tear=texture(Weave,fract(vec2(moving*1.10+cell*.271,side*.67+cell*.113))).rg;
+        float fiber=texture(Weave,fract(vec2(moving*1.42+cell*.17,side*4.5+tear.g*.11))).r;
+        float fray=.08+.27*tear.r;
+        float silhouette=smoothstep(0.,fray,side)*(1.-smoothstep(1.-fray,1.,side));
+        float holes=mix(1.,smoothstep(.22,.51,fiber),.61*(1.-smoothstep(.22,.85,silhouette)));
+        fragColor=vec4(vec3(0.),ink.a*silhouette*holes);
         return;
     }
     // Brush sheet UVs have a disjoint address space from the original repeating world weave.
@@ -39,6 +30,11 @@ void main() {
         float a=texture(BrushAtlas,coords).r;
         if(a<=.002) discard;
         fragColor=vec4(ink.rgb*(.69+.35*a),ink.a*a);
+        return;
+    }
+    // An explicitly black mesh is the aperture. Do not lift it with the ambient ink palette.
+    if(all(equal(ink.rgb,vec3(0.)))) {
+        fragColor=vec4(vec3(0.),ink.a);
         return;
     }
     vec2 drift = vec2(.072*Clock, -.043*Clock);

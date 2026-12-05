@@ -159,7 +159,7 @@ public final class BlackFoxShadowVisual {
         if(p==UNBOUND) {
             var origin=fox.shadowCenter().subtract(eye);
             Mesh from=new Mesh(b,origin,fox.shadowYaw(),0);
-            BlackFoxPossessionVisual.transition(body,from,t,scatter);
+            BlackFoxPossessionVisual.transition(body,from,t,fox.shadowArenaCenter().y-actual.y,scatter);
         }
         else if(fox.shadowUnbound()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
         if (!p.attacks() || t>p.length) return;
