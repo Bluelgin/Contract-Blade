@@ -74,7 +74,7 @@ public final class NativeBlackEscrowVerification {
         require(!escrow.retry(server, ownerId) && stand.getItem().isEmpty(), "settled ticket cannot mint another blade");
 
         stand.setItem(returned);
-        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(ownerId));
+        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).durableCell(server, ownerId));
         var point = new BlackFoxReturnPoint(level.dimension(), owner.getX(), owner.getY(), owner.getZ(), 41, -13, arena);
         var foreignPoint = new BlackFoxReturnPoint(level.dimension(), owner.getX() + 128, owner.getY(),
                 owner.getZ(), 41, -13, arena);
@@ -120,6 +120,10 @@ public final class NativeBlackEscrowVerification {
                 return NativeBlackEscrowCrashVerification.recover(level, stand, owner, stranger, blade, expected, fixture(level));
             }
             var point = BlackFoxReturnPoint.load(expected.getCompound("return"));
+            var cells = FoxChallengeSavedData.get(server);
+            require(cells.owns(ownerId, point.arenaIndex()) && !cells.owns(stranger.getUUID(), point.arenaIndex())
+                    && cells.cell(stranger.getUUID()) != point.arenaIndex(),
+                    "durable arena keeps the original owner and cannot be reallocated after restart");
             require(point.equals(escrow.returnPoint(ownerId)) && escrow.returnPoint(stranger.getUUID()) == null
                     && !BlackFoxChallengeTravel.returnToShrine(owner),
                     "return state persisted across reboot and does not move a player already outside");

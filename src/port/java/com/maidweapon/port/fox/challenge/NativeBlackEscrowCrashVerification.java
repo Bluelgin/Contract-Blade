@@ -49,7 +49,7 @@ final class NativeBlackEscrowCrashVerification {
         expected.putLong("anchor", stand.getPos().asLong());
         expected.put("blade", blade.save(level.registryAccess()));
         expected.putString("crash_stage", stage);
-        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(owner.getUUID()));
+        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).durableCell(server, owner.getUUID()));
         var point = new BlackFoxReturnPoint(level.dimension(), owner.getX(), owner.getY(), owner.getZ(), -32, 14, arena);
         expected.put("return", point.save());
         saveFixture(file, expected);
@@ -108,6 +108,10 @@ final class NativeBlackEscrowCrashVerification {
         UUID ownerId = owner.getUUID();
         boolean preIntent = Set.of("source-durable", "intent-replace", "intent-write-failure").contains(stage);
         var point = BlackFoxReturnPoint.load(expected.getCompound("return"));
+        var cells = FoxChallengeSavedData.get(server);
+        require(cells.owns(ownerId, point.arenaIndex()) && !cells.owns(stranger.getUUID(), point.arenaIndex())
+                && cells.cell(stranger.getUUID()) != point.arenaIndex(),
+                "committed arena identity retained through the abrupt exit");
         require(java.util.Objects.equals(escrow.returnPoint(ownerId), preIntent ? null : point)
                 && escrow.returnPoint(stranger.getUUID()) == null,
                 "return address follows the committed intent, is owner-bound, and survives the refund");

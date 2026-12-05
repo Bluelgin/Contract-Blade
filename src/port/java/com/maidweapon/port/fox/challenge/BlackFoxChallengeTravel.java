@@ -21,8 +21,14 @@ final class BlackFoxChallengeTravel {
         if (target == null) return false;
         var escrow = NativeBlackFoxEscrow.get(server);
         if (!escrow.canBegin(player, bed, stand)) return false;
-        if (!point.arena().equals(FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(player.getUUID()))))
+        try {
+            if (!point.arena().equals(FoxChallengeArena.origin(FoxChallengeSavedData.get(server)
+                    .durableCell(server, player.getUUID())))) return false;
+        } catch (java.io.IOException failure) {
+            com.mojang.logging.LogUtils.getLogger().error("Black Fox travel withheld: arena not durable", failure);
             return false;
+        }
+        if (!safe(player, player.serverLevel(), point.x(), point.y(), point.z())) return false;
         FoxChallengeArena.build(target, point.arena());
         BlockPos entry = FoxChallengeArena.entry(point.arena());
         if (!safe(player, target, entry.getX() + .5, entry.getY(), entry.getZ() + .5)) return false;
@@ -42,7 +48,8 @@ final class BlackFoxChallengeTravel {
         var server = player.getServer();
         var escrow = NativeBlackFoxEscrow.get(server);
         var point = escrow.returnPoint(player.getUUID());
-        if (point == null || !point.contains(player)) return false;
+        if (point == null || !point.contains(player)
+                || !FoxChallengeSavedData.get(server).owns(player.getUUID(), point.arenaIndex())) return false;
         var target = server.getLevel(point.dimension());
         if (target == null || !safe(player, target, point.x(), point.y(), point.z())) return false;
         move(player, target, point.x(), point.y(), point.z(), point.yaw(), point.pitch());

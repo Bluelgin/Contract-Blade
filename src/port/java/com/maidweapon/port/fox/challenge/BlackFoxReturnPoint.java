@@ -33,6 +33,10 @@ record BlackFoxReturnPoint(ResourceKey<Level> dimension, double x, double y, dou
         return dimension.equals(player.level().dimension()) && bed.distToCenterSqr(x, y, z) <= 16;
     }
 
+    int arenaIndex() {
+        return arena.getZ() / FoxChallengeArena.SPACING * 4096 + arena.getX() / FoxChallengeArena.SPACING;
+    }
+
     boolean contains(ServerPlayer player) {
         return ARENA.equals(player.level().dimension())
                 && FoxChallengeArena.contains(arena, player.getX(), player.getY(), player.getZ());

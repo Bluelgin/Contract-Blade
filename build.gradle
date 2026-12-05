@@ -71,6 +71,7 @@ neoForge {
             gameDirectory = project.file(project.findProperty('nativeServerDirectory') ?: 'run/native-gameplay-server')
             programArgument '--nogui'
             if (project.hasProperty('nativeShrineVerification')) systemProperty 'contractblade.shrineVerify', 'true'
+            if (project.hasProperty('nativeBlackFoxTravel')) systemProperty 'contractblade.experimentalBlackFoxTravel', 'true'
             if (project.hasProperty('nativeEscrowCrash')) {
                 systemProperty 'contractblade.escrowCrash', project.property('nativeEscrowCrash').toString()
             }
