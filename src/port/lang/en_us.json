@@ -59,5 +59,7 @@
   "advancements.maid_weapon.black_fox_witness.title": "Witness to the Rift",
   "advancements.maid_weapon.black_fox_witness.description": "Help your party defeat the Black Fox.",
   "maid_weapon.fox.ritual.declined": "You declined the Black Fox invitation.",
-  "maid_weapon.fox.ritual.crossed": "You crossed the rift. Wait for your party, or step back to withdraw."
+  "maid_weapon.fox.ritual.crossed": "You crossed the rift. Wait for your party, or step back to withdraw.",
+  "maid_weapon.fox.ritual.stable": "The rift has steadied. You can cross now.",
+  "maid_weapon.fox.ritual.too_early": "The rift is unstable. Step back and cross once it steadies."
 }

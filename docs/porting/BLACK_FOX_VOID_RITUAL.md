@@ -26,7 +26,9 @@ own compatibility flags; sleeping is not the player entry point.
    place. Ink covers the first-person world view and the fixed rift becomes
    readable. Walk, turn or retreat freely; stepping away fades back to the
    same shrine. Approaching never spends a tear or moves the party. Each
-   participant must walk forward through the visible aperture. The first
+   participant must walk forward through the visible aperture after their 90-tick
+   ceremony settles. Crossing too early is not queued; step back and cross
+   again once it steadies. Leaving the outer range resets your ceremony. The first
    person waits on the far side in the shrine until the others cross.
    Retreating past the plane withdraws readiness. When all are across and
    safely standing, a short black cover hides the dimension transfer, which
@@ -47,7 +49,7 @@ own compatibility flags; sleeping is not the player entry point.
 
 The swept crossing test, party authorization and all transfers are server
 decisions. The renderer receives bounded, server-to-client state (two bytes
-normally, eleven for an active world anchor). The visible seam is not a
+normally, twelve for an active world anchor and its ritual age). The visible seam is not a
 block or an entity, and does not rotate the camera or modify terrain. The
 depth-tested client shader ray-tests the real rift plane, copies the current
 world color/depth on the GPU, then displaces the actual scene samples next to
@@ -71,12 +73,14 @@ settlement and guest routing; it is not a manual difficulty playthrough.
 
 ## Impact and aperture rendering
 
-The slit begins as a 65 ms hairline, holds until the 205 ms mark, then switches
-straight to the full tear. No intermediate aperture widths are rendered. A
-roughly 120 ms local smear affects the outer lip and opaque texture, then emissive tendrils and
-the opaque interior continue to drift at lower intensity. At full shadow the
-normal view fades out entirely. The world-scene sampler is only used outside
-the opened lips. The interior uses the bundled original RGB void-weave texture
-(`tools/porting/bake_black_fox_rift.py`), not the scene or a view into the arena.
-All of this is client presentation; it does not alter movement, crossing
-authority, tear payment, original sword custody or battle timing.
+At normal 20 TPS the approach ceremony takes 4.5 seconds. From 0 to 1.3
+seconds ink gathers. A hairline is traced by 1.9 seconds and held until
+2.8 seconds. The first torn frame jumps directly to half width, then the
+lips stretch to full width by 3.6 seconds. From 3.6 to 4.5 seconds the
+outflow settles and the server makes crossing available. The roughly 165 ms
+impact blur is local to the lips and texture, not the whole screen. At full
+shadow the normal view fades out entirely. The world-scene sampler is only
+used outside the opened lips; the interior is the bundled opaque RGB weave.
+The server owns the phase clock and crossing readiness, even if the client's
+render cadence is inconsistent. This does not change tear payment, original
+sword custody or battle timing.

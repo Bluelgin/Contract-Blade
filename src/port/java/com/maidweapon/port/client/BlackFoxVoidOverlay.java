@@ -44,7 +44,7 @@ public final class BlackFoxVoidOverlay {
                 var beat=BlackFoxRiftRefraction.beat;
                 int half=Math.max(5,gui.guiHeight()/12);
                 if (beat.torn()) {
-                    int width=Math.max(3,gui.guiWidth()/68);
+                    int width=Math.max(2,(int)(gui.guiWidth()/68f*beat.aperture()));
                     gui.fill(x-width,y-half,x+width+1,y+half,0xFF150713);
                     gui.fill(x-width,y-half,x-width+1,y+half,0xFFBD3159);
                     gui.fill(x+width,y-half,x+width+1,y+half,0xFFE8A3BA);

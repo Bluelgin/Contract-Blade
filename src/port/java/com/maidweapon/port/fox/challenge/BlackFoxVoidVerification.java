@@ -45,6 +45,12 @@ final class BlackFoxVoidVerification {
                         }))))));
     }
 
+    static void recordCrossing(ServerPlayer player,int age,boolean accepted) {
+        if (Boolean.getBoolean("contractblade.voidRitualVerify") && player.getServer().isDedicatedServer()
+                && "CBVoidFixture".equals(player.getServer().getWorldData().getLevelName()))
+            LogUtils.getLogger().info("NATIVE_BLACK_RIFT_CROSS {} age={} accepted={}",player.getGameProfile().getName(),age,accepted);
+    }
+
     private static void placeAt(ServerPlayer p, BlackFoxWorldRift rift, double side, double lane) {
         var at=rift.base().add(rift.normal().scale(side)).add(rift.across().scale(lane));
         float yaw = rift.front().getOpposite().toYRot();

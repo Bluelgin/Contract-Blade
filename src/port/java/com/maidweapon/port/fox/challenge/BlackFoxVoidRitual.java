@@ -65,6 +65,7 @@ final class BlackFoxVoidRitual {
         final Set<UUID> invited = new LinkedHashSet<>(), party = new LinkedHashSet<>();
         final Map<UUID, Integer> previews = new HashMap<>();
         final Map<UUID, Vec3> previous = new HashMap<>();
+        final Map<UUID, Long> ceremony = new HashMap<>();
         final Set<UUID> crossed = new LinkedHashSet<>();
         long starts = -1;
         Lobby(ServerPlayer owner, ItemFrame stand, BlackFoxWorldRift rift, long now) {
@@ -191,7 +192,7 @@ final class BlackFoxVoidRitual {
                 if (l.owner.equals(player.getUUID()) || l.starts >= 0) remove(server, s, l, true);
                 else {
                     l.party.remove(player.getUUID()); l.invited.remove(player.getUUID());
-                    l.previews.remove(player.getUUID()); l.previous.remove(player.getUUID()); l.crossed.remove(player.getUUID()); send(player, CLEAR, 0);
+                    l.previews.remove(player.getUUID()); l.previous.remove(player.getUUID()); l.crossed.remove(player.getUUID()); l.ceremony.remove(player.getUUID()); send(player, CLEAR, 0);
                 }
                 tell(player, "canceled"); return 1;
             })));
@@ -217,22 +218,36 @@ final class BlackFoxVoidRitual {
         for (var id : l.party) {
             var p = server.getPlayerList().getPlayer(id);
             double distance = p != null && p.level() == level && survival(p) ? p.distanceToSqr(stand) : Double.POSITIVE_INFINITY;
+            int edge = inside(distance, OUTER) ? coverage(Math.sqrt(distance)) : 0;
+            Long started = l.ceremony.get(id);
+            boolean begins = false;
             if (!inside(distance, OUTER)) {
                 l.previous.remove(id);
                 l.crossed.remove(id);
-            } else {
-                var before = l.previous.put(id, p.position());
-                if (before != null && l.rift.crossed(before,p.position())) {
+                l.ceremony.remove(id);
+                started = null;
+            } else if (started==null && edge>=START_COVERAGE) {
+                l.ceremony.put(id, now);
+                started = now;
+                begins = true;
+            }
+            int age = ritualAge(now,started);
+            boolean stabilizes=started!=null && now-started==STABLE_TICKS;
+            if (p!=null && inside(distance,OUTER)) {
+                if (stabilizes) tell(p,"stable");
+                var before = l.previous.put(id,p.position());
+                boolean forward = before!=null && l.rift.crossed(before,p.position());
+                if (forward) BlackFoxVoidVerification.recordCrossing(p,age,admitsCrossing(age,true));
+                if (admitsCrossing(age,forward)) {
                     if (l.crossed.add(id)) tell(p,"crossed");
-                }
+                } else if (forward) tell(p,"too_early");
                 if (!l.rift.staysBeyond(p.position())) l.crossed.remove(id);
             }
             if (!l.crossed.contains(id) || p == null
                     || !BlackFoxChallengeTravel.safe(p, level, p.getX(), p.getY(), p.getZ())) ready = false;
-            if (p != null && l.starts < 0 && now % 4 == 0) {
-                int edge = inside(distance, OUTER) ? coverage(Math.sqrt(distance)) : 0;
+            if (p != null && l.starts < 0 && (begins || stabilizes || now % 3 == 0)) {
                 var prev=l.previews.put(id,edge);
-                if (edge > 0) preview(p,edge,l.rift);
+                if (edge > 0) preview(p,edge,l.rift,age);
                 else if (prev != null && prev > 0) send(p,CLEAR,0);
             }
         }
@@ -252,7 +267,7 @@ final class BlackFoxVoidRitual {
                     var p=server.getPlayerList().getPlayer(id);
                     if (p!=null) {
                         int edge=p.level()==level&&survival(p)?coverage(Math.sqrt(p.distanceToSqr(stand))):0;
-                        if (edge>0) preview(p,edge,l.rift);
+                        if (edge>0) preview(p,edge,l.rift,ritualAge(now,l.ceremony.get(id)));
                         else send(p,CLEAR,0);
                     }
                 }
@@ -404,7 +419,7 @@ final class BlackFoxVoidRitual {
         var l = seated(s, p.getUUID());
         if (l != null) {
             if (l.owner.equals(p.getUUID()) || l.starts >= 0) remove(server, s, l, true);
-            else { l.party.remove(p.getUUID()); l.previews.remove(p.getUUID()); l.invited.remove(p.getUUID()); l.previous.remove(p.getUUID()); l.crossed.remove(p.getUUID()); }
+            else { l.party.remove(p.getUUID()); l.previews.remove(p.getUUID()); l.invited.remove(p.getUUID()); l.previous.remove(p.getUUID()); l.crossed.remove(p.getUUID()); l.ceremony.remove(p.getUUID()); }
         }
         s.activeGuests.remove(p.getUUID());
         s.checkedRoutes.remove(p.getUUID());

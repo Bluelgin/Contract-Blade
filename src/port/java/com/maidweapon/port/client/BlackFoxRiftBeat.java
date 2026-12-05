@@ -1,23 +1,35 @@
 package com.maidweapon.port.client;
 
-/** Authored cut, not an animation of the aperture width. Nanoseconds are render-clock only. */
-final class BlackFoxRiftBeat {
-    static final long TRACE_END = 65_000_000L;
-    static final long SNAP_AT = 205_000_000L;
-    static final long BLUR_END = 123_000_000L;
-    static final long SPILL_SETTLES = 520_000_000L;
+import static com.maidweapon.port.fox.challenge.BlackFoxRitualTiming.*;
 
-    record Frame(float trace, boolean torn, float impulse, float spill) {}
+/** Shared-clock cinematic: slowly gathers, jumps open once, then settles into a traversable aperture. */
+final class BlackFoxRiftBeat {
+    static final long GATHER = GATHER_TICKS*TICK_NANOS, TRACE_END = TRACE_END_TICKS*TICK_NANOS;
+    static final long SNAP_AT = TEAR_TICKS*TICK_NANOS, FULL_WIDTH = OPEN_TICKS*TICK_NANOS;
+    static final long STABLE = STABLE_TICKS*TICK_NANOS, BLUR_END = 165_000_000L;
+
+    record Frame(float gather, float trace, float aperture, float impulse, float spill) {
+        boolean torn() { return aperture>0; }
+    }
+
+    static boolean restarted(int reported,int previous) {
+        return reported>=0 && previous>=0 && reported<previous;
+    }
+
+    private static float fraction(long at,long start,long end) {
+        return Math.clamp((at-start)/(float)(end-start),0f,1f);
+    }
+
+    private static float smooth(float f) { return f*f*(3-2*f); }
 
     static Frame at(long elapsed) {
-        if (elapsed < 0) return new Frame(0, false, 0, 0);
-        float trace = Math.clamp(elapsed / (float) TRACE_END, 0f, 1f);
-        // No in-between aperture, even when a slow rendered frame lands after the cut.
-        if (elapsed < SNAP_AT) return new Frame(trace, false, 0, 0);
-        long post = elapsed - SNAP_AT;
-        float decay = 1f - Math.clamp(post / (float) BLUR_END, 0f, 1f);
-        float settling = 1f - Math.clamp(post / (float) SPILL_SETTLES, 0f, 1f);
-        return new Frame(1, true, decay * decay, .24f + .76f * settling * settling);
+        float gather=smooth(fraction(elapsed,0,GATHER));
+        float trace=fraction(elapsed,GATHER,TRACE_END);
+        if (elapsed<SNAP_AT) return new Frame(gather,trace,0,0,0);
+        float aperture=.50f+.50f*smooth(fraction(elapsed,SNAP_AT,FULL_WIDTH));
+        float blur=1f-fraction(elapsed,SNAP_AT,SNAP_AT+BLUR_END);
+        float spill=1f-smooth(fraction(elapsed,SNAP_AT,STABLE));
+        return new Frame(1,1,aperture,blur*blur,.24f+.76f*spill);
     }
 
     private BlackFoxRiftBeat() {}

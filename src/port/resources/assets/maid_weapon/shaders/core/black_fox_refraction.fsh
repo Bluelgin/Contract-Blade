@@ -6,7 +6,7 @@ uniform mat4 ViewProj;
 uniform mat4 InverseViewProj;
 uniform vec3 Rift, RiftAcross, RiftNormal;
 uniform vec2 Viewport;
-uniform float Ink, Pulse, Trace, Torn, Impact, Spill;
+uniform float Ink, Pulse, Trace, Aperture, Impact, Spill;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -63,16 +63,16 @@ void main() {
                 vec4 proj=ViewProj*vec4(point,1.0);
                 float depthVisible=step(.5+.5*proj.z/proj.w-.0009,sceneDepth);
                 float presence=smoothstep(.065,.34,Ink)*depthVisible*end;
-                if (Torn<.5) {
-                    // A sword scores a thin line and stops. No hidden ramp to the open width.
+                if (Aperture<=0.0 && Trace>0.0) {
+                    // A sword scores a thin line and holds. The first open frame starts at half width.
                     float written=smoothstep(-.022,.028,Trace-(.5-y/2.68));
                     float px=max(fwidth(x),.005);
                     float scratch=1.0-smoothstep(px*.45,px*1.9,abs(x));
                     float spark=exp(-abs(x)*40.0);
                     result+= (vec3(.97,.67,.73)*scratch*.9+vec3(.31,.043,.086)*spark)*written*presence;
-                } else {
+                } else if (Aperture>0.0) {
                     float lipNoise=(noise(vec2(y*12.0,sign(x)*3.3))-.5)*.092;
-                    float body=(.42+.10*sign(x)*sin(y*6.0)+lipNoise)*pow(taper,.65);
+                    float body=(.42+.10*sign(x)*sin(y*6.0)+lipNoise)*pow(taper,.65)*Aperture;
                     float edge=abs(x)-body;
                     float px=clamp(fwidth(edge),.006,.038);
                     float outside=smoothstep(-px*.7,px*.7,edge);
