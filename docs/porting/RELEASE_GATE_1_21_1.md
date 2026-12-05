@@ -125,3 +125,20 @@ player attacks reduced the boss from 400 to 371.93 HP. The ordinary
 original blade was observed back on its matching stand with count one and
 its original SA. This verifies live entry, combat and retreat, not a win or
 the multiplayer release gate.
+
+### Interior re-entry and Manka overlay regression
+
+A production dedicated test caught a second-visit failure: NeoForge accepted the
+resident maid in its entity manager, but the player's destination chunk was not
+yet tracked by the UUID lookup. The old code treated that temporary invisibility
+as a failed add. The backed-up test world contained both the already-published
+maid and a pending manifest journal for that same UUID. Publication now relies
+on the actual add result and the candidate's NeoForge addition state, with
+identity and binding rechecked. The dedicated fixture asserts that a genuinely
+accepted, not-yet-visible maid commits its live lease. Existing ambiguous or
+pending records are not automatically promoted, discarded, or respawned.
+
+The shared Manka wheel already paints its own translucent background and has
+no vanilla widgets. It no longer calls the vanilla screen renderer after
+drawing the wheel; on 1.21.1 that call applied the menu blur over the completed
+overlay. The geometry, bindings, selection and ability costs are unchanged.

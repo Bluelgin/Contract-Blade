@@ -34,7 +34,8 @@ public final class DanmakuWheelScreen extends Screen {
                 focus.name().toLowerCase(java.util.Locale.ROOT)), cx, cy + radius + 2, 0xFFFFE4C5);
         gui.drawCenteredString(font, Component.translatable("maid_weapon.gui.danmaku.release"),
                 cx, cy + radius + 13, 0xFFE1D1C4);
-        super.render(gui, mouseX, mouseY, delta);
+        // This widgetless overlay draws its own background above the live world.
+        // Calling Screen.render here applies the 1.21 menu blur over the wheel.
     }
 
     @Override public void tick() {

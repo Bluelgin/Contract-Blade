@@ -44,7 +44,20 @@ public final class NativeInteriorVerification {
         require(level.getEntity(ref.maid())==null&&NativeResonanceService.currentStored(server,owner.getUUID(),carrier)==balance,"return duplicated entity or changed pool");
         var next=NativeChannelService.selected(server,owner.getUUID(),carrier);
         require(next!=null&&next.binding().equals(ref.binding())&&next.maid().equals(ref.maid()),"return identity changed");
-        com.mojang.logging.LogUtils.getLogger().info("NATIVE_INTERIOR_PASS: owner plot, immutable theme, real terrain expansion, building preservation, codec, resident placement, checkpoint and exact native return");
+        // A block-loaded chunk outside player tracking can accept an entity before
+        // ServerLevel#getEntity can see its UUID. Reproduce the exact publication
+        // boundary independently of client timing or teleport-ticket processing.
+        var unseen = origin.offset(1024 + 8, 16, 8);
+        level.getChunkAt(unseen);
+        var reentered = PortContractLifecycleTrial.manifest(level, unseen, owner.getUUID(), carrier);
+        require(reentered != null && reentered.isAddedToLevel()
+                && level.getEntity(ref.maid()) == null, "accepted publication before UUID visibility");
+        var store = com.maidweapon.port.storage.NativeContractStore.get(server);
+        require(store.matchesLiveLease(next) && NativeChannelService.selected(server,owner.getUUID(),carrier)==null,
+                "untracked publication must commit live lease, not remain pending");
+        require(reentered.getUUID().equals(ref.maid()) && reentered.getMaidInv().getStackInSlot(0).getCount()==19,
+                "untracked publication changed resident data");
+        com.mojang.logging.LogUtils.getLogger().info("NATIVE_INTERIOR_PASS: owner plot, immutable theme, real terrain expansion, building preservation, codec, resident placement, checkpoint exact native return, and manifestation before UUID visibility");
     }
     private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException("Native interior fixture: "+message);}
     private NativeInteriorVerification(){}

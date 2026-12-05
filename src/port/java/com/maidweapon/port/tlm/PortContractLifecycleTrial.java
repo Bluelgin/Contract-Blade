@@ -144,7 +144,14 @@ public final class PortContractLifecycleTrial {
             began = true;
             journal.writeIntent(ref, op, NativeTransferJournal.Kind.MANIFEST, snapshot);
             publicationAttempted = true;
-            if (!level.addFreshEntity(candidate) || level.getEntity(ref.maid()) != candidate)
+            // The entity manager can accept a new entity before its chunk becomes
+            // visible to the UUID lookup, e.g. immediately after a dimension change.
+            // The add result and NeoForge lifecycle flag establish publication without
+            // weakening the journal's fail-closed handling of ambiguous/failed adds.
+            if (!level.addFreshEntity(candidate) || !candidate.isAddedToLevel()
+                    || candidate.isRemoved() || candidate.level() != level || !ref.maid().equals(candidate.getUUID())
+                    || !owner.equals(candidate.getOwnerUUID()) || !candidate.hasData(PortDataTypes.MAID_BINDING)
+                    || !ref.binding().equals(candidate.getData(PortDataTypes.MAID_BINDING)))
                 throw new IllegalStateException("World publication rejected");
             store.completeManifest(ref, op, channels!=null);
             if (channels==null) carrier.remove(PortDataTypes.CONTRACT_REFERENCE.get());
