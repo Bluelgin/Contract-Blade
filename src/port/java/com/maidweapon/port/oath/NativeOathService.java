@@ -65,7 +65,7 @@ public final class NativeOathService {
     public static boolean toggle(ServerPlayer p){
         if(p.getServer()==null||!p.getServer().isSameThread()||!p.isAlive()||p.isSpectator())return false;
         if(ACTIVE.containsKey(p)){end(p,false);return true;}
-        if(p.containerMenu!=p.inventoryMenu)return false;
+        if(p.containerMenu!=p.inventoryMenu||com.maidweapon.port.interior.NativeInteriorService.recovering(p))return false;
         var server=p.getServer();var held=p.getMainHandItem();
         var ref=NativeChannelService.displayReference(held);
         if(ref==null)return false;

@@ -36,5 +36,9 @@
   "item.maid_weapon.white_fox_seal": "白狐魂符",
   "maid_weapon.native.fox.seal.tip": "仅可在契约缔结台迁居，无法直接显现。",
   "maid_weapon.fox.black.claim.collect": "已取回原刀，解锁「终式·封界剑核」试验招式。",
-  "maid_weapon.fox.black.claim.slot": "请腾出一个背包格，并放下光标上的物品。原刀仍留在刀架。"
+  "maid_weapon.fox.black.claim.slot": "请腾出一个背包格，并放下光标上的物品。原刀仍留在刀架。",
+  "maid_weapon.message.interior.recover_hint": "契约武器掉在内景的 %s、%s、%s 附近。点击这里返回，拾回原物。",
+  "maid_weapon.message.interior.recover_entered": "找回模式：原掉落物在 %s、%s、%s 附近，正常拾取即可。点击这里或输入 /contractinterior exit 返回。",
+  "maid_weapon.message.interior.recover_unavailable": "没有可找回的内景死亡掉落，或当前无法进入。",
+  "maid_weapon.message.interior.recover_drop_unseen": "未看到原掉落物，已安全返回。没有补发武器。"
 }

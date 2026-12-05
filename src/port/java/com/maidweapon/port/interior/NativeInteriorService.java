@@ -19,6 +19,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -28,6 +31,9 @@ import net.minecraft.world.phys.Vec3;
 public final class NativeInteriorService {
     public static final ResourceKey<Level> DIMENSION=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse("maid_weapon:contract_interior"));
     private static final Set<UUID> TRANSITION=new HashSet<>();
+    private static final long DROP_TRACKING_GRACE=100;
+    private static final Map<ServerPlayer,ContractReference> DEATH_CARRIERS=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Long> DROP_MISSING_SINCE=new WeakHashMap<>();
     public static boolean inside(ServerPlayer p){return p.level().dimension().equals(DIMENSION);}
     private static boolean legal(ServerPlayer p){return p.getServer()!=null&&p.getServer().isSameThread()&&p.isAlive()&&!p.isSpectator()&&!NativeOathService.active(p);}
     public static ItemStack otherHand(ServerPlayer p,InteractionHand keyHand){return keyHand==InteractionHand.MAIN_HAND?p.getOffhandItem():p.getMainHandItem();}
@@ -39,7 +45,7 @@ public final class NativeInteriorService {
     public static BlockPos origin(ContractInteriorSavedData.Plot plot){
         return new BlockPos(ContractInteriorSavedData.originX(plot),ContractInteriorTerrainBuilder.ORIGIN_Y,ContractInteriorSavedData.originZ(plot));
     }
-    private static boolean nearPlot(BlockPos pos,ContractInteriorSavedData.Plot plot){
+    static boolean nearPlot(BlockPos pos,ContractInteriorSavedData.Plot plot){
         var o=origin(plot);int radius=ContractInteriorTerrainBuilder.radiusForStage(plot.generatedStage())+3;
         return Math.abs((long)pos.getX()-o.getX())<=radius&&Math.abs((long)pos.getZ()-o.getZ())<=radius;
     }
@@ -48,7 +54,7 @@ public final class NativeInteriorService {
         return session==null?null:saved.find(session.getUUID("binding").toString());
     }
     public static boolean mayBuild(ServerPlayer p,BlockPos pos){
-        var plot=activePlot(p);return plot!=null&&plot.owner().equals(p.getUUID())&&nearPlot(pos,plot);
+        var plot=activePlot(p);return !recovering(p)&&plot!=null&&plot.owner().equals(p.getUUID())&&nearPlot(pos,plot);
     }
     private static boolean same(ContractReference ref,CompoundTag s){
         return ref!=null&&ref.binding().equals(s.getUUID("binding"))&&ref.maid().equals(s.getUUID("maid"));
@@ -142,16 +148,135 @@ public final class NativeInteriorService {
         }
         p.getInventory().setChanged();return true;
     }
+    public static boolean recovering(ServerPlayer p){
+        if(!inside(p))return false;
+        var s=ContractInteriorSavedData.get(p.getServer()).session(p.getUUID());
+        return s!=null&&s.getBoolean("drop_recovery");
+    }
+    public static void death(ServerPlayer p){
+        if(TRANSITION.contains(p.getUUID()))return;
+        var saved=ContractInteriorSavedData.get(p.getServer());
+        var session=saved.session(p.getUUID());
+        if(session==null)return;
+        boolean recovering=session.getBoolean("drop_recovery");
+        if(!recovering&&!recall(p,session))return;
+        var carrier=findCarrier(p,session);
+        var ref=NativeChannelService.selected(p.getServer(),p.getUUID(),carrier);
+        if(ref!=null&&!p.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY))
+            DEATH_CARRIERS.put(p,ref);
+        DROP_MISSING_SINCE.remove(p);
+        saved.session(p.getUUID(),null);
+    }
+    public static void deathDrops(ServerPlayer p,Collection<ItemEntity> drops){
+        var ref=DEATH_CARRIERS.remove(p);
+        if(ref==null||!inside(p))return;
+        var server=p.getServer();var saved=ContractInteriorSavedData.get(server);
+        var plot=saved.find(ref.binding().toString());
+        if(plot==null||!p.getUUID().equals(plot.owner()))return;
+        ItemEntity exact=null;
+        for(var drop:drops){
+            if(drop.level()!=p.level()||drop.isRemoved()||drop.isAddedToLevel()
+                    ||!NativeCarriers.formalWeapon(drop.getItem())
+                    ||!ref.equals(NativeChannelService.selected(server,p.getUUID(),drop.getItem())))continue;
+            if(exact!=null)return; // Do not select an arbitrary duplicate.
+            exact=drop;
+        }
+        if(exact==null||!nearPlot(exact.blockPosition(),plot))return;
+        saved.recovery(p.getUUID(),new ContractInteriorSavedData.Recovery(ref,exact.getUUID(),exact.blockPosition()));
+    }
+    public static void recoveryHint(ServerPlayer p){
+        for(var r:ContractInteriorSavedData.get(p.getServer()).recoveries(p.getUUID())){
+            if(!storedRecovery(p,r.ref()))continue;
+            p.sendSystemMessage(Component.translatable("maid_weapon.message.interior.recover_hint",r.at().getX(),r.at().getY(),r.at().getZ()).withStyle(s->
+                s.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/contractinterior recover "+r.ref().binding()))));
+        }
+    }
+    private static boolean storedRecovery(ServerPlayer p,ContractReference ref){
+        if(!ref.owner().equals(p.getUUID()))return false;
+        try{
+            var server=p.getServer();
+            return NativeTransferJournal.get(server).permitsStored(NativeContractStore.get(server),ref);
+        }catch(java.io.IOException|RuntimeException invalid){return false;}
+    }
+    private static boolean recoveredCarrier(ServerPlayer p,ContractReference ref){
+        for(int slot=0;slot<p.getInventory().getContainerSize();slot++){
+            var stack=p.getInventory().getItem(slot);
+            if(ref.equals(NativeChannelService.displayReference(stack))
+                    &&ref.equals(NativeChannelService.selected(p.getServer(),p.getUUID(),stack)))return true;
+        }
+        return false;
+    }
+    private static Vec3 recoveryLanding(ServerPlayer p,ServerLevel level,ContractInteriorSavedData.Plot plot,BlockPos around){
+        level.getChunkAt(around);
+        for(int dy:new int[]{0,1,-1,2,-2,3,-3})for(int dx:new int[]{0,1,-1,2,-2})for(int dz:new int[]{0,1,-1,2,-2}){
+            var pos=around.offset(dx,dy,dz);
+            if(!nearPlot(pos,plot)||pos.getY()<20||!level.hasChunkAt(pos)
+                    ||!level.getWorldBorder().isWithinBounds(pos)||!level.getFluidState(pos).isEmpty()
+                    ||!level.getBlockState(pos.below()).isFaceSturdy(level,pos.below(),Direction.UP))continue;
+            var target=Vec3.atBottomCenterOf(pos);
+            if(level.noCollision(p,p.getBoundingBox().move(target.subtract(p.position()))))return target;
+        }
+        return null;
+    }
+    public static boolean recover(ServerPlayer p,UUID binding){
+        if(!legal(p)||!p.level().dimension().equals(Level.OVERWORLD)||p.containerMenu!=p.inventoryMenu)return false;
+        var server=p.getServer();var owner=p.getUUID();var saved=ContractInteriorSavedData.get(server);
+        if(saved.session(owner)!=null)return message(p,"recover_unavailable");
+        var r=binding!=null?saved.recovery(owner,binding):saved.recoveries(owner).stream()
+            .filter(candidate->storedRecovery(p,candidate.ref())&&!recoveredCarrier(p,candidate.ref())).findFirst().orElse(null);
+        if(r==null||!storedRecovery(p,r.ref()))return message(p,"recover_unavailable");
+        if(recoveredCarrier(p,r.ref())){saved.removeRecovery(owner,r.ref().binding());return message(p,"recover_unavailable");}
+        var plot=saved.find(r.ref().binding().toString());var level=server.getLevel(DIMENSION);
+        if(level==null||plot==null||!owner.equals(plot.owner())||!plot.maid().equals(r.ref().maid())
+                ||!nearPlot(r.at(),plot))return message(p,"recover_unavailable");
+        var landing=recoveryLanding(p,level,plot,r.at());
+        if(landing==null)landing=recoveryLanding(p,level,plot,origin(plot).above());
+        if(landing==null)return message(p,"recover_unavailable");
+        var session=returnPoint(p,r.ref());session.putBoolean("drop_recovery",true);
+        saved.session(owner,session);
+        server.overworld().getDataStorage().save();
+        TRANSITION.add(owner);
+        try{
+            p.teleportTo(level,landing.x,landing.y,landing.z,p.getYRot(),p.getXRot());p.fallDistance=0;
+            if(!inside(p)){saved.session(owner,null);return message(p,"recover_unavailable");}
+            DROP_MISSING_SINCE.remove(p);
+            p.sendSystemMessage(Component.translatable("maid_weapon.message.interior.recover_entered",r.at().getX(),r.at().getY(),r.at().getZ())
+                .withStyle(s->s.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/contractinterior exit"))));
+            return true;
+        }finally{TRANSITION.remove(owner);}
+    }
+    private static void endRecovery(ServerPlayer p,ContractInteriorSavedData saved,CompoundTag session){
+        var owner=p.getUUID();var r=saved.recovery(owner,session.getUUID("binding"));
+        if(r!=null&&recoveredCarrier(p,r.ref()))saved.removeRecovery(owner,r.ref().binding());
+        DROP_MISSING_SINCE.remove(p);saved.session(owner,null);
+    }
+    private static void tickRecovery(ServerPlayer p,ContractInteriorSavedData saved,CompoundTag session){
+        var r=saved.recovery(p.getUUID(),session.getUUID("binding"));
+        if(r!=null){
+            var actual=p.serverLevel().getEntity(r.drop());
+            if(recoveredCarrier(p,r.ref())||(actual instanceof ItemEntity item&&!item.isRemoved()
+                    &&r.ref().equals(NativeChannelService.selected(p.getServer(),p.getUUID(),item.getItem())))){
+                DROP_MISSING_SINCE.remove(p);return;
+            }
+        }
+        // Chunk block data can be ready before entities enter the lookup. Never
+        // manufacture a replacement just because the original is not visible.
+        long now=p.getServer().overworld().getGameTime();
+        if(now-DROP_MISSING_SINCE.computeIfAbsent(p,k->now)>=DROP_TRACKING_GRACE&&exit(p))
+            message(p,"recover_drop_unseen");
+    }
     public static boolean exit(ServerPlayer p){
         if(!legal(p)||!inside(p))return false;
         var saved=ContractInteriorSavedData.get(p.getServer());var session=saved.session(p.getUUID());
         if(session==null){emergency(p);return true;}
-        if(!recall(p,session))return message(p,"recall_failed");
+        boolean recovering=session.getBoolean("drop_recovery");
+        if(!recovering&&!recall(p,session))return message(p,"recall_failed");
         TRANSITION.add(p.getUUID());
         try{
             restore(p,session);
             if(inside(p))return false;
-            saved.session(p.getUUID(),null);return message(p,"left",true);
+            if(recovering)endRecovery(p,saved,session);else saved.session(p.getUUID(),null);
+            return message(p,"left",true);
         }finally{TRANSITION.remove(p.getUUID());}
     }
     private static void restore(ServerPlayer p,CompoundTag s){
@@ -172,11 +297,16 @@ public final class NativeInteriorService {
         if(!p.isAlive()||TRANSITION.contains(p.getUUID()))return;
         var saved=ContractInteriorSavedData.get(p.getServer());var session=saved.session(p.getUUID());
         if(!inside(p)){
-            if(session!=null&&p.tickCount%40==0&&recall(p,session))saved.session(p.getUUID(),null);
+            if(session!=null&&p.tickCount%40==0){
+                if(session.getBoolean("drop_recovery"))endRecovery(p,saved,session);
+                else if(recall(p,session))saved.session(p.getUUID(),null);
+            }
             return;
         }
         var plot=session==null?null:saved.find(session.getUUID("binding").toString());
         if(plot==null){emergency(p);return;}
+        if(session.getBoolean("drop_recovery"))tickRecovery(p,saved,session);
+        if(!inside(p))return;
         if(!nearPlot(p.blockPosition(),plot)||p.getY()<20){
             var at=origin(plot);p.teleportTo(p.serverLevel(),at.getX()+.5,at.getY()+1.1,at.getZ()+.5,p.getYRot(),p.getXRot());p.fallDistance=0;
         }
@@ -184,7 +314,10 @@ public final class NativeInteriorService {
     public static void leaveUnexpectedly(ServerPlayer p){
         if(TRANSITION.contains(p.getUUID()))return;
         var saved=ContractInteriorSavedData.get(p.getServer());var session=saved.session(p.getUUID());
-        if(session!=null&&recall(p,session))saved.session(p.getUUID(),null);
+        if(session!=null){
+            if(session.getBoolean("drop_recovery"))endRecovery(p,saved,session);
+            else if(recall(p,session))saved.session(p.getUUID(),null);
+        }
     }
     public static void logout(ServerPlayer p){if(inside(p))exit(p);}
     public static boolean protectedCarrier(ServerPlayer p,ItemStack stack){

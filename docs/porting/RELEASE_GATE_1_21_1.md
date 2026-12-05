@@ -142,3 +142,23 @@ The shared Manka wheel already paints its own translucent background and has
 no vanilla widgets. It no longer calls the vanilla screen renderer after
 drawing the wheel; on 1.21.1 that call applied the menu blur over the completed
 overlay. The geometry, bindings, selection and ability costs are unchanged.
+
+### Interior death-drop recovery
+
+Default death rules still drop the real items. After a successful interior
+recall, the server records the affected plot, the current stored contract
+reference and the UUID/coordinates of the one matching vanilla item entity.
+It does not cancel the death drop, keep the weapon in the respawn inventory,
+or store a second item snapshot. Missing, canceled and ambiguous drops do not
+authorize a replacement.
+
+The owner can use the clickable respawn hint or `/contractinterior recover`
+from the overworld without a spare key. The recovery visit does not manifest
+a maid, generate terrain, or permit building, attacking entities, or opening
+interior containers. Pick up the original using normal pickup and use
+`/contractinterior exit` to return. An exact match to the recovered carrier
+clears that plot's receipt upon exit; other plots are unaffected. If entity
+tracking never shows the original, the visitor returns safely without a
+replacement. Normal despawn, destruction, rules added by other mods and
+abrupt interruption do not guarantee recovery. The optional receipt list
+does not grant access to old deaths for which no drop was recorded.

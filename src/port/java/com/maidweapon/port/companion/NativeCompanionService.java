@@ -54,7 +54,8 @@ public final class NativeCompanionService {
     public static boolean manifestRequested(ServerPlayer owner,ItemStack carrier){return manifestRequested(owner,carrier,false);}
     static boolean manifestRequested(ServerPlayer owner,ItemStack carrier,boolean guard){
         if(owner.getServer()==null||!owner.getServer().isSameThread()||carrier!=owner.getMainHandItem()
-                ||!owner.isAlive()||owner.isSpectator()||NativeOathService.active(owner))return false;
+                ||!owner.isAlive()||owner.isSpectator()||NativeOathService.active(owner)
+                ||com.maidweapon.port.interior.NativeInteriorService.recovering(owner))return false;
         var ref=NativeChannelService.selected(owner.getServer(),owner.getUUID(),carrier);
         if(ref==null||NativeOathData.get(owner.getServer()).resting(owner.getUUID(),ref.maid())||!canFollow(owner,ref))return false;
         if(carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!NativeChannelService.convertExternal(owner.getServer(),owner.getUUID(),carrier))return false;

@@ -2,6 +2,8 @@ package com.maidweapon.port.interior;
 
 import com.maidweapon.port.interior.home.ContractHomeOfflineState;
 import java.util.*;
+import com.maidweapon.port.storage.ContractReference;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -17,6 +19,38 @@ public final class ContractInteriorSavedData extends SavedData {
     private static final int MAX_PLOTS=1_000_000;
     private final Map<String,Plot> plots=new HashMap<>();
     private final Map<UUID,CompoundTag> sessions=new HashMap<>();
+    private final Map<UUID,LinkedHashMap<UUID,Recovery>> recoveries=new HashMap<>();
+    /** A witness to one vanilla death drop; never stores its ItemStack or the maid. */
+    record Recovery(ContractReference ref, UUID drop, BlockPos at) {
+        Recovery {
+            Objects.requireNonNull(ref);
+            Objects.requireNonNull(drop);
+            at=Objects.requireNonNull(at).immutable();
+        }
+    }
+    List<Recovery> recoveries(UUID owner){
+        var byBinding=recoveries.get(owner);
+        return unsupported||byBinding==null?List.of():List.copyOf(byBinding.sequencedValues().reversed());
+    }
+    Recovery recovery(UUID owner,UUID binding){
+        var byBinding=recoveries.get(owner);
+        return unsupported||byBinding==null?null:byBinding.get(binding);
+    }
+    void removeRecovery(UUID owner,UUID binding){
+        var byBinding=recoveries.get(owner);
+        if(byBinding==null||byBinding.remove(binding)==null)return;
+        if(byBinding.isEmpty())recoveries.remove(owner);
+        setDirty();
+    }
+    void recovery(UUID owner,Recovery recovery){
+        if(unsupported)throw new IllegalStateException("Unsupported interior data");
+        var ref=recovery.ref();
+        var plot=find(ref.binding().toString());
+        if(plot==null||!owner.equals(ref.owner())||!owner.equals(plot.owner())
+                ||!plot.maid().equals(ref.maid())||!NativeInteriorService.nearPlot(recovery.at(),plot))
+            throw new IllegalArgumentException("Death drop does not belong to this plot");
+        recoveries.computeIfAbsent(owner,k->new LinkedHashMap<>()).putLast(ref.binding(),recovery);setDirty();
+    }
     private int nextIndex;
     private boolean unsupported;
     public static final class Plot{
@@ -86,6 +120,23 @@ public final class ContractInteriorSavedData extends SavedData {
                 if(p==null||!p.owner.equals(owner)||!p.maid.equals(s.getUUID("maid"))||data.sessions.putIfAbsent(owner,s.copy())!=null)throw new IllegalArgumentException("Invalid session");
             }
         }catch(RuntimeException invalid){data.unsupported=true;data.plots.clear();data.sessions.clear();com.mojang.logging.LogUtils.getLogger().error("Interior data quarantined",invalid);}
+        if(!data.unsupported){
+            // A damaged optional receipt must never quarantine intact legacy plots/sessions.
+            var seen=new HashSet<UUID>();
+            for(Tag value:tag.getList("recoveries",Tag.TAG_COMPOUND)){
+                try{
+                    var e=(CompoundTag)value;
+                    var owner=e.getUUID("owner");
+                    var ref=new ContractReference(e.getUUID("maid"),owner,e.getUUID("binding"),e.getUUID("ticket"));
+                    if(!seen.add(ref.binding())){data.removeRecovery(owner,ref.binding());continue;}
+                    if(!e.contains("position",Tag.TAG_LONG))continue;
+                    data.recovery(owner,new Recovery(ref,e.getUUID("drop"),BlockPos.of(e.getLong("position"))));
+                }catch(RuntimeException invalid){
+                    com.mojang.logging.LogUtils.getLogger().warn("Ignored invalid interior death-drop receipt");
+                }
+            }
+            data.setDirty(false);
+        }
         return data;
     }
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider lookup){
@@ -96,6 +147,14 @@ public final class ContractInteriorSavedData extends SavedData {
             var e=new CompoundTag();e.putUUID("binding",UUID.fromString(binding));e.putUUID("owner",p.owner);e.putUUID("maid",p.maid);
             e.putInt("index",p.index);e.putInt("stage",p.generatedStage);e.putString("theme",p.terrainTheme);e.putLong("seed",p.terrainSeed);e.put("home",p.home.save());list.add(e);
         });tag.put("plots",list);
-        var visits=new ListTag();sessions.forEach((owner,s)->{var e=new CompoundTag();e.putUUID("owner",owner);e.put("session",s.copy());visits.add(e);});tag.put("sessions",visits);return tag;
+        var visits=new ListTag();sessions.forEach((owner,s)->{var e=new CompoundTag();e.putUUID("owner",owner);e.put("session",s.copy());visits.add(e);});tag.put("sessions",visits);
+        var drops=new ListTag();
+        recoveries.forEach((owner,byBinding)->byBinding.values().forEach(r->{
+            var e=new CompoundTag();var ref=r.ref();
+            e.putUUID("owner",owner);e.putUUID("maid",ref.maid());e.putUUID("binding",ref.binding());
+            e.putUUID("ticket",ref.ticket());e.putUUID("drop",r.drop());e.putLong("position",r.at().asLong());
+            drops.add(e);
+        }));
+        tag.put("recoveries",drops);return tag;
     }
 }

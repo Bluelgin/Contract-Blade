@@ -39,5 +39,9 @@
   "item.maid_weapon.white_fox_seal": "White Fox Soul Seal",
   "maid_weapon.native.fox.seal.tip": "Transfer only at a Contract Binding Table. Cannot manifest directly.",
   "maid_weapon.fox.black.claim.collect": "Original blade recovered. Sealed Sword Core trial enabled.",
-  "maid_weapon.fox.black.claim.slot": "Free an inventory slot and put down the item on your cursor. Your original blade is still on the stand."
+  "maid_weapon.fox.black.claim.slot": "Free an inventory slot and put down the item on your cursor. Your original blade is still on the stand.",
+  "maid_weapon.message.interior.recover_hint": "Your contract weapon dropped inside the interior near %s, %s, %s. Click here to return and retrieve the original.",
+  "maid_weapon.message.interior.recover_entered": "Recovery visit: look for your original drop near %s, %s, %s. Pick it up normally; click here or use /contractinterior exit to return.",
+  "maid_weapon.message.interior.recover_unavailable": "No eligible interior death drop is available for recovery.",
+  "maid_weapon.message.interior.recover_drop_unseen": "The original drop is not visible. Returned safely; no replacement was issued."
 }

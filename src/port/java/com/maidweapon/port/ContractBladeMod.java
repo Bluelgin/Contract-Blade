@@ -103,6 +103,12 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.interior.NativeInteriorEvents::logout);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.interior.NativeInteriorEvents::stop);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.interior.NativeInteriorEvents::death);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.interior.NativeInteriorEvents::drops);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::respawn);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::recoveryBlock);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::recoveryEntity);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::recoveryEntitySpecific);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::recoveryAttack);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::spawn);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::toss);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::place);
