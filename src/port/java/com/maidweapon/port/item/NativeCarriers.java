@@ -6,14 +6,13 @@ import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
 import com.maidweapon.port.init.PortDataTypes;
 import com.maidweapon.port.projection.NativeProjection;
 import com.maidweapon.port.tlm.NativeSoulSlabService;
-import net.minecraft.core.component.DataComponents;
+import com.maidweapon.port.compat.NativeWeaponProviders;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TridentItem;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 /** The altar's weapon policy is wider than the dedicated blade's right-click shortcut. */
 public final class NativeCarriers {
@@ -45,9 +44,9 @@ public final class NativeCarriers {
         if(dedicatedBlade(stack) || NativeSlashBladeSupport.isBlade(stack)) return true;
         var item=stack.getItem();
         if(item instanceof BowItem || item instanceof CrossbowItem || item instanceof TridentItem) return true;
-        // This matches the old main-hand weapon fallback without enabling an arbitrary contract component as a weapon.
-        return item.components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,ItemAttributeModifiers.EMPTY)
-                .modifiers().stream().anyMatch(e -> e.attribute().equals(Attributes.ATTACK_DAMAGE)
+        if (NativeWeaponProviders.classify(stack) != NativeWeaponProviders.Kind.NONE) return true;
+        // Query the stack, not the item type: components and NeoForge modifiers can differ per stack.
+        return stack.getAttributeModifiers().modifiers().stream().anyMatch(e -> e.attribute().equals(Attributes.ATTACK_DAMAGE)
                         && e.slot().test(EquipmentSlot.MAINHAND));
     }
 

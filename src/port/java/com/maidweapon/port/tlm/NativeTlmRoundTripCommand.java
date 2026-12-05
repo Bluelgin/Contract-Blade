@@ -43,6 +43,8 @@ public final class NativeTlmRoundTripCommand {
             event.getDispatcher().register(Commands.literal("contractportverify")
                 .requires(source -> source.hasPermission(4))
                 .executes(ctx -> run(ctx.getSource())));
+            event.getDispatcher().register(Commands.literal("contractportverifyweapons")
+                .requires(source -> source.hasPermission(4)).executes(ctx -> NativeWeaponVerification.run(ctx.getSource())));
             event.getDispatcher().register(Commands.literal("contractportverifyrestart")
                 .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
         }

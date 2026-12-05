@@ -2,7 +2,9 @@
 """Opt-in native server smoke. Never operates on or copies a player world."""
 import os
 import queue
+import re
 import signal
+import shutil
 import secrets
 import socket
 import struct
@@ -16,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CRASH = os.environ.get("CONTRACT_PORT_ESCROW_CRASH") == "1"
 SHRINE = CRASH or os.environ.get("CONTRACT_PORT_SLASHBLADE") == "1"
 WORLD = ROOT / "run" / ("native-shrine-ci-server" if SHRINE else "native-gameplay-ci-server")
+WEAPON_MODS = os.environ.get("CONTRACT_PORT_WEAPON_MODS")
+WEAPON_EXPECTED = os.environ.get("CONTRACT_PORT_WEAPON_EXPECTED", "")
 
 def configure_world(world):
     global RCON_PORT, RCON_PASSWORD
@@ -29,6 +33,7 @@ def configure_world(world):
     (world / "server.properties").write_text(
         "online-mode=false\n"
         "server-ip=127.0.0.1\n"
+        "server-port=0\n"
         "level-type=minecraft:flat\n"
         "generate-structures=false\n"
         'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\n'
@@ -89,6 +94,10 @@ def boot_and_verify(command, markers, *, crash_stage=None):
     output = queue.Queue()
     print(f"Launching isolated NeoForge + TLM: {command}", flush=True)
     args = ["./gradlew", "--no-daemon", "runServer", f"-PnativeServerDirectory={WORLD.relative_to(ROOT)}"]
+    if os.environ.get("CONTRACT_PORT_TACZ_API_JAR"):
+        args += ["-PnativeTaczApiJar=" + os.environ["CONTRACT_PORT_TACZ_API_JAR"]]
+    if os.environ.get("CONTRACT_PORT_OFFLINE") == "1":
+        args += ["--offline"]
     if SHRINE:
         args += ["-PnativeSlashBlade", "-PnativeShrineVerification"]
     else:
@@ -148,7 +157,7 @@ def boot_and_verify(command, markers, *, crash_stage=None):
                 continue
             if line is None:
                 break
-            if "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line or "NATIVE_SHRINE_FAIL" in line:
+            if "NATIVE_OPTIONAL_WEAPON_FAIL" in line or "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line or "NATIVE_SHRINE_FAIL" in line:
                 raise RuntimeError("Native verification failed")
             if command == "contractportverifyshrinerestart" and "NATIVE_BLACK_ESCROW_WAITING" in line:
                 time.sleep(0.25)
@@ -227,6 +236,34 @@ if CRASH:
     print("PORT_NATIVE_ESCROW_CRASH_MATRIX_PASS: " + ", ".join(stages), flush=True)
     sys.exit(0)
 
+if WEAPON_MODS:
+    if SHRINE:
+        raise ValueError("Optional weapon smoke uses its own isolated world")
+    profile = os.environ.get("CONTRACT_PORT_WEAPON_PROFILE", "default")
+    if not re.fullmatch(r"[a-z0-9-]{1,32}", profile):
+        raise ValueError("Invalid disposable weapon profile name")
+    WORLD = ROOT / "run" / ("native-optional-weapon-" + profile)
+    if WORLD.exists():
+        raise RuntimeError("Optional weapon smoke requires a fresh disposable directory: " + str(WORLD))
+    jars = sorted(Path(WEAPON_MODS).resolve(strict=True).glob("*.jar"))
+    expected = tuple(x for x in WEAPON_EXPECTED.split(",") if x)
+    if not jars or not expected:
+        raise ValueError("Supply provider jars and expected registry IDs; do not allow an empty optional pass")
+    mod_dir = WORLD / "mods"
+    mod_dir.mkdir(parents=True)
+    for jar in jars:
+        shutil.copyfile(jar, mod_dir / jar.name)
+    configure_world(WORLD)
+    markers = {"NATIVE_WEAPON_ATTRIBUTES_PASS"} | {
+        "NATIVE_OPTIONAL_WEAPON_PASS: " + registry_id for registry_id in expected}
+    if os.environ.get("CONTRACT_PORT_TACZ_AMMO") == "1":
+        markers.add("NATIVE_TACZ_AMMO_PASS")
+    if os.environ.get("CONTRACT_PORT_TRUE_POWER") == "1":
+        markers.update({"NATIVE_TRUE_POWER_TASK_PASS", "NATIVE_SLASHBLADE_PROJECTION_PASS"})
+    boot_and_verify("contractportverifyweapons", markers)
+    sys.exit(0)
+
+
 configure_world(WORLD)
 if SHRINE:
     boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_CONTRACT_INTAKE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_WHITE_FOX_HELD_GROWTH_PASS", "NATIVE_PURIFYING_EDGE_PASS", "NATIVE_BLACK_ARENA_PASS", "NATIVE_BLACK_COMBO_PASS", "NATIVE_BLACK_BOSS_PASS", "NATIVE_BLACK_SHADOW_PASS", "NATIVE_BLACK_ESCROW_PREPARED"})
@@ -244,4 +281,5 @@ boot_and_verify("contractportverify", {
     "PORT_NATIVE_RESTART_FIXTURE_PREPARED",
 })
 boot_and_verify("contractportverifyrestart", {"PORT_NATIVE_RESTART_PASS"})
+boot_and_verify("contractportverifyweapons", {"NATIVE_WEAPON_ATTRIBUTES_PASS"})
 print("PORT_NATIVE_ROUNDTRIP_READY: native transfer, channels, baubles and actual clean restart verified", flush=True)

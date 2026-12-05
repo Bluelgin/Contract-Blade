@@ -2,6 +2,10 @@ package com.maidweapon.port.projection;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidweapon.port.content.NativeContent;
+import com.maidweapon.port.compat.NativeSpellProjection;
+import com.maidweapon.port.compat.NativeTaczProjection;
+import com.maidweapon.port.compat.NativeSlashBladeProjection;
+import com.maidweapon.port.compat.NativeWeaponProviders;
 import com.maidweapon.port.init.PortDataTypes;
 import com.maidweapon.port.storage.NativeChannelService;
 import com.maidweapon.port.storage.ContractNbtBoundsGuard;
@@ -85,22 +89,46 @@ public final class NativeProjectionService {
                 throw new IllegalStateException("Projection owner/binding mismatch");
             state.putInt("schema", 1); state.putUUID("owner", owner.getUUID());
             state.putUUID("binding", maid.getData(PortDataTypes.MAID_BINDING));
+            var kind = mode.weapon() ? NativeWeaponProviders.classify(source) : NativeWeaponProviders.Kind.NONE;
+            var previousHand = maid.getMainHandItem();
+            var previousOffhand = maid.getOffhandItem();
+            var magicAccessory = NativeSpellProjection.accessory(owner, kind);
+            var previousKind = NativeWeaponProviders.classify(previousHand);
             for (var slot : SLOTS) {
                 boolean enabled = slot.getType() == EquipmentSlot.Type.HAND ? mode.weapon() : mode.armor();
+                boolean gun = slot == EquipmentSlot.MAINHAND && kind == NativeWeaponProviders.Kind.TACZ;
+                // An unrecognized gun/feed mode must never fall back to an ammo-cloning generic copy.
+                if (gun && (!NativeTaczProjection.supports(source) || owner.distanceToSqr(maid) > 64 * 64)) enabled = false;
+                // Without a compatible owner accessory, keep the maid's genuine offhand available to the provider.
+                if (NativeWeaponProviders.isMagic(kind) && slot == EquipmentSlot.OFFHAND && magicAccessory.isEmpty()) enabled = false;
                 if (!enabled) { restoreSlot(maid, state, slot); continue; }
-                // Spell-provider accessories have their own adapter; never copy an unrelated offhand/shield.
+                // Never copy an unrelated owner offhand/shield.
                 ItemStack original = slot == EquipmentSlot.MAINHAND ? source
-                    : slot == EquipmentSlot.OFFHAND ? ItemStack.EMPTY : owner.getItemBySlot(slot);
+                    : slot == EquipmentSlot.OFFHAND ? magicAccessory : owner.getItemBySlot(slot);
                 var gear = state.getCompound("slots"); var current = maid.getItemBySlot(slot);
                 if (!gear.contains(slot.getName())) {
                     if (NativeProjection.isCopy(current)) throw new IllegalStateException("Orphan projection before snapshot");
                     gear.put(slot.getName(), current.saveOptional(maid.registryAccess()));
                     state.put("slots", gear); write(maid, state);
                 } else if (!current.isEmpty() && !NativeProjection.isCopy(current)) continue;
-                var replacement = NativeProjection.copy(original);
+                if (gun && NativeTaczProjection.maintain(maid, original, current)) continue;
+                if (slot == EquipmentSlot.MAINHAND) {
+                    NativeTaczProjection.finish(maid);
+                    if (NativeSlashBladeProjection.maintain(owner, maid, original, current)) continue;
+                }
+                var replacement = gun ? NativeTaczProjection.prepare(original)
+                        : NativeWeaponProviders.isMagic(kind) && slot.getType() == EquipmentSlot.Type.HAND
+                            ? NativeSpellProjection.copyHandItem(original, kind)
+                            : slot == EquipmentSlot.MAINHAND
+                                ? NativeSlashBladeProjection.copyForHand(original) : NativeProjection.copy(original);
                 if (!ItemStack.isSameItemSameComponents(current, replacement)) maid.setItemSlot(slot, replacement);
+                if (gun) NativeTaczProjection.begin(owner, maid, original, maid.getMainHandItem());
+                else if (slot == EquipmentSlot.MAINHAND) NativeSlashBladeProjection.begin(owner, maid, original, maid.getMainHandItem());
             }
             write(maid, state);
+            if ((previousHand != maid.getMainHandItem() || previousOffhand != maid.getOffhandItem())
+                    && (NativeWeaponProviders.isMagic(kind)
+                    || NativeWeaponProviders.isMagic(previousKind))) NativeSpellProjection.refresh(maid);
             ACTIVE.computeIfAbsent(owner.getServer(), s -> new HashMap<>()).put(maid.getUUID(), maid);
             return true;
         } catch (ReturnBlocked blocked) { return clear(maid); }
@@ -114,10 +142,15 @@ public final class NativeProjectionService {
     private static void restoreSlot(EntityMaid maid, CompoundTag state, EquipmentSlot slot) {
         var gear = state.getCompound("slots"); var key = slot.getName();
         if (!gear.contains(key)) {
+            if (slot == EquipmentSlot.MAINHAND) NativeTaczProjection.finish(maid);
             if (NativeProjection.isCopy(maid.getItemBySlot(slot))) maid.setItemSlot(slot, ItemStack.EMPTY);
             return;
         }
         var original = parse(maid, gear.getCompound(key));
+        if (slot == EquipmentSlot.MAINHAND) {
+            NativeTaczProjection.finish(maid);
+            NativeSlashBladeProjection.finish(maid);
+        }
         var current = maid.getItemBySlot(slot);
         if (current.isEmpty() || NativeProjection.isCopy(current)) maid.setItemSlot(slot, original);
         else if (!original.isEmpty()) {
@@ -147,11 +180,15 @@ public final class NativeProjectionService {
             ContractNbtBoundsGuard.validate(state);
             for (var slot : SLOTS) if (state.getCompound("slots").contains(slot.getName()))
                 parse(maid, state.getCompound("slots").getCompound(slot.getName()));
+            var oldHand = maid.getMainHandItem();
+            boolean projectedMagic = NativeProjection.isCopy(oldHand)
+                    && NativeWeaponProviders.isMagic(NativeWeaponProviders.classify(oldHand));
             boolean blocked = false;
             for (var slot : SLOTS) {
                 try { restoreSlot(maid, state, slot); }
                 catch (ReturnBlocked full) { blocked = true; }
             }
+            if (projectedMagic && oldHand != maid.getMainHandItem() && !death) NativeSpellProjection.refresh(maid);
             if (blocked) return false;
             maid.getPersistentData().remove(KEY);
             return true;
@@ -184,7 +221,7 @@ public final class NativeProjectionService {
         if (active != null) active.entrySet().removeIf(e -> {
             if (observed.contains(e.getKey()) && !e.getValue().isRemoved() && e.getValue().isAlive()
                     && effectiveMode(e.getValue()) != NativeProjection.Mode.NONE) return false;
-            if (e.getValue().isRemoved()) return true;
+            if (e.getValue().isRemoved()) { NativeTaczProjection.finish(e.getValue()); return true; }
             return clear(e.getValue());
         });
     }
@@ -208,7 +245,7 @@ public final class NativeProjectionService {
     public static void maidDeath(com.github.tartaricacid.touhoulittlemaid.api.event.MaidDeathEvent event) { clear(event.getMaid(), true); }
     private static void clearOwner(net.minecraft.world.entity.player.Player owner) {
         var active = ACTIVE.get(owner.getServer()); if (active == null) return;
-        active.entrySet().removeIf(e -> { if (!owner.getUUID().equals(e.getValue().getOwnerUUID())) return false; return e.getValue().isRemoved() || clear(e.getValue()); });
+        active.entrySet().removeIf(e -> { if (!owner.getUUID().equals(e.getValue().getOwnerUUID())) return false; if (e.getValue().isRemoved()) { NativeTaczProjection.finish(e.getValue()); return true; } return clear(e.getValue()); });
     }
     public static void death(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
         if (event.getEntity() instanceof net.minecraft.world.entity.player.Player owner) clearOwner(owner);

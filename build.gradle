@@ -114,6 +114,9 @@ dependencies {
     implementation 'maven.modrinth:touhou-little-maid:1.5.3-neoforge+mc1.21.1'
     // API pin for optional SlashBlade; ordinary builds/servers still run without the mod.
     compileOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
+    // TaCZ is compile-only. Its runtime adapter is enabled solely for the audited native version.
+    compileOnly(project.hasProperty('nativeTaczApiJar') ? files(project.property('nativeTaczApiJar'))
+            : 'maven.modrinth:timeless-and-classics-zero:tJiZL0He')
     if (project.hasProperty('nativeSlashBlade')) runtimeOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -185,6 +188,9 @@ tasks.register('verifyDeferredNativeContent') {
     doLast {
         def archive = tasks.named('jar', Jar).get().archiveFile.get().asFile
         new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            if (zip.entries().find { it.name.startsWith('com/tacz/') || it.name.endsWith('.jar') }) {
+                throw new GradleException("Third-party code must not be bundled in the native development JAR")
+            }
             ['assets/maid_weapon/textures/gui/spirit/akatsuki.png', 'modelpacks/contract-akatsuki-1.0.0.zip'].each { path ->
                 if (zip.getEntry(path) != null) throw new GradleException("Deferred native content in JAR: ${path}")
             }

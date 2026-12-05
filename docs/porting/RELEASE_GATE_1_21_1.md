@@ -188,3 +188,5 @@ cosmetic model is not registered, the native TLM model is used but the same
 White Fox grant and original-home checks apply. The native fixture separately
 exercises the normal fox model, missing art, a foreign payer, and duplicate
 claims. It does not reconstruct an already ambiguous persisted claim.
+
+Optional ordinary weapon and battle-provider scope: [NeoForge weapon providers](NATIVE_WEAPON_PROVIDERS.md).
