@@ -85,13 +85,8 @@ public final class NativeIntrinsicSpirits {
             if(store.inspect(maidId)!=null)return false;
             for(var world:server.getAllLevels())if(world.getEntity(maidId)!=null)return false;
             UUID binding=UUID.randomUUID(),op=UUID.randomUUID();
-            var maid=new EntityMaid(level);maid.setUUID(maidId);maid.setOwnerUUID(owner);
-            maid.setCustomName(Component.literal(definition.displayName()));
-            maid.setData(PortDataTypes.MAID_BINDING,binding);
-            definition.initialize().accept(maid);
-            if(maid.isRemoved()||!maidId.equals(maid.getUUID())||!owner.equals(maid.getOwnerUUID())
-                ||!binding.equals(maid.getData(PortDataTypes.MAID_BINDING))||level.getEntity(maidId)!=null)return false;
-            var snapshot=TlmNativeTransformBridge.captureSnapshot(maid,carrier.copy());
+            var snapshot = snapshot(level, owner, maidId, binding, definition, carrier);
+
             var ref=store.beginIntrinsic(owner,binding,grant,definition.id(),op,snapshot);
             NativeTransferJournal.get(server).writeIntent(ref,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
             var entries=new ArrayList<>(old.intrinsic());entries.add(new ContractChannels.Intrinsic(definition.id(),ref));
@@ -105,5 +100,21 @@ public final class NativeIntrinsicSpirits {
             com.mojang.logging.LogUtils.getLogger().warn("Native intrinsic creation blocked; pending evidence retained",failure);return false;
         }
     }
+    /** Native intrinsic construction only. This never publishes an entity or authorizes a grant. */
+    public static net.minecraft.nbt.CompoundTag snapshot(ServerLevel level, UUID owner, UUID maidId,
+            UUID binding, Definition definition, ItemStack carrier) throws java.io.IOException {
+        var maid = new EntityMaid(level);
+        maid.setUUID(maidId);
+        maid.setOwnerUUID(owner);
+        maid.setCustomName(Component.literal(definition.displayName()));
+        maid.setData(PortDataTypes.MAID_BINDING, binding);
+        definition.initialize().accept(maid);
+        if (maid.isRemoved() || !maidId.equals(maid.getUUID()) || !owner.equals(maid.getOwnerUUID())
+                || !binding.equals(maid.getData(PortDataTypes.MAID_BINDING)) || level.getEntity(maidId) != null) {
+            throw new java.io.IOException("Intrinsic snapshot identity changed during construction");
+        }
+        return TlmNativeTransformBridge.captureSnapshot(maid, carrier.copy());
+    }
+
     private NativeIntrinsicSpirits(){}
 }

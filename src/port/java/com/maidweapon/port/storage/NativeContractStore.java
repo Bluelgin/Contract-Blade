@@ -121,18 +121,63 @@ public final class NativeContractStore extends SavedData {
     }
     public ContractReference beginIntrinsic(UUID owner,UUID binding,UUID grant,
         net.minecraft.resources.ResourceLocation origin,UUID operation,CompoundTag snapshot) throws IOException{
-        Objects.requireNonNull(grant);Objects.requireNonNull(origin);
-        if(origin.toString().length()>128)throw new IllegalArgumentException("Origin too long");
-        UUID maid=intrinsicMaid(grant);
-        if(inspect(maid)!=null)throw new IllegalStateException("Intrinsic grant already consumed");
-        VerifiedTlmSnapshot.requireIdentity(snapshot,owner,maid);
+        var ref = new ContractReference(intrinsicMaid(grant), owner, binding, UUID.randomUUID());
+        beginIntrinsic(ref, grant, origin, operation, snapshot);
+        return ref;
+    }
+
+    public void beginIntrinsic(ContractReference ref, UUID grant, net.minecraft.resources.ResourceLocation origin,
+            UUID operation, CompoundTag snapshot) throws IOException {
+        if (!ref.maid().equals(intrinsicMaid(grant)) || origin.toString().length() > 128) {
+            throw new IllegalArgumentException("Invalid intrinsic grant");
+        }
+        if (inspect(ref.maid()) != null) throw new IllegalStateException("Intrinsic grant already consumed");
+        VerifiedTlmSnapshot.requireIdentity(snapshot, ref.owner(), ref.maid());
         ContractNbtBoundsGuard.validate(snapshot);
-        UUID ticket=UUID.randomUUID();
-        var e=new CompoundTag();e.putUUID("owner",owner);e.putUUID("binding",binding);
-        e.putString("origin",origin.toString());e.putUUID("grant",grant);
-        e.putUUID("ticket",ticket);e.putUUID("operation",operation);e.put("snapshot",snapshot.copy());
-        e.putString("phase",Phase.CAPTURING.name());put(maid,e);
-        return new ContractReference(maid,owner,binding,ticket);
+        var entry = new CompoundTag();
+        entry.putUUID("owner", ref.owner());
+        entry.putUUID("binding", ref.binding());
+        entry.putString("origin", origin.toString());
+        entry.putUUID("grant", grant);
+        entry.putUUID("ticket", ref.ticket());
+        entry.putUUID("operation", operation);
+        entry.put("snapshot", snapshot.copy());
+        entry.putString("phase", Phase.CAPTURING.name());
+        put(ref.maid(), entry);
+    }
+
+    public boolean matchesIntrinsicCapture(ContractReference ref, UUID grant, net.minecraft.resources.ResourceLocation origin,
+            UUID operation, CompoundTag snapshot, Phase phase) {
+        var view = inspect(ref.maid());
+        return view != null && view.phase() == phase && view.owner().equals(ref.owner())
+                && view.binding().equals(ref.binding()) && ref.ticket().equals(view.ticket())
+                && Objects.equals(view.operation(), phase == Phase.CAPTURING ? operation : null)
+                && originMatches(ref.maid(), java.util.Optional.of(origin))
+                && grant.equals(entry(ref.maid()).getUUID("grant"))
+                && snapshot.equals(entry(ref.maid()).getCompound("snapshot"));
+    }
+
+    /** Confirm the persisted native contract after NeoForge's asynchronous SavedData queue has drained. */
+    public void confirmIntrinsicStored(MinecraftServer server, ContractReference ref, UUID grant,
+            net.minecraft.resources.ResourceLocation origin, CompoundTag snapshot) throws IOException {
+        if (!server.isSameThread() || get(server) != this
+                || !matchesIntrinsicCapture(ref, grant, origin, null, snapshot, Phase.STORED)) {
+            throw new IOException("Stored intrinsic grant no longer matches its intent");
+        }
+        server.overworld().getDataStorage().save();
+        net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
+        var directory = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data");
+        var file = directory.resolve(WORLD_KEY + ".dat");
+        try (var channel = java.nio.channels.FileChannel.open(file, java.nio.file.StandardOpenOption.WRITE)) {
+            channel.force(true);
+        }
+        DurableNbtFile.forceDirectory(directory);
+        DurableNbtFile.forceDirectory(directory.getParent());
+        var disk = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.create(128L * 1024 * 1024));
+        if (!load(disk.getCompound("data"), server.registryAccess())
+                .matchesIntrinsicCapture(ref, grant, origin, null, snapshot, Phase.STORED)) {
+            throw new IOException("Saved intrinsic grant differs from its intent");
+        }
     }
     public void registerLive(UUID maid, UUID owner, UUID binding) {
         if (inspect(maid) != null) throw new IllegalStateException("Duplicate maid");

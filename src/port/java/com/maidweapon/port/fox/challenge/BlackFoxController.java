@@ -198,7 +198,6 @@ public final class BlackFoxController {
         boss().setHealth(1); boss().setDeltaMovement(Vec3.ZERO); bar.setProgress(0);
         var player = player();
         if (player != null) {
-            // Development encounter only: no reward, win flag, or public entry is enabled.
             BlackFoxEncounters.markDefeated(actor);
             player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
         }

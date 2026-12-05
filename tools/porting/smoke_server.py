@@ -194,6 +194,8 @@ if CRASH:
         "source-durable", "intent-replace", "intent-renamed", "intent-durable", "capture-mutated", "capture-durable",
         "refund-mutated", "refund-durable", "receipt-replace", "receipt-renamed", "receipt-durable",
         "intent-write-failure", "receipt-write-failure", "unknown-marker", "returned-marker-rollback",
+        "victory-replace", "victory-intent-durable", "victory-capture-intent", "victory-ledger-durable",
+        "victory-contract-durable", "victory-stand-durable", "victory-receipt-durable",
     )
     selection = os.environ.get("CONTRACT_PORT_ESCROW_STAGES")
     if selection is not None:

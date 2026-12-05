@@ -37,7 +37,7 @@ final class NativeBlackEscrowCrashVerification {
     static void prepare(ServerPlayer owner, ServerPlayer stranger, BladeStandEntity stand, ItemStack blade, Path file)
             throws IOException {
         String stage = System.getProperty("contractblade.escrowCrash");
-        require(STAGES.contains(stage), "unknown crash stage");
+        require(STAGES.contains(stage) || NativeBlackVictoryVerification.STAGES.contains(stage), "unknown crash stage");
         var server = owner.getServer();
         var level = owner.serverLevel();
         var chunk = stand.chunkPosition();
@@ -57,6 +57,10 @@ final class NativeBlackEscrowCrashVerification {
         var escrow = NativeBlackFoxEscrow.get(server);
         synchronized (ARMED) {
             ARMED.put(server, stage);
+        }
+        if (NativeBlackVictoryVerification.STAGES.contains(stage)) {
+            NativeBlackVictoryVerification.prepare(owner, stranger, stand, blade, expected, point, file);
+            return;
         }
         boolean began = escrow.begin(owner, stand.getPos(), stand, point);
         if ("intent-write-failure".equals(stage)) {
@@ -102,6 +106,9 @@ final class NativeBlackEscrowCrashVerification {
     static int recover(ServerLevel level, BladeStandEntity stand, ServerPlayer owner, ServerPlayer stranger,
                        ItemStack blade, CompoundTag expected, Path fixture) throws IOException {
         String stage = expected.getString("crash_stage");
+        if (NativeBlackVictoryVerification.STAGES.contains(stage)) {
+            return NativeBlackVictoryVerification.recover(level, stand, owner, stranger, blade, expected, fixture);
+        }
         require(STAGES.contains(stage), "unknown stored crash stage");
         var server = level.getServer();
         var escrow = NativeBlackFoxEscrow.get(server);
@@ -162,7 +169,7 @@ final class NativeBlackEscrowCrashVerification {
         return 1;
     }
 
-    private static void saveFixture(Path file, CompoundTag tag) throws IOException {
+    static void saveFixture(Path file, CompoundTag tag) throws IOException {
         DurableNbtFile.replace(file, tag, 2L * 1024 * 1024, () -> { });
     }
 

@@ -82,3 +82,19 @@ Boss, seal/core, and minor cut entities to make visual debugging possible.
 They are not Black Fox art parity. The original model/poses use Forge/TLM
 renderer integration and must be ported separately; dedicated servers do not
 load the client subscriber.
+
+## 胜利与原刀认主
+
+开发神社挑战把当前 Boss UUID、挑战者、已保管的原刀架事务和实际终局核心绑定。收到授权的核心致命一击后，先持久化胜利凭据，再进入退场。退出或失败没有胜利凭据时仍完整返还原刀。相同凭据可以重试，已认主的原刀架及玩家不能再次签发身份。
+
+返还流程从原刀副本追加原刀架来源和 TLM 原生契约通道。以原刀架生成固定原生女仆身份，以托管事务生成稳定绑定和票据。先提交原生捕获日志，再写契约账本、同步并读取实际账本确认，最后使用现有刀架校验返还和写入收据。重启用已有意图或收据恢复；身份、原刀架、组件冲突时保留证据并拒绝发刀。原组件包含 SlashBlade 已有 SA 键；1.21.1 的黑狐专属 SA 执行器尚未注册，认主阶段不写 SA 解锁。玩家取刀进背包及正式入口保持关闭。
+
+在全新开发 checkout 运行以下专服矩阵。每个用例包含真实终局核心伤害、独立 JVM 强停、同一世界恢复及再启防重放。夹具复用真实白狐资格和黑刀架，直接准备竞技场中的服务端玩家对象；真实客户端睡眠至领取不在本矩阵内。
+
+```sh
+CONTRACT_PORT_ESCROW_CRASH=1 CONTRACT_PORT_ESCROW_STAGES=victory-replace,victory-intent-durable,victory-capture-intent,victory-ledger-durable,victory-contract-durable,victory-stand-durable,victory-receipt-durable python3 tools/porting/smoke_server.py
+```
+
+`victory-replace` 预期返还未认主原刀，且无黑狐契约。其余阶段预期通过同一份胜利凭据恢复原刀认主，并在下一次重启验证相同身份、原组件、异主拒绝、日志收据及禁止复领奖。使用 `NATIVE_BLACK_VICTORY_CORE_PASS`、`NATIVE_BLACK_VICTORY_OWNER_PASS` 和 `PORT_NATIVE_ESCROW_CRASH_MATRIX_PASS` 核查日志。
+
+本地 Java 21 构建与 64 项单测已通过。胜利矩阵通过了 7 次真实服务器退出（退出码 86）、7 次恢复和 7 次再启动。独立读取每个世界的实体区块、托管票据和原生契约账本，确认只有一把原组件完整的原刀。胜利提交前中断没有认主记录，其余六例均只有同一玩家的一份 STORED 黑狐契约，实体快照与转移日志一致。

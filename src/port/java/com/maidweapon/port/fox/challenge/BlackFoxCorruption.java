@@ -180,7 +180,12 @@ public final class BlackFoxCorruption {
     private void damage(ServerPlayer player, float amount) {
         if (!actor.combat().protects(player)) player.hurt(actor.body().damageSources().mobAttack(actor.body()), amount);
     }
-    public void breakCore(BlackFoxCoreEntity target) { if (target == core && !closed) broken(); }
+    boolean ownsFinalCore(BlackFoxCoreEntity target) {
+        return target == core && !closed && finalStand && fight.skill() == BlackFoxFight.Skill.DOOM;
+    }
+    void breakCore(BlackFoxCoreEntity target, net.minecraft.world.damagesource.DamageSource source) {
+        if (BlackFoxEncounters.confirmFinalCore(actor, target, source)) broken();
+    }
     private void broken() {
         if (core != null) core.discard(); core = null;
         clearHazards(); actions.nativeCombo().stop();

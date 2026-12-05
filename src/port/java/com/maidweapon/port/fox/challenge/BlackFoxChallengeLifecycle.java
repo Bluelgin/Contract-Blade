@@ -108,7 +108,7 @@ final class BlackFoxChallengeLifecycle {
             var point = new BlackFoxReturnPoint(dream.dimension, dream.standing.x, dream.standing.y, dream.standing.z,
                     dream.yaw, dream.pitch, FoxChallengeArena.origin(cell));
             if (!BlackFoxChallengeTravel.enter(player, dream.bed, stand, point)) return;
-            if (BlackFoxBossCompat.spawn(player, point.arena()) == null) {
+            if (BlackFoxBossCompat.spawnTrial(player, point.arena()) == null) {
                 leave(player);
                 return;
             }

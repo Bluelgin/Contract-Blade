@@ -19,11 +19,18 @@ public final class BlackFoxBossCompat{
     public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();}
     private static void attributes(EntityAttributeCreationEvent e){e.put(BOSS.get(),BlackFoxBossEntity.bossAttributes().build());e.put(CORE.get(),BlackFoxCoreEntity.attributes().build());}
     static BlackFoxBossEntity spawn(ServerPlayer player,BlockPos origin){
-        if((!Boolean.getBoolean("contractblade.shrineVerify")&&!BlackFoxChallengeLifecycle.experimental())||BlackFoxEncounters.get(player)!=null)return null;
+        return Boolean.getBoolean("contractblade.shrineVerify") ? spawn(player, origin, false) : null;
+    }
+    static BlackFoxBossEntity spawnTrial(ServerPlayer player, BlockPos origin) {
+        if (!BlackFoxChallengeLifecycle.experimental() && !Boolean.getBoolean("contractblade.shrineVerify")) return null;
+        return spawn(player, origin, true);
+    }
+    private static BlackFoxBossEntity spawn(ServerPlayer player, BlockPos origin, boolean shrineTrial) {
+        if (BlackFoxEncounters.get(player) != null) return null;
         var boss=BOSS.get().create(player.serverLevel());if(boss==null)return null;
         boss.initialize(player,origin);
         if(!player.serverLevel().addFreshEntity(boss))return null;
-        try{if(BlackFoxEncounters.register(boss,player))return boss;}
+        try{if(BlackFoxEncounters.register(boss,player,shrineTrial))return boss;}
         catch(RuntimeException rejected){boss.discard();throw rejected;}
         boss.discard();return null;
     }

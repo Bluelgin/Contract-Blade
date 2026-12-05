@@ -42,10 +42,9 @@ public final class BlackFoxCoreEntity extends Monster {
         return super.hurt(source, damage);
     }
     @Override public void die(DamageSource source) {
-        if (encounter != null) {
-            if (isSeal()) encounter.combat().seals().breakCore(this, sealSlot());
-            else encounter.combat().corruption().breakCore(this);
-        }
+        if (encounter == null || !BlackFoxEncounters.authorized(source, encounter)) return;
+        if (isSeal()) encounter.combat().seals().breakCore(this, sealSlot());
+        else encounter.combat().corruption().breakCore(this, source);
         discard();
     }
     @Override public void tick() {

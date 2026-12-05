@@ -121,6 +121,30 @@ public final class NativeTransferJournal {
         denied.remove(ref.maid());
         return true;
     }
+    /** Read a previously prepared capture only for its exact, durable issuing operation. */
+    public CompoundTag preparedCapture(ContractReference ref, UUID operation) throws IOException {
+        if (Files.notExists(path(ref.maid()))) return null;
+        CompoundTag tag = read(ref.maid());
+        CompoundTag snapshot = tag.getCompound("snapshot");
+        if (!operation.equals(tag.getUUID("operation")) || !matchesCapture(tag, ref, snapshot)) {
+            throw new IOException("Intrinsic capture belongs to a different operation");
+        }
+        return snapshot;
+    }
+
+    /** Used only after independently confirming the exact intrinsic ledger record on disk. */
+    public void confirmPreparedIntrinsic(ContractReference ref, UUID operation, CompoundTag snapshot)
+            throws IOException {
+        CompoundTag tag = read(ref.maid());
+        if (!operation.equals(tag.getUUID("operation")) || !matchesCapture(tag, ref, snapshot)) {
+            throw new IOException("Intrinsic checkpoint differs from its capture intent");
+        }
+        if (!tag.getBoolean("saved_checkpoint")) {
+            tag.putBoolean("saved_checkpoint", true);
+            replaceRecord(ref.maid(), tag);
+        }
+    }
+
     /** Returns only after fsync + atomic replacement. Unsupported filesystem fails closed. */
     public void writeIntent(ContractReference ref,UUID operation,Kind kind,CompoundTag snapshot) throws IOException {
         if (!permits(ref.maid())) throw new IOException("Prior session requires reconciliation");
