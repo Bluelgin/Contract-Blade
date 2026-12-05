@@ -21,6 +21,10 @@ public final class BlackFoxBossCompat{
     static final DeferredHolder<EntityType<?>,EntityType<BlackFoxSwordActorEntity>> HUNTER=TYPES.register(
         "black_fox_sword_actor",()->EntityType.Builder.of(BlackFoxSwordActorEntity::new,MobCategory.MISC)
             .sized(.6f,1.8f).clientTrackingRange(8).updateInterval(2).noSave().fireImmune().build("maid_weapon:black_fox_sword_actor"));
+    static final DeferredHolder<EntityType<?>,EntityType<BlackFoxSwordCoreVisualEntity>> SWORD_CORE_VISUAL=TYPES.register(
+        "black_fox_sword_core_visual",()->EntityType.Builder.of(BlackFoxSwordCoreVisualEntity::new,MobCategory.MISC)
+            .sized(.2f,.2f).clientTrackingRange(12).updateInterval(2).noSave().noSummon().fireImmune()
+            .build("maid_weapon:black_fox_sword_core_visual"));
     public static void register(IEventBus bus){TYPES.register(bus);bus.addListener(BlackFoxBossCompat::attributes);BlackFoxRuntimeEvents.register();BlackFoxChallengeLifecycle.register();NativeBlackFoxSwordArt.register(bus);}
     private static void attributes(EntityAttributeCreationEvent event) {
         // SlashBlade 2.2.1 reads this otherwise player-only attribute on every native B attack.

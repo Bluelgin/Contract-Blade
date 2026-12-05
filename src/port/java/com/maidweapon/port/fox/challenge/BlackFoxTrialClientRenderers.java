@@ -13,6 +13,7 @@ public final class BlackFoxTrialClientRenderers {
         if (!com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()) return;
         event.registerEntityRenderer(BlackFoxBossCompat.BOSS.get(), BlackFoxBossRenderer::new);
         event.registerEntityRenderer(BlackFoxBossCompat.CORE.get(), BlackFoxCoreRenderer::new);
+        event.registerEntityRenderer(BlackFoxBossCompat.SWORD_CORE_VISUAL.get(), BlackFoxSwordCoreRenderer::new);
         event.registerEntityRenderer(BlackFoxBossCompat.HUNTER.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(BlackFoxBossCompat.MINOR.get(), BlackFoxMinorCutRenderer::new);
     }

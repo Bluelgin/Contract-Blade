@@ -137,6 +137,9 @@ final class BlackFoxRitualHostVerification {
         require(NativeBlackFoxSwordArt.DEPLOY.equals(art.doChargeAction(owner,60))
                 && NativeBlackFoxSwordArt.active(owner) && art.getProudSoulCount()==80,"native SA callback and spend from the original");
         LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_PASS: connected sleep, arena, original victory, return, claim and native SA");
+        if (Boolean.getBoolean("contractblade.hostSwordCoreCapture")) {
+            owner.connection.teleport(owner.getX(),owner.getY(),owner.getZ(),0,-48);
+        }
     }
 
     private BlackFoxRitualHostVerification() { }

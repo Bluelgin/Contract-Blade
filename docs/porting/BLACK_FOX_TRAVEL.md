@@ -214,3 +214,11 @@ ordinary protected stand and native charge/fee callback. Look for
 `NATIVE_BLACK_HOST_RITUAL_PASS`. This is a real client/server integration
 test, not evidence that a person beat the full fight or used the normal SA
 keys. Both pinned and newer profiles listed in the release gate passed it.
+
+
+The player's Sword Core uses the original Forge shell/rotation/orbital-cut
+presentation via the same native OBJ renderer, with formation age and modes
+synchronized from a non-persistent visual entity. It does not own hits,
+targeting, or upkeep. The integrated shrine-to-SA fixture displayed the
+summoned shell and all four orbits; match-quality testing under hardware
+rendering and heavy multiplayer load remains open.

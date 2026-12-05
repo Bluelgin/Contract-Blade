@@ -72,6 +72,7 @@ public final class NativeBlackFoxSwordArt {
         long syncUntil = -1;
         final Set<Entity> shots = Collections.newSetFromMap(new IdentityHashMap<>());
         Vec3 centre;
+        BlackFoxSwordCoreVisualEntity visual;
         int lastBarrage = -100;
 
         Formation(ServerPlayer owner, Release release) {
@@ -202,7 +203,15 @@ public final class NativeBlackFoxSwordArt {
         }
         if (!p.getAbilities().instabuild) state.setProudSoulCount(state.getProudSoulCount() - souls);
         if (!switching) {
-            CORES.put(p, new Formation(p, release));
+            var formation = new Formation(p, release);
+            CORES.put(p,formation);
+            var visual = BlackFoxBossCompat.SWORD_CORE_VISUAL.get().create(formation.level);
+            if (visual != null) {
+                visual.born(formation.start);
+                visual.setPos(formation.centre.add(0,7,0));
+                if (formation.level.addFreshEntity(visual)) formation.visual = visual;
+                else visual.discard();
+            }
             return;
         }
         var core = release.expected;
@@ -267,7 +276,12 @@ public final class NativeBlackFoxSwordArt {
                     core.centre.z + (at.z - core.centre.z) * .35);
         }
         var hub = core.centre.add(0, 7, 0);
-        if (age % 5 == 0) core.level.sendParticles(ParticleTypes.WITCH,hub.x,hub.y,hub.z,4,.35,.2,.35,0);
+        if (core.visual != null && !core.visual.isRemoved()) {
+            core.visual.setPos(hub);
+            core.visual.state(core.combo,now<core.syncUntil);
+        } else if (age % 5 == 0) {
+            core.level.sendParticles(ParticleTypes.WITCH,hub.x,hub.y,hub.z,4,.35,.2,.35,0);
+        }
         if (age < BlackFoxSwordCoreTimeline.DEPLOY) return;
         boolean sync = now < core.syncUntil;
         if (core.combo || sync) hunt(core, blade);
@@ -416,7 +430,10 @@ public final class NativeBlackFoxSwordArt {
     static void clear(ServerPlayer p) {
         RELEASES.remove(p);
         var core = CORES.remove(p);
-        if (core != null) clearAttacks(core);
+        if (core != null) {
+            clearAttacks(core);
+            if (core.visual != null) core.visual.discard();
+        }
     }
 
     private static void remove(Entity entity) {
