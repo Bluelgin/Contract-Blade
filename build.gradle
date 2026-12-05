@@ -23,7 +23,15 @@ def nativeFoxPackage = 'com.maidweapon.port.fox.challenge'
 def reusableFoxSources = [
     'FoxChallengeArena.java', 'FoxChallengeArenaDesign.java', 'FoxChallengeScenery.java',
     'FoxChallengeCollapseTimeline.java', 'BlackFoxBalance.java', 'BlackFoxIaidoTimeline.java',
-    'BlackFoxStandingIaidoTimeline.java', 'BlackFoxDimensionTimeline.java', 'BlackFoxSlashTimeline.java'
+    'BlackFoxStandingIaidoTimeline.java', 'BlackFoxDimensionTimeline.java', 'BlackFoxSlashTimeline.java',
+    'BlackFoxArcBarrage.java', 'BlackFoxAttackOrigin.java', 'BlackFoxBlink.java',
+    'BlackFoxCombatant.java', 'BlackFoxCounterCut.java', 'BlackFoxCrossCuts.java',
+    'BlackFoxDamageTuning.java', 'BlackFoxDomainCadence.java', 'BlackFoxDomainCross.java',
+    'BlackFoxDomainPool.java', 'BlackFoxFight.java', 'BlackFoxOpenings.java',
+    'BlackFoxParryCredit.java', 'BlackFoxPhantomFeint.java', 'BlackFoxPhaseOne.java',
+    'BlackFoxProbeCut.java', 'BlackFoxRiftCross.java', 'BlackFoxSideCut.java',
+    'BlackFoxSlashPresentation.java', 'BlackFoxSpacing.java', 'BlackFoxSwordplay.java',
+    'BlackFoxTactics.java', 'BlackFoxTripleCombo.java'
 ]
 def nativeFoxSources = tasks.register('generateNativeFoxSources', Sync) {
     def original = file("src/main/java/${forgeFoxPackage.replace('.', '/')}")

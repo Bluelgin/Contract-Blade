@@ -108,3 +108,20 @@ These are launch/restart and fixture results, not release clearance.
 The Black Fox trial remains opt-in. A survival fight without scripted
 damage, multiplayer assessment, and the final client gameplay pass for
 White Fox, Manka and Interior are still required.
+
+### Additional source reuse and unaccelerated entry/retreat
+
+NeoForge no longer maintains 23 extra copies of the Black Fox encounter
+classes. Twenty-two compile to identical class bytes after sourcing them
+from Forge. The fight state machine uses the original timing constants, and
+its executable instructions and both enums match the previous native build.
+The Forge source tree is unchanged.
+
+A disposable Normal survival client entered by physically right-clicking the
+bed. Setup supplied the recognized shrine offerings and normal enchanted
+equipment; it did not advance the fight or set the boss's health. Native
+player attacks reduced the boss from 400 to 371.93 HP. The ordinary
+`/foxchallenge leave` route returned the player to the overworld, and the
+original blade was observed back on its matching stand with count one and
+its original SA. This verifies live entry, combat and retreat, not a win or
+the multiplayer release gate.
