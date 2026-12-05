@@ -6,7 +6,6 @@ import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
 import mods.flammpfeil.slashblade.entity.BladeStandEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,8 +52,10 @@ public final class NativeBlackEscrowVerification {
         require(escrow.begin(owner, anchor, stand) && stand.getItem().isEmpty()
                 && escrow.pending(ownerId) && escrow.locked(stand), "one original blade in custody");
         require(!escrow.begin(owner, anchor, stand) && !escrow.retry(server, ownerId), "reject repeat and active refund");
-        require(NeoForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(stranger, InteractionHand.MAIN_HAND, stand))
-                .isCanceled() && !stand.hurt(stranger.damageSources().playerAttack(stranger), 1), "block foreign stand use and hit");
+        require(interact(stranger, stand).isCanceled(), "block foreign stand interaction");
+        stand.hurt(stranger.damageSources().playerAttack(stranger), 1);
+        require(!stand.isRemoved() && stand.getItem().isEmpty() && escrow.pending(ownerId),
+                "foreign attack cannot destroy the locked empty stand");
         require(!escrow.retry(server, strangerId) && stand.getItem().isEmpty(), "reject foreign refund");
 
         stand.setItem(new ItemStack(Items.STICK));
@@ -97,7 +98,8 @@ public final class NativeBlackEscrowVerification {
             var owner = new FakePlayer(level, new GameProfile(ownerId, "EscrowOwner"));
             require(stand.getPos().equals(anchor), "original stand anchor survives restart");
             if (expected.getBoolean("settled")) {
-                require(!escrow.pending(ownerId) && exactBlade(stand, blade), "settlement and original persist across reboot");
+                require(!escrow.pending(ownerId) && !escrow.locked(stand) && exactBlade(stand, blade),
+                        "settlement and original persist across reboot");
                 verifyNoReplay(owner, stand, escrow);
                 LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_SETTLED_PASS: cleared ticket cannot refund again after another restart");
                 return 1;

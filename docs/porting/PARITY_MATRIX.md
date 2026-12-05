@@ -90,4 +90,4 @@ Manka talisman, original altar recipe, native TLM bauble authorization, four ori
 - 锁定 Java 21、NeoForge 21.1.228、TLM 1.5.3 NeoForge、SlashBlade Resharped 2.2.1（Modrinth `IEvIPjvJ`）。Boss 使用 NeoForge 的 `onAddedToLevel` 在入场后关闭 SlashBlade 通用眩晕目标，幻影剑发射从 `TRIDENT_THROW` 的 Holder 取得原音效。
 - [CI 47457644667](https://github.com/Bluelgin/Contract-Blade/actions/runs/47457644667) 对 `c29473a1f4ab6d4c9508af063349be1af68f3416` 通过构建、单测、TLM 专服及实际重启、SlashBlade 专服。原生夹具覆盖外人伤害拒绝、Boss 对挑战者攻击的受击回调、幻影剑阵清理、四枚真实封印核心、致命伤转入终局、真实终局核心破坏及 DEFEATED。B1 注册回调及 Just Guard 已通过，B2–B7 和完整 B1–B7 时序仍待验证。
 - 正式神社睡眠入场、回程和胜负授予尚未接线。战斗会话只保留瞬时 DEFEATED，正式获取黑狐、专属 SA/剑核及客户端模型/动作、特效、音效和专属演出均待验收。当前粒子和原版 BossBar 只作为开发表现。
-- 原刀托管的正式门槛仍关闭。托管先保存票据再移除刀架物品，退款只接受原维度、原锚点和原刀架 UUID；跨文件写入失败仍缺故障注入与可验证恢复。下一项是在保留关闭状态下验证退款及重启回放，再接通神社睡眠、回程和真实胜负结算。
+- 原刀托管的正式门槛仍关闭。退款只接受原维度、原锚点和原刀架 UUID。托管在移除刀架物品前调用 SavedData 保存，锁定版本会异步写入并仅记录 I/O 错误，现有调用无法确认票据已落盘。需要明确的持久化确认和故障注入，然后接通神社睡眠、回程和真实胜负结算。

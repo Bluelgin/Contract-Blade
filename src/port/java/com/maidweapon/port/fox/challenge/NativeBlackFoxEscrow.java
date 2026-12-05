@@ -42,6 +42,10 @@ public final class NativeBlackFoxEscrow extends SavedData{
     public static boolean protectedStand(ItemFrame stand){
         return stand.level() instanceof ServerLevel level&&NativeSlashBladeSupport.isStand(stand)&&get(level.getServer()).locked(stand);
     }
+    public static void protectFromDamage(net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent event) {
+        // SlashBlade's stand attack event only fires while a blade is displayed.
+        if (event.getEntity() instanceof ItemFrame stand && protectedStand(stand)) event.setInvulnerable(true);
+    }
     public boolean pending(UUID owner){return tickets.containsKey(owner);}
     public static boolean whiteEligible(ServerPlayer p,ItemStack stack){
         if(!NativeShrineOffering.originalHome(p,stack))return false;
