@@ -3,7 +3,9 @@ package com.maidweapon.port.fox.challenge;
 import static com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.interact;
 import static com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.require;
 
+import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;
 import com.maidweapon.port.config.NativeRules;
+import com.maidweapon.port.init.PortDataTypes;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.mojang.logging.LogUtils;
 import java.nio.file.Files;
@@ -35,7 +37,9 @@ final class BlackFoxRitualHostVerification {
                 .then(Commands.literal("setup").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"setup")))
                 .then(Commands.literal("sleep").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"sleep")))
                 .then(Commands.literal("victory").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"victory")))
-                .then(Commands.literal("collect").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"collect"))));
+                .then(Commands.literal("collect").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"collect")))
+                .then(Commands.literal("input").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"input")))
+                .then(Commands.literal("reload").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"reload"))));
     }
 
     private static int run(ServerPlayer owner,String action) {
@@ -48,6 +52,8 @@ final class BlackFoxRitualHostVerification {
                 case "sleep" -> sleep(owner,path);
                 case "victory" -> victory(owner,path);
                 case "collect" -> collect(owner,path);
+                case "input" -> verifyInput(owner,path);
+                case "reload" -> verifyReload(owner,path);
                 default -> { return 0; }
             }
             return 1;
@@ -134,12 +140,50 @@ final class BlackFoxRitualHostVerification {
         var art = BladeStateAccess.of(blade).orElseThrow();
         art.setProudSoulCount(100);
         NativeResonanceService.recoverStored(owner.getServer(),owner.getUUID(),blade,NativeRules.resonance().maximum());
+        saved.putInt("claimed_slot",slot);
+        NativeBlackEscrowCrashVerification.saveFixture(path,saved);
+        if (Boolean.getBoolean("contractblade.hostRitualInputVerify")) {
+            LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_INPUT_READY slot={}",slot);
+            return;
+        }
         require(NativeBlackFoxSwordArt.DEPLOY.equals(art.doChargeAction(owner,60))
                 && NativeBlackFoxSwordArt.active(owner) && art.getProudSoulCount()==80,"native SA callback and spend from the original");
         LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_PASS: connected sleep, arena, original victory, return, claim and native SA");
-        if (Boolean.getBoolean("contractblade.hostSwordCoreCapture")) {
+        viewSwordCore(owner);
+    }
+
+    private static void verifyInput(ServerPlayer owner,Path path) throws Exception {
+        var saved = info(owner,path);
+        require(Boolean.getBoolean("contractblade.hostRitualInputVerify"),"explicit native-input fixture");
+        require(NativeBlackFoxSwordArt.active(owner)
+                && BladeStateAccess.of(owner.getInventory().getItem(saved.getInt("claimed_slot"))).orElseThrow().getProudSoulCount()==80,
+                "real client release produced a formation and paid the expected souls");
+        saved.putBoolean("key_verified",true);
+        NativeBlackEscrowCrashVerification.saveFixture(path,saved);
+        LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_INPUT_PASS: real client charge use/release packet, actual SA and one fee");
+        viewSwordCore(owner);
+    }
+
+    private static void verifyReload(ServerPlayer owner,Path path) throws Exception {
+        var saved = info(owner,path);
+        var inventory = owner.getInventory();
+        var blade = inventory.getItem(saved.getInt("claimed_slot"));
+        var escrow = NativeBlackFoxEscrow.get(owner.getServer());
+        var home = saved.getUUID("stand");
+        var art = BladeStateAccess.of(blade).orElseThrow();
+        long copies = java.util.stream.IntStream.range(0,inventory.getContainerSize())
+                .filter(i -> home.equals(inventory.getItem(i).get(PortDataTypes.BLACK_FOX_HOME.get()))).count();
+        require(saved.getBoolean("key_verified") && escrow.playerClaimed(owner.getUUID())
+                && !NativeBlackFoxSwordArt.active(owner) && NativeBlackFoxSwordArt.entitled(owner,blade)
+                && copies==1 && home.equals(blade.get(PortDataTypes.BLACK_FOX_HOME.get()))
+                && BlackFoxSwordCoreGrowth.ABILITY.equals(art.getSlashArtsKey()) && art.getProudSoulCount()==80,
+                "one exact original kept its art and paid fee, with no persisted formation");
+        LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_RELOAD_PASS");
+    }
+
+    private static void viewSwordCore(ServerPlayer owner) {
+        if (Boolean.getBoolean("contractblade.hostSwordCoreCapture"))
             owner.connection.teleport(owner.getX(),owner.getY(),owner.getZ(),0,-48);
-        }
     }
 
     private BlackFoxRitualHostVerification() { }

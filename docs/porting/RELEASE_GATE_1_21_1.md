@@ -16,8 +16,8 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | Interior | Real native dimension, plot generation and resident save/restore exist. Verify real player travel, capacity/invalid carriers and safe exit after death or disconnect. |
 | Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
 | Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. Real connected-client play, outstanding mastery reactions and attack variants, are still required; original Sword Core shell/orbits have been restored and observed in the integrated client. |
-| Black Fox handoff | Trial-only stand-to-inventory handoff uses the same journal on dedicated servers and the integrated world host. Integrated recovery requires both login save sources. LAN guests and default access remain gated; full shrine-to-SA play is still pending. |
-| Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. Original Boss model, motion/Combo B/iaido animation set and blade/sheath locators replace the temporary humanoid. The original player Sword Core shape and orbits also display on a software-rendered client. Remaining custom skill effects are still open. A connected integrated client has exercised real sleep/entry/return/claim and the native SA via scripted fight/input injection on both dependency profiles below. Manual combat, a true key-driven SA and post-victory reload on the final JAR still need playthrough acceptance. |
+| Black Fox handoff | Trial-only stand-to-inventory handoff uses the same journal on dedicated servers and the integrated world host. Integrated recovery requires both login save sources. LAN guests and default access remain gated; the scripted fight does not satisfy manual playthrough acceptance. |
+| Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. Original Boss model, motion/Combo B/iaido animation set and blade/sheath locators replace the temporary humanoid. The original player Sword Core shape and orbits also display on a software-rendered client. Remaining custom skill effects are still open. A connected integrated client exercised sleep/entry/return/claim on both dependency profiles below. On the pinned profile, physical use/release and post-victory save/rejoin also passed using a packaged development JAR. The fight is still accelerated by a fixture; manual combat on the final JAR remains open. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
 
 ## Sword Core increment
@@ -52,3 +52,16 @@ separately installed profile, [TLM 1.5.4](https://modrinth.com/mod/touhou-little
 The build dependencies stay pinned; this is compatibility evidence only for
 the tested flow, not a guarantee for every feature or arbitrary modpack.
 The no-SlashBlade dedicated smoke also passed its native TLM save/restart.
+
+### Key-driven charge and world reload (pinned profile)
+
+The connected survival host entered the shrine trial through real bed sleep;
+the fixture accelerated the boss and final core damage. After the normal
+return and original stand handoff, the fixture stopped before SA execution.
+The client selected the claimed blade and held/released its ordinary use
+button. `NATIVE_BLACK_HOST_RITUAL_INPUT_PASS` verifies the real release created
+a formation and spent exactly 20 Proud Souls. After **Save and Quit** and
+reopening the same world, `NATIVE_BLACK_HOST_RITUAL_RELOAD_PASS` verified one
+matching blade, the same native SA and the paid balance, with no live
+formation carried across saves. The verification commands only exist under
+the isolated host fixture flag; they do not enable ordinary world access.
