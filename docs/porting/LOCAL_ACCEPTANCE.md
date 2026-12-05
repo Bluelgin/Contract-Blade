@@ -4,7 +4,7 @@
 
 ## NeoForge
 
-建立全新实例：Minecraft 1.21.1、Java 21、NeoForge 21.1.219、Touhou Little Maid `1.5.3-neoforge+mc1.21.1`，将 `contract-blade-1.21.1-DEV-INCOMPLETE-0.0.0-port-dev.jar` 放入 mods。普通契约已有正式缔结台与 GUI；黑狐/赤月/万华完整技能和内部空间尚未实现；通用装备投影已接入，完整可选武器适配仍缺。
+建立全新实例：Minecraft 1.21.1、Java 21、NeoForge 21.1.228、Touhou Little Maid `1.5.3-neoforge+mc1.21.1`，将 `contract-blade-1.21.1-DEV-INCOMPLETE-0.0.0-port-dev.jar` 放入 mods。普通契约已有正式缔结台与 GUI；黑狐/赤月/万华完整技能和内部空间尚未实现；通用装备投影已接入，完整可选武器适配仍缺。
 
 源码验证：
 
@@ -58,3 +58,15 @@ CONTRACT_PORT_SLASHBLADE=1 python3 tools/porting/smoke_server.py
 第三条命令通过 RCON 调用开发夹具。检查 `NATIVE_BLACK_ARENA_PASS`、`NATIVE_BLACK_COMBO_PASS`、`NATIVE_BLACK_BOSS_PASS` 和干净停服。Boss 夹具用真实注册实体与伤害回调验证阶段及退场，战斗时钟在夹具中推进。原刀夹具检查异主、重复请求、占用刀架、原组件保留和托管后重启，随后再启动一次验证已清除的票据。对应标记为 `NATIVE_BLACK_ESCROW_PREPARED`、`NATIVE_BLACK_ESCROW_RESTART_PASS` 和 `NATIVE_BLACK_ESCROW_SETTLED_PASS`。
 
 正式游玩验收仍需真实玩家从神社睡眠进入，获胜或失败后安全回程，并验证原刀只结算一次、崩溃恢复、正式黑狐获取、完整 B1–B7 和客户端表现。
+
+### 原刀托管的非正常退出
+
+在独立 checkout 中运行完整矩阵，每个故障点使用自己的全新专服世界。
+
+```sh
+CONTRACT_PORT_ESCROW_CRASH=1 python3 tools/porting/smoke_server.py
+```
+
+可用 `CONTRACT_PORT_ESCROW_STAGES` 指定逗号分隔的故障点。完整矩阵覆盖原始刀架落盘、托管日志替换前/后/同步完成、清空刀架前后持久化边界、返还实体落盘前后、收据替换前/后/同步完成、托管和收据写入失败、未知标记及旧刀架标记覆盖。每例先用真实 JVM `halt(86)` 非正常退出，再启动同一世界验证原刀和异主拒绝，第三次启动验证持久收据和防重放。证据不匹配时夹具先验证拒绝自动返还和日志逐字节保留，再补回夹具独立记录的证据以检查可恢复性。
+
+通过标记为 `PORT_NATIVE_ESCROW_ABRUPT_EXIT`、`NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS`、`NATIVE_BLACK_ESCROW_CRASH_REPLAY_PASS` 和最终 `PORT_NATIVE_ESCROW_CRASH_MATRIX_PASS`。进程退出覆盖真实 JVM 中断和新进程重载。物理断电、跨时间点混合恢复备份、玩家正式获取和背包持久化交接属于独立验收。

@@ -49,6 +49,10 @@ public final class NativeBlackEscrowVerification {
         var ownerId = owner.getUUID();
         var strangerId = stranger.getUUID();
         require(!escrow.begin(stranger, anchor, stand) && exactBlade(stand, blade), "reject foreign White Fox");
+        if (NativeBlackEscrowCrashVerification.requested()) {
+            NativeBlackEscrowCrashVerification.prepare(owner, stranger, stand, blade, file);
+            throw new IllegalStateException("Crash fixture returned without terminating the server");
+        }
         require(escrow.begin(owner, anchor, stand) && stand.getItem().isEmpty()
                 && escrow.pending(ownerId) && escrow.locked(stand), "one original blade in custody");
         require(!escrow.begin(owner, anchor, stand) && !escrow.retry(server, ownerId), "reject repeat and active refund");
@@ -103,6 +107,9 @@ public final class NativeBlackEscrowVerification {
             var stranger = new FakePlayer(level, new GameProfile(expected.getUUID("stranger"), "EscrowStranger"));
             var owner = new FakePlayer(level, new GameProfile(ownerId, "EscrowOwner"));
             require(stand.getPos().equals(anchor), "original stand anchor survives restart");
+            if (expected.contains("crash_stage")) {
+                return NativeBlackEscrowCrashVerification.recover(level, stand, owner, stranger, blade, expected, fixture(level));
+            }
             if (expected.getBoolean("settled")) {
                 require(!escrow.pending(ownerId) && !escrow.locked(stand) && exactBlade(stand, blade),
                         "settlement and original persist across reboot");
@@ -128,7 +135,7 @@ public final class NativeBlackEscrowVerification {
         }
     }
 
-    private static void verifyNoReplay(ServerPlayer owner, BladeStandEntity stand, NativeBlackFoxEscrow escrow) {
+    static void verifyNoReplay(ServerPlayer owner, BladeStandEntity stand, NativeBlackFoxEscrow escrow) {
         var returned = stand.getItem();
         stand.setItem(ItemStack.EMPTY);
         interact(owner, stand);
@@ -137,12 +144,12 @@ public final class NativeBlackEscrowVerification {
         stand.setItem(returned);
     }
 
-    private static PlayerInteractEvent.EntityInteract interact(ServerPlayer player, BladeStandEntity stand) {
+    static PlayerInteractEvent.EntityInteract interact(ServerPlayer player, BladeStandEntity stand) {
         player.moveTo(stand.getX() + 1, stand.getY(), stand.getZ(), 0, 0);
         return NeoForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, stand));
     }
 
-    private static boolean exactBlade(BladeStandEntity stand, ItemStack expected) {
+    static boolean exactBlade(BladeStandEntity stand, ItemStack expected) {
         return stand.getItem().getCount() == 1 && ItemStack.isSameItemSameComponents(stand.getItem(), expected);
     }
 
@@ -150,7 +157,7 @@ public final class NativeBlackEscrowVerification {
         return level.getServer().getWorldPath(LevelResource.ROOT).resolve("contract-port-black-escrow-fixture.nbt");
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) throw new IllegalStateException("Black Fox escrow fixture: " + message);
     }
 

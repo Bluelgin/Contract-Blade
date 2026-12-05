@@ -1,13 +1,8 @@
 package com.maidweapon.port.storage;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.nbt.CompoundTag;
@@ -139,29 +134,14 @@ public final class NativeTransferJournal {
         replaceRecord(ref.maid(),tag);
     }
     private void replaceRecord(UUID maid,CompoundTag tag) throws IOException {
-        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        NbtIo.writeCompressed(tag,bytes);
-        if (bytes.size()>MAX_FILE) throw new IOException("Journal file too large");
-        Files.createDirectories(directory);
-        Path temp=Files.createTempFile(directory,"intent-",".tmp");
-        try {
-            try(FileChannel out=FileChannel.open(temp,StandardOpenOption.WRITE)) {
-                ByteBuffer buf=ByteBuffer.wrap(bytes.toByteArray());
-                while(buf.hasRemaining()) out.write(buf);
-                out.force(true);
-            }
-            // Revoke cached permission before replacing; a failed fsync must quarantine even
-            // if an earlier intent in this session had already succeeded.
+        DurableNbtFile.replace(path(maid), tag, MAX_FILE, () -> {
+            // A failure around replacement must invalidate previously cached permission.
             durableThisSession.remove(maid);
             recoveredLive.remove(maid);
             checkpointRestored.remove(maid);
             denied.add(maid);
-            Files.move(temp,path(maid),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-            // Persist the directory entry as well. Do not silently fall back to a non-durable rename.
-            try(FileChannel dir=FileChannel.open(directory,StandardOpenOption.READ)) {dir.force(true);}
-            try(FileChannel parent=FileChannel.open(directory.getParent(),StandardOpenOption.READ)) {parent.force(true);}
-            durableThisSession.add(maid);
-            denied.remove(maid);
-        } finally {Files.deleteIfExists(temp);}
+        });
+        durableThisSession.add(maid);
+        denied.remove(maid);
     }
 }
