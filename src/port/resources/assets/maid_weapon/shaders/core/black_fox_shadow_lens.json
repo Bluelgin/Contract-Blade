@@ -10,6 +10,9 @@
     },
     {
       "name": "Weave"
+    },
+    {
+      "name": "Firmament"
     }
   ],
   "uniforms": [
@@ -120,6 +123,16 @@
       "type": "float",
       "count": 2,
       "values": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "SkyBeat",
+      "type": "float",
+      "count": 3,
+      "values": [
+        0.21,
         0,
         0
       ]

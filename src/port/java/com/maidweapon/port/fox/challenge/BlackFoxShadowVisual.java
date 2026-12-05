@@ -58,7 +58,9 @@ public final class BlackFoxShadowVisual {
             stage==RELEASE ? (float)(.58-.41*smooth(4,80,age)) : fox.shadowUnbound()?.74f:.47f;
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long impulse=cast(basin,fox.shadowStartedAt());
-        BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%4800+partial)/20f,basin,impulse);
+        var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
+        BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
+                basin,impulse,sky);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -108,7 +110,7 @@ public final class BlackFoxShadowVisual {
         Mesh ruins=new Mesh(b,Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye),0,0);
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long scatter=cast(basin,fox.shadowStartedAt());
-        skyline(ruins,(fox.level().getGameTime()%2600+partial),p,t,fox.shadowUnbound(),basin);
+
         if(p==UNBOUND) for(int k=0;k<6;k++) {
             double angle=k*Math.PI/3;
             Mesh inrush=new Mesh(b,ruins.point(Math.sin(angle)*(14-9*smooth(5,47,t)),0,
@@ -212,28 +214,6 @@ public final class BlackFoxShadowVisual {
             m.tri(0,.42,z+2.18,side*1.69,.63,z-.26,side*2.3,.97,z-5.3,PLUM,.69*op,.46*op,0);
         }
     }
-    private static void skyline(Mesh m,float t,BlackFoxShadowPattern p,float age,boolean unbound,long seed) {
-        double open=unbound ? p==UNBOUND ? smooth(17,56,age):1 : .18;
-        for(int k=0;k<4;k++) {
-            double rootX=-33+k*19+(grain(seed,81+k)-.5)*23;
-            double rootZ=31+grain(seed,95+k)*13;
-            double rootY=11+grain(seed,119+k)*13;
-            double span=13+grain(seed,157+k)*24;
-            double ahead=(grain(seed,164+k)-.5)*16;
-            double intensity=.18*open*(.53+grain(seed,k+173)*.7);
-            // Offset rifts, irregular lengths and cut-out highlights, rather than one sine at the skyline.
-            for(int i=0;i<24;i++) {
-                double u=i/24.,v=(i+1)/24.;
-                double x=rootX+u*span,xx=rootX+v*span;
-                double y=rootY+6*tide(seed+17*k,u*3.75+t*.005)-u*3;
-                double yy=rootY+6*tide(seed+17*k,v*3.75+t*.005)-v*3;
-                double z=rootZ+u*ahead,zz=rootZ+v*ahead;
-                double op=intensity*Math.sin(u*Math.PI)*(.38+tide(seed+211*k,u*8.4)*.82);
-                m.quad(x,y,z,xx,yy,zz,xx,yy+2.7,zz+.8,x,y+2.7,z+.8,PLUM,op,0);
-                if(tide(seed+99*k,u*6.3)>.52) m.quad(x,y-.08,z,xx,yy-.08,zz,xx,yy+.06,zz,x,y+.06,z,LILAC,op*1.5);
-            }
-        }
-    }
     private static void mist(Mesh m,double x,double y,double z,double w,double l,float t,double a) {
         if(a<.008)return;
         // Two angled veils fade at their edges. World fog fills behind them; this catches light near the impact.
@@ -257,7 +237,7 @@ public final class BlackFoxShadowVisual {
             double h0=jawHeight(u,time,held,seed),h1=jawHeight(v,time,held,seed);
             double z0=jawDepth(u,time,seed),z1=jawDepth(v,time,seed);
             double y0=.23+.36*tide(seed+92,u*5.3),y1=.23+.36*tide(seed+92,v*5.3);
-            mesh.quad(x,y0,z0,w,y1,z1,w,h1,z1+1.45,x,h0,z0+1.45,INK,.77*visible,.49*visible);
+            mesh.quad(x,y0,z0,w,y1,z1,w,h1,z1+1.45,x,h0,z0+1.45,INK,.57*visible,.26*visible);
             double flare=tide(seed+312,u*6.2+time*.045);
             double lip=.11+.48*flare*flare;
             if(flare>.35) mesh.quad(x,h0-lip,z0+1.38,w,h1-lip,z1+1.38,w,h1,z1+1.46,x,h0,z0+1.46,
@@ -265,7 +245,7 @@ public final class BlackFoxShadowVisual {
             if(time>=0) {
                 double branch=1.2+3.2*tide(seed+76,u*4.6+clock*.019);
                 mesh.quad(x,h0-.18,z0+1.45,w,h1-.18,z1+1.45,
-                        w,h1+branch,z1+4.8,x,h0+branch,z0+4.8,PLUM,.63*visible,0);
+                        w,h1+branch,z1+4.8,x,h0+branch,z0+4.8,PLUM,.39*visible,0);
                 if(grain(seed,901+j)>.91) {
                     double chunk=.13+.35*grain(seed,422+j);
                     double vy=h0+.47+Math.sin(j*.79+clock*.32)*2.2, vx=x+Math.sin(clock*.4+j)*.65;

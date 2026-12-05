@@ -5,8 +5,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /** Native shrine duel: one visible move at a time, with server-owned locked footprints. */
@@ -30,9 +28,7 @@ final class BlackFoxShadowFight {
     private void begin(BlackFoxShadowPattern next, Vec3 at, double rotation) {
         pattern=next; start=now(); anchor=at; yaw=rotation;
         fox.syncShadow(next,at,(float)yaw,start,unbound);
-        if (next==MAW) sound(BlackFoxShadowSound.CUE.get(),at,1.18f,1.00f);
-        else if (next.attacks() || next==UNBOUND)
-            sound(SoundEvents.AMETHYST_BLOCK_RESONATE,at,.43f,next==FOLD?.63f:.8f);
+
     }
     void tick(ServerPlayer owner) {
         var target = BlackFoxEncounters.members(fox).stream().filter(p -> BlackFoxEncounters.member(fox,p))
@@ -53,7 +49,6 @@ final class BlackFoxShadowFight {
         }
         if (pattern==UNBOUND) {
             approach(center(),.34);
-            if(age==24) sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),center(),1.15f,.7f);
             if(age>=pattern.length) choose(pos);
             return;
         }
@@ -72,8 +67,6 @@ final class BlackFoxShadowFight {
             face(center().add(-Math.sin(yaw)*13,0,Math.cos(yaw)*13));
         }
         if (age==pattern.impact) impact();
-        if (pattern==MAW && age==pattern.impact+7)
-            sound(BlackFoxShadowSound.WASH.get(),anchor,.94f,1f);
         if(age>=pattern.length) begin(IDLE,fox.position(),yaw);
     }
     private void choose(Vec3 target) {
@@ -91,13 +84,7 @@ final class BlackFoxShadowFight {
     }
     private void impact() {
         var level=(ServerLevel)fox.level();
-        var sound=switch(pattern) {
-            case MAW -> BlackFoxShadowSound.SNAP;
-            case HUNT -> BlackFoxShadowSound.RUSH;
-            case FOLD -> BlackFoxShadowSound.FOLD;
-            default -> BlackFoxShadowSound.TAIL;
-        };
-        sound(sound.get(),anchor,pattern==MAW?1.42f:.92f,pattern==SNARE?.73f:1f);
+        // For this visual iteration the casts are deliberately silent. Existing entrance and reward audio are separate.
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, anchor.x, anchor.y+.35, anchor.z,
                 pattern==MAW ? 30 : 11, pattern==MAW ? 4 : 1.5, .45, 1.5, .045);
         resolveHit(fox,pattern,anchor,yaw);
@@ -120,9 +107,6 @@ final class BlackFoxShadowFight {
     private void message(String key) {
         for (var member:BlackFoxEncounters.members(fox))
             member.displayClientMessage(Component.translatable(key),true);
-    }
-    private void sound(net.minecraft.sounds.SoundEvent event,Vec3 at,float volume,float pitch) {
-        ((ServerLevel)fox.level()).playSound(null,at.x,at.y,at.z,event,SoundSource.HOSTILE,volume,pitch);
     }
     private void face(Vec3 p) {
         Vec3 d=p.subtract(fox.position());

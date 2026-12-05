@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL30;
 /** Depth-aware drifting ground fog and a brief directional impact lens, before combat warnings. */
 final class BlackFoxShadowLens {
     private static final ResourceLocation WEAVE=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_void_weave.png");
+    private static final ResourceLocation FIRMAMENT=ResourceLocation.parse("maid_weapon:textures/fx/black_fox_ink_firmament.png");
     private static ShaderInstance shader;
     private static TextureTarget copy;
     private static boolean failed;
@@ -30,7 +31,7 @@ final class BlackFoxShadowLens {
         }
     }
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
-                     float fog,float clock,long basin,long impulse) {
+                     float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -52,6 +53,8 @@ final class BlackFoxShadowLens {
             shader.setSampler("Scene",copy.getColorTextureId());
             shader.setSampler("SceneDepth",copy.getDepthTextureId());
             shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
+            shader.setSampler("Firmament",mc.getTextureManager().getTexture(FIRMAMENT).getId());
+            shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
             shader.safeGetUniform("Distortion").set(distortion);

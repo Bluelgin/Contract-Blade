@@ -2,6 +2,8 @@
 uniform sampler2D Scene;
 uniform sampler2D SceneDepth;
 uniform sampler2D Weave;
+uniform sampler2D Firmament;
+uniform vec3 SkyBeat;
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
 uniform vec3 Normal;
@@ -36,6 +38,33 @@ float veil(vec3 p){
     float roll=.51+.49*sin(p.x*.15+p.z*.13-.66*Clock+broad*3.1);
     return altitude*(.19+lobe*1.27)*(.48+.72*roll);
 }
+vec3 paintedSky(vec3 ray,vec3 oldSky) {
+    float angle=atan(ray.x,ray.z);
+    float elev=atan(ray.y,length(ray.xz));
+    vec2 skyUv=vec2(.48+angle/2.64,.669-elev*.99);
+    float hemisphere=(1.-smoothstep(.35,.515,abs(skyUv.x-.5)))*
+                     (1.-smoothstep(.43,.55,abs(skyUv.y-.5)));
+    vec2 weather=texture(Weave,fract(vec2(angle*.115-elev*.22,elev*.44+angle*.047)
+                        +BasinSeed+vec2(.004,-.006)*Clock)).rg;
+    float crease=sin(angle*2.6-elev*4.7+weather.r*3.1);
+    // Before impact the sky contracts; the ink wake then travels outward without a white flash.
+    float pull=SkyBeat.y*Distortion;
+    float wake=SkyBeat.z*Distortion;
+    vec2 center=vec2(.366,.334);
+    vec2 radial=skyUv-center;
+    vec2 feath=vec2(-radial.y,radial.x);
+    vec2 warp=radial*pull*.115 + feath*(.10*wake*crease)+vec2(crease,weather.g-.5)*(.005+.028*wake);
+    vec3 art=texture(Firmament,clamped(skyUv+warp)).rgb;
+    float breakline=.50+.18*sin(angle*2.1+.30)+.21*(weather.r-.5)-.26*elev;
+    float spill=smoothstep(breakline-.16,breakline+.12,SkyBeat.x);
+    vec3 base=vec3(.043,.037,.079)+vec3(.046,.025,.056)*weather.g;
+    // Color leads the shot in the authored direction; on the back side, the same ink sky fades naturally into darkness.
+    vec3 paint=mix(base,art*.91,hemisphere);
+    float copper=smoothstep(.031,.31,max(0.,art.r-art.b));
+    paint*=mix(.67,1.12,spill);
+    paint+=vec3(.105,.032,.014)*copper*hemisphere*SkyBeat.z;
+    return mix(oldSky,paint,clamp(.69+.31*spill,0.,1.));
+}
 vec3 sampleBehind(vec2 src, vec3 unbent) {
     src=clamped(src);
     // Don't pull the silhouette of a close character across distant architecture.
@@ -48,6 +77,8 @@ void main(){
     float depth=texture(SceneDepth,uv).r;
     float limit=depth>.9996 ? 72.0 : min(72.0,length(unproject(ndc,depth*2-1)));
     vec3 color=texture(Scene,uv).rgb;
+    // The painting replaces the real sky layer, never opaque walls, the boss, blocks, HUD or warning geometry.
+    if(depth >= .999997) color=paintedSky(ray,color);
     vec3 remote=CameraLocal+ray*min(48.,limit);
 
     // A room-wide field, not tied to the boss's facing or the view yaw.
@@ -56,7 +87,7 @@ void main(){
     float offFloor=smoothstep(.18,1.9,remote.y);
     float screenEdge=(1.-smoothstep(.83,1.,abs(ndc.x)))*(1.-smoothstep(.86,1.,abs(ndc.y)));
     float field=farEnough*offFloor*screenEdge*Distortion;
-    if(field>.002) {
+    if(field>.002 && depth<.999997) {
         vec2 coarse=flowAt(remote,BasinSeed,Clock);
         vec2 fine=flowAt(remote+vec3(3.2,6.8,-4.1),BasinSeed.yx,Clock*.74);
         // These folds move along different axes at different speeds; clear islands remain between them.
@@ -74,7 +105,7 @@ void main(){
     }
 
     // The impact rolls across several depth layers. Only distant visible pixels can smear.
-    if(Strength>.003 && screenEdge>.015) {
+    if(Strength>.003 && screenEdge>.015 && depth<.999997) {
         float den=dot(ray,Normal);
         float d=dot(Center,Normal)/(abs(den)<.025?.025:den);
         if(abs(den)>.025 && d>1.4 && d<limit+3.1){
