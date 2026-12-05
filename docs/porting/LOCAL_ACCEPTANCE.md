@@ -44,3 +44,17 @@ resonance 夹具必须同时有共鸣、完全显现、辅助饰品三项 PASS�
 普通交互客户端与手动 runServer 使用 `run/native-gameplay-server`；自动烟雾验证另用 `run/native-gameplay-ci-server`，避免手动实验的待重启记录混入验收。原件返还沿用旧版：先背包，满包余量掉落女仆脚边；不要删除她的投影恢复记录。详见 NATIVE_PROJECTION_DELIVERY.md。
 
 双端开发调试先完整执行 `./gradlew build` 并确认通过，再启动服务端并等待 Done，最后启动客户端。同一检出避免并行增量编译；本轮在已验证构建之后，两端启动使用 `-x compileJava -x processResources -x generateNativeResources` 复用已完成输出。修改源码后必须先重新完成构建。此启动方式不代替构建、业务测试或原生验收；普通本地玩家优先按上文将测试 JAR 放入独立 NeoForge 实例。
+
+## 黑狐专服验收
+
+使用 Java 21 及分支锁定的 NeoForge 21.1.228、TLM 1.5.3 NeoForge 和 SlashBlade Resharped 2.2.1。隔离 checkout 首次运行会创建一次性世界。
+
+```sh
+./gradlew --no-daemon build --stacktrace
+python3 tools/porting/smoke_server.py
+CONTRACT_PORT_SLASHBLADE=1 python3 tools/porting/smoke_server.py
+```
+
+第三条命令通过 RCON 调用开发夹具。检查 `NATIVE_BLACK_ARENA_PASS`、`NATIVE_BLACK_COMBO_PASS`、`NATIVE_BLACK_BOSS_PASS` 和干净停服。Boss 夹具用真实注册实体与伤害回调验证阶段及退场，战斗时钟在夹具中推进。原刀夹具检查异主、重复请求、占用刀架、原组件保留和托管后重启，随后再启动一次验证已清除的票据。对应标记为 `NATIVE_BLACK_ESCROW_PREPARED`、`NATIVE_BLACK_ESCROW_RESTART_PASS` 和 `NATIVE_BLACK_ESCROW_SETTLED_PASS`。
+
+正式游玩验收仍需真实玩家从神社睡眠进入，获胜或失败后安全回程，并验证原刀只结算一次、崩溃恢复、正式黑狐获取、完整 B1–B7 和客户端表现。

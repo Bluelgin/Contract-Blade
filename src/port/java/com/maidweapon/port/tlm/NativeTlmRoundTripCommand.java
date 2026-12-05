@@ -42,10 +42,14 @@ public final class NativeTlmRoundTripCommand {
         event.getDispatcher().register(Commands.literal("contractportverify")
             .requires(source -> source.hasPermission(4))
             .executes(ctx -> run(ctx.getSource())));
-        if(Boolean.getBoolean("contractblade.shrineVerify"))
+        if (Boolean.getBoolean("contractblade.shrineVerify")) {
             event.getDispatcher().register(Commands.literal("contractportverifyshrine")
-                .requires(source->source.hasPermission(4))
-                .executes(ctx->com.maidweapon.port.fox.shrine.NativeShrineVerification.run(ctx.getSource().getLevel())));
+                .requires(source -> source.hasPermission(4))
+                .executes(ctx -> com.maidweapon.port.fox.shrine.NativeShrineVerification.run(ctx.getSource().getLevel())));
+            event.getDispatcher().register(Commands.literal("contractportverifyshrinerestart")
+                .requires(source -> source.hasPermission(4))
+                .executes(ctx -> com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.restart(ctx.getSource().getLevel())));
+        }
         event.getDispatcher().register(Commands.literal("contractportverifyrestart")
             .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
     }

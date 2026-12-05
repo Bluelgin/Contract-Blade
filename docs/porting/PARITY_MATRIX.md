@@ -34,7 +34,7 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 白狐守护/净化/治疗/护盾/机动 | `WhiteFoxBlessingService` 与成长数据 | **部分**；`fox/NativeWhiteFoxService` 有真实执行；仍缺完整演出、原生验收与阶段区别核对 |
 | 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`, blessing service | **部分**；独立原生冷却 SavedData、免死执行存在；伤害吸收顺序与专用客户端效果需验收 |
 | 黑狐召唤/维持/模式/SA | black fox、sealed sword core 服务 | **未移植**执行器；`BlackFoxSwordCoreGrowth` 仅描述能力 |
-| 黑狐挑战/Boss/场景 | black fox boss/arena/challenge 与对应资源 | **未移植** |
+| 黑狐挑战/Boss/场景 | black fox boss/arena/challenge 与对应资源 | **专服夹具已验证**；独立竞技场、Boss 与封印、终局核心和 DEFEATED 已接线。正式神社梦境入口、胜负结算和玩家客户端待验收。 |
 | 赤月觉醒/绯月之庭/血月暴走/残月·不归 | `system/akatsuki/AkatsukiDomainService` 等 | **主动延期（Deferred）**；当前未移植执行器；`AkatsukiDomainGrowth` 仅成长资料 |
 | 空间斩/魂核/普通暴击/幻影剑 | `system/akatsuki/soul` | **主动延期（Deferred）**；当前未移植原生实体与伤害链 |
 | 伤害观察/凭证/债务/限伤追偿 | `akatsuki/provenance`, `SoulDamageDebtService`, `SoulDamageEngine` 与 Mixin | **主动延期（Deferred）**；当前未移植；不能直接复用 Forge 事件顺序，未知 Boss 不应追偿 |
@@ -84,3 +84,10 @@ Manka talisman, original altar recipe, native TLM bauble authorization, four ori
 - Black Fox optional combat bridge: typed registered B1–B7 state driver, native target-selector isolation and exact native Just Guard observation, per-scope projectile cleanup; optional server fixture runs real registered B1 callback. Boss actor/controller, full B chain real timing, other skills and final rewards are not enabled yet.
 
 - Black Fox server execution: original controller, phase-one and final-stand skill executors, real registered transient Boss, seal/final-core/minor-cut entities, typed native phantom/drive/visual and guard adapters. Native damage isolation, projectile origin, config difficulty and session cleanup. Disposable real-boss fixture added; no public challenge entry/rewards or full client rendering enabled. Presentation currently uses native particles and vanilla boss bar; original custom effects/render/SA remain pending.
+
+### 黑狐 1.21.1 编译修复与正式入口审计
+
+- 锁定 Java 21、NeoForge 21.1.228、TLM 1.5.3 NeoForge、SlashBlade Resharped 2.2.1（Modrinth `IEvIPjvJ`）。Boss 使用 NeoForge 的 `onAddedToLevel` 在入场后关闭 SlashBlade 通用眩晕目标，幻影剑发射从 `TRIDENT_THROW` 的 Holder 取得原音效。
+- [CI 47457644667](https://github.com/Bluelgin/Contract-Blade/actions/runs/47457644667) 对 `c29473a1f4ab6d4c9508af063349be1af68f3416` 通过构建、单测、TLM 专服及实际重启、SlashBlade 专服。原生夹具覆盖外人伤害拒绝、Boss 对挑战者攻击的受击回调、幻影剑阵清理、四枚真实封印核心、致命伤转入终局、真实终局核心破坏及 DEFEATED。B1 注册回调及 Just Guard 已通过，B2–B7 和完整 B1–B7 时序仍待验证。
+- 正式神社睡眠入场、回程和胜负授予尚未接线。战斗会话只保留瞬时 DEFEATED，正式获取黑狐、专属 SA/剑核及客户端模型/动作、特效、音效和专属演出均待验收。当前粒子和原版 BossBar 只作为开发表现。
+- 原刀托管的正式门槛仍关闭。托管先保存票据再移除刀架物品，退款只接受原维度、原锚点和原刀架 UUID；跨文件写入失败仍缺故障注入与可验证恢复。下一项是在保留关闭状态下验证退款及重启回放，再接通神社睡眠、回程和真实胜负结算。

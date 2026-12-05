@@ -62,8 +62,18 @@ public final class NativeBlackBossVerification {
             require(!cores.getFirst().hurt(foreign.damageSources().playerAttack(foreign),2000),"foreign final core damage");
             require(cores.getFirst().hurt(p.damageSources().playerAttack(p),2000),"actual final core break");
             require(BlackFoxEncounters.defeated(boss)&&boss.combat().fight().skill()==BlackFoxFight.Skill.DEFEATED,"original defeat state");
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_BOSS_PASS: registered real boss, authorized hits, native formation, four seal cores, lethal transition and real final core break; NO player reward");
-        }finally{BlackFoxEncounters.retire(boss);p.getInventory().clearContent();}
+            require(cores.getFirst().isRemoved(), "final core cleanup");
+            // Advance the real DEFEATED controller branch through its full retirement window.
+            int retirementTicks = boss.combat().fight().duration();
+            for (int tick = 0; tick < retirementTicks; tick++) boss.combat().tick();
+            require(boss.isRemoved() && level.getEntity(boss.getUUID()) == null
+                    && BlackFoxEncounters.get(p) == null && !NativeBlackCombatScope.actor(boss)
+                    && !BlackFoxEncounters.defeated(boss), "automatic encounter retirement and scope cleanup");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_BOSS_PASS: registered real boss, authorized hits, native formation, four seal cores, lethal transition, final core break and automatic retirement; fixture only");
+        } finally {
+            if (!boss.isRemoved()) BlackFoxEncounters.retire(boss);
+            p.getInventory().clearContent();
+        }
     }
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalStateException("Native black boss fixture: "+reason);}
     private NativeBlackBossVerification(){}
