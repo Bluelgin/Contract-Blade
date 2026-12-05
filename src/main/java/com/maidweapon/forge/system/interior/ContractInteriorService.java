@@ -46,6 +46,7 @@ public final class ContractInteriorService {
     private static final String TAG_Y_ROT = "YRot";
     private static final String TAG_X_ROT = "XRot";
     private static final String TAG_GALLERY = "Gallery";
+    private static final String TAG_RECOVERY = "DeathDropVisit";
 
     public static ItemStack contractForKey(ServerPlayer player, InteractionHand keyHand) {
         ItemStack candidate = keyHand == InteractionHand.MAIN_HAND
@@ -162,6 +163,15 @@ public final class ContractInteriorService {
         if (!isInside(player)) return false;
         CompoundTag state = returnState(player);
 
+        if (state.getBoolean(TAG_RECOVERY)) {
+            ContractInteriorDeathRecovery.finish(player, state.getString(TAG_ACTIVE_BINDING));
+            restoreReturn(player);
+            if (isInside(player)) return false;
+            clearReturn(player);
+            message(player, "maid_weapon.message.interior.left");
+            return true;
+        }
+
         if (state.getBoolean(TAG_GALLERY)) {
             restoreReturn(player);
             clearReturn(player);
@@ -228,6 +238,10 @@ public final class ContractInteriorService {
 
     public static void prepareForLogout(ServerPlayer player) {
         if (!isInside(player) || isGallerySession(player)) return;
+        if (isRecoveryVisit(player)) {
+            exit(player);
+            return;
+        }
         ItemStack contract = findContractByBinding(
                 player,
                 returnState(player).getString(TAG_ACTIVE_BINDING)
@@ -239,18 +253,36 @@ public final class ContractInteriorService {
 
     public static void prepareForDeath(ServerPlayer player) {
         if (!isInside(player)) return;
-        ItemStack contract = findContractByBinding(
-                player,
-                returnState(player).getString(TAG_ACTIVE_BINDING)
-        );
-        if (!contract.isEmpty()) {
-            if (!recallInteriorMaid(player, contract)) pauseUncaptured(player, contract);
+        String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
+        ItemStack contract = findContractByBinding(player, binding);
+        if (isRecoveryVisit(player)) {
+            // If the owner died again after picking up the weapon, observe its new drop.
+            ContractInteriorDeathRecovery.prepareDrops(player, binding, contract);
+        } else if (!contract.isEmpty()) {
+            if (recallInteriorMaid(player, contract)) ContractInteriorDeathRecovery.prepareDrops(player, binding, contract);
+            else pauseUncaptured(player, contract);
         } else ContractHomeRuntime.pause(player);
         clearReturn(player);
     }
 
+    public static boolean isRecoveryVisit(ServerPlayer player) {
+        return isInside(player) && returnState(player).getBoolean(TAG_RECOVERY);
+    }
+
+    static boolean beginRecoveryVisit(ServerPlayer player, ServerLevel level, String binding,
+                                      net.minecraft.world.phys.Vec3 landing) {
+        if (isInside(player) || binding.isEmpty() || !level.dimension().equals(INTERIOR_LEVEL)) return false;
+        saveReturn(player, binding);
+        returnState(player).putBoolean(TAG_RECOVERY, true);
+        player.teleportTo(level, landing.x, landing.y, landing.z, player.getYRot(), player.getXRot());
+        player.fallDistance = 0;
+        if (isInside(player)) return true;
+        clearReturn(player);
+        return false;
+    }
+
     public static void recoverFromVoid(ServerPlayer player) {
-        if (!isInside(player)) return;
+        if (!player.isAlive() || !isInside(player)) return;
 
         CompoundTag state = returnState(player);
         if (state.getBoolean(TAG_GALLERY)) {
@@ -296,6 +328,11 @@ public final class ContractInteriorService {
             restoreReturn(player);
             clearReturn(player);
             return;
+        }
+
+        if (state.getBoolean(TAG_RECOVERY)) {
+            ContractInteriorDeathRecovery.tick(player, bindingId);
+            if (!isInside(player)) return;
         }
 
         // Inventory clicks are not lifecycle exits. The creative cursor is only
@@ -486,7 +523,7 @@ public final class ContractInteriorService {
         return false;
     }
 
-    private static BlockPos origin(ContractInteriorSavedData.Plot plot) {
+    static BlockPos origin(ContractInteriorSavedData.Plot plot) {
         return new BlockPos(
                 ContractInteriorSavedData.originX(plot),
                 ContractInteriorTerrainBuilder.ORIGIN_Y,
@@ -496,7 +533,7 @@ public final class ContractInteriorService {
 
     /** Owner/binding validation shared by lifecycle resume and Home Clock commands. */
     public static String activeOwnedBinding(ServerPlayer player) {
-        if (!isInside(player) || isGallerySession(player)) return "";
+        if (!isInside(player) || isGallerySession(player) || isRecoveryVisit(player)) return "";
         String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
         ItemStack contract = findContractByBinding(player, binding);
         if (contract.isEmpty() || !MaidInfusion.isInfused(contract)
@@ -508,7 +545,7 @@ public final class ContractInteriorService {
         return binding;
     }
 
-    private static boolean insidePlot(BlockPos position, ContractInteriorSavedData.Plot plot) {
+    static boolean insidePlot(BlockPos position, ContractInteriorSavedData.Plot plot) {
         int radius = ContractInteriorTerrainBuilder.radiusForStage(plot.generatedStage());
         double x = Math.abs(position.getX() - ContractInteriorSavedData.originX(plot)) / (double) radius;
         double z = Math.abs(position.getZ() - ContractInteriorSavedData.originZ(plot)) / (double) radius;
@@ -551,6 +588,11 @@ public final class ContractInteriorService {
     public static void leaveUnexpectedly(ServerPlayer player) {
         String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
         if (binding.isEmpty()) return;
+        if (returnState(player).getBoolean(TAG_RECOVERY)) {
+            ContractInteriorDeathRecovery.finish(player, binding);
+            clearReturn(player);
+            return;
+        }
         ItemStack contract = findContractByBinding(player, binding);
         if (contract.isEmpty() || !recallInteriorMaid(player, contract)) {
             ContractHomeRuntime.pause(player);

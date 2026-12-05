@@ -643,5 +643,9 @@
   "maid_weapon.fox.sa.not_stored": "黑狐已显现，归刃后方可施展此式。",
   "patchouli.maid_weapon.entry.support_baubles.name": "并肩与归刃",
   "patchouli.maid_weapon.entry.support_baubles.growth": "$(item)同契之证$()装备在女仆原生饰品栏，驻留对应武器时提供成长增伤，显现后暂停。默认等级每升一级增加1点，满级额外3点；满好感使这部分加成提高25%，满级满好感为15点。$(br2)加成不消耗共鸣。同一目标每10 tick结算一次，霰弹和多段攻击不会每段重复增加；专属剑核和灵魂轰击不重复强化。",
-  "patchouli.maid_weapon.entry.support_baubles.guard": "$(item)护主结$()装备在女仆原生饰品栏，驻留时仍生效。手持对应武器受到敌人攻击并实际掉血后，女仆会显现协战，默认至少停留20秒，战斗会延长停留，安全后自动归刃；触发冷却默认10秒。$(br2)仍需满足共鸣、出战名额与休整条件。不会自动启动完全显现，也不额外提供无敌或治疗。可与同契之证、并契之环搭配，随驻留/显现状态交接效果。"
+  "patchouli.maid_weapon.entry.support_baubles.guard": "$(item)护主结$()装备在女仆原生饰品栏，驻留时仍生效。手持对应武器受到敌人攻击并实际掉血后，女仆会显现协战，默认至少停留20秒，战斗会延长停留，安全后自动归刃；触发冷却默认10秒。$(br2)仍需满足共鸣、出战名额与休整条件。不会自动启动完全显现，也不额外提供无敌或治疗。可与同契之证、并契之环搭配，随驻留/显现状态交接效果。",
+  "maid_weapon.message.interior.recover_hint": "契约武器掉在内景的 %s、%s、%s 附近。点击这里返回拾取原物。",
+  "maid_weapon.message.interior.recover_entered": "找回模式：原掉落物在 %s、%s、%s 附近。正常拾取，然后点击这里或输入 /contractinterior exit 返回。",
+  "maid_weapon.message.interior.recover_unavailable": "当前无法从主世界找回内景掉落物。",
+  "maid_weapon.message.interior.recover_drop_unseen": "未看到原掉落物，已安全返回。没有补发武器。"
 }

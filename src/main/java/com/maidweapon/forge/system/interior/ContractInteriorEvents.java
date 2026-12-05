@@ -14,6 +14,10 @@ import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -48,7 +52,8 @@ public final class ContractInteriorEvents {
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         if (ContractInteriorService.isInside(player)
-                && !ContractInteriorService.isGallerySession(player)) {
+                && !ContractInteriorService.isGallerySession(player)
+                && !ContractInteriorService.isRecoveryVisit(player)) {
             // Keep the physical active contract out of maid/external containers even
             // while a menu remains open. CloseEvent remains a second atomic boundary.
             ContractTransferSafetyService.rescueSelfStoredContract(player);
@@ -75,11 +80,45 @@ public final class ContractInteriorEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        if (!event.isCanceled() && event.getEntity() instanceof ServerPlayer player) {
             ContractInteriorService.prepareForDeath(player);
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeathDrops(LivingDropsEvent event) {
+        if (!event.isCanceled() && event.getEntity() instanceof ServerPlayer player)
+            ContractInteriorDeathRecovery.observeDrops(player, event.getDrops());
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (!event.isEndConquered() && event.getEntity() instanceof ServerPlayer player)
+            ContractInteriorDeathRecovery.hint(player);
+    }
+
+    @SubscribeEvent public static void onRecoveryUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
+    }
+    @SubscribeEvent public static void onRecoveryUseItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player)
+                && !(event.getItemStack().getItem() instanceof com.maidweapon.forge.item.ContractInteriorKeyItem))
+            event.setCanceled(true);
+    }
+    @SubscribeEvent public static void onRecoveryUseEntity(PlayerInteractEvent.EntityInteract event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
+    }
+    @SubscribeEvent public static void onRecoveryUseEntitySpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
+    }
+    @SubscribeEvent public static void onRecoveryAttack(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -116,9 +155,17 @@ public final class ContractInteriorEvents {
     }
 
     @SubscribeEvent
-    public static void onPlace(BlockEvent.EntityPlaceEvent event) { invalidate(event); }
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
+        else invalidate(event);
+    }
     @SubscribeEvent
-    public static void onBreak(BlockEvent.BreakEvent event) { invalidate(event); }
+    public static void onBreak(BlockEvent.BreakEvent event) {
+        if (event.getPlayer() instanceof ServerPlayer player && ContractInteriorService.isRecoveryVisit(player))
+            event.setCanceled(true);
+        else invalidate(event);
+    }
     private static void invalidate(BlockEvent event) {
         if (event.getLevel() instanceof ServerLevel level
                 && level.dimension().equals(ContractInteriorService.INTERIOR_LEVEL))

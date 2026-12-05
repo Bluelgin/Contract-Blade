@@ -61,6 +61,8 @@ public final class ContractLifecycleService {
     public static boolean manifest(Player player, ItemStack contract, boolean notifyPlayer,
                                    java.util.function.Consumer<Entity> beforeSpawn) {
         if (player == null || contract.isEmpty()
+                || (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                    && com.maidweapon.forge.system.interior.ContractInteriorService.isRecoveryVisit(serverPlayer))
                 || com.maidweapon.forge.system.oath.OathService.active(player)
                 || !MaidInfusion.isInfused(contract)
                 || !ContractCarrierData.isOwner(contract, player)
