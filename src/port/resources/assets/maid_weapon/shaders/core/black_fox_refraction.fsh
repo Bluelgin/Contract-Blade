@@ -74,6 +74,55 @@ vec4 lipMist(vec3 ray,float travel,float denom,float sceneDepth,float layer,floa
     vec3 smoke=mix(vec3(.196,.050,.117),vec3(.82,.249,.365),clamp(lit,0.0,1.0));
     return vec4(smoke,density);
 }
+// Shadows have their own silhouette, separate from the softer bank of mist.
+vec4 inkTendrils(vec3 ray,float travel,float denom,float sceneDepth,float exhaust) {
+    float layerTravel=travel-.23/abs(denom);
+    if (layerTravel<=.08) return vec4(0.0);
+    vec3 point=ray*layerTravel;
+    vec3 rel=point-Rift;
+    vec2 uvRift=vec2(dot(rel,RiftAcross),rel.y);
+    if (abs(uvRift.y)>1.63 || abs(uvRift.x)>1.79) return vec4(0.0);
+    vec4 projected=ViewProj*vec4(point,1.0);
+    if (.5+.5*projected.z/projected.w-.0009>sceneDepth) return vec4(0.0);
+    float side=uvRift.x<cutAt(uvRift.y)?-1.0:1.0;
+
+    // A short extension catches the cloud pulse, then contracts to the lip.
+    // There is no physical entity and the tapered ends never reach across the core.
+    float pulse=1.0-exhaust;
+    float extension=smoothstep(.0,.16,pulse)*(1.0-smoothstep(.38,1.0,pulse));
+    float theta=Pulse*.20943951;
+    float silhouette=0.0;
+    float wetEdge=0.0;
+    float penumbra=0.0;
+    float px=clamp(travel*2.2/Viewport.y,.004,.030);
+    for (int k=0;k<3;++k) {
+        float i=float(k);
+        float root=-.82+i*.79+.17*side*(i-1.0);
+        if (abs(uvRift.y-root)>.69) continue;
+        float rootX=cutAt(root)+side*(lipAt(root,side,1.0-abs(root)/1.34)-.033);
+        float along=(uvRift.x-rootX)*side;
+        float agitation=.5+.5*sin(theta*(5.0+i)+i*3.1+side*1.8);
+        float reach=.20+.08*agitation+extension*(.40+.52*Aperture-.14*i);
+        if (along<-.046 || along>reach+.10) continue;
+        float u=clamp(along/reach,0.0,1.0);
+        float bias=(k==1?-.22:.24)+side*.09;
+        float wave=sin(u*(4.1+extension*1.7)+i*2.57+theta*9.0+side*1.2);
+        float curl=sin(u*7.1-i*1.41-theta*7.0);
+        float spine=root+u*(bias+wave*(.095+.25*extension)+curl*.085*u);
+        float thick=(.078+.041*extension+.017*agitation)*pow(1.0-u,.72);
+        thick*=.86+.14*sin(u*11.5+i*3.8+theta*5.0);
+        float distance=abs(uvRift.y-spine)-thick;
+        float ends=smoothstep(-.046,.021,along)*(1.0-smoothstep(reach-.035,reach+.018,along));
+        float body=(1.0-smoothstep(-px,px,distance))*ends;
+        silhouette=max(silhouette,body);
+        wetEdge=max(wetEdge,(1.0-smoothstep(px*.6,.020+px,abs(distance)))
+                    *ends*(.26+.49*smoothstep(-.035,.068,uvRift.y-spine)));
+        penumbra=max(penumbra,exp(-max(0.0,distance)*20.0)*ends*(.46+.54*extension));
+    }
+    // A deliberately muted reflected edge reveals black ink against the black matte,
+    // without turning the strands into additional neon lines.
+    return vec4(silhouette,wetEdge,penumbra,1.0);
+}
 void main() {
     // Offset the color, depth and world ray together, never the HUD or input.
     vec2 sampleUV=clamp(uv+Shake,vec2(.002),vec2(.998));
@@ -182,8 +231,8 @@ void main() {
                     result+=spillLight+vec3(.88,.27,.46)*razor*.78+vec3(.29,.032,.076)*pulse;
                 }
             }
-            float viewStretch=.19/abs(denom);
-            if (Aperture>0.0 && Ink>.09 && abs(y)<1.55+viewStretch*abs(ray.y)
+            float viewStretch=.23/abs(denom);
+            if (Aperture>0.0 && Ink>.09 && abs(y)<1.63+viewStretch*abs(ray.y)
                     && abs(local.x)<2.15+viewStretch*(abs(dot(ray,RiftAcross))+.40*abs(ray.y))) {
                 float edge=abs(x)-lipAt(y,sign(x),taper);
                 float exhaust=clamp((Spill-.24)/.76,0.0,1.0);
@@ -193,6 +242,11 @@ void main() {
                 // Keep the core opaque and readable; only the front layer can graze the lip.
                 result=mix(result,rear.rgb,rear.a*smoothstep(-.015,.045,edge)*mistIn*.82);
                 result=mix(result,front.rgb,front.a*smoothstep(-.095,.045,edge)*mistIn*.88);
+                vec4 ink=inkTendrils(ray,travel,denom,sceneDepth,exhaust);
+                float nearLips=smoothstep(-.10,.035,edge)*mistIn;
+                result+=vec3(.125,.028,.067)*ink.b*nearLips*.72;
+                result=mix(result,vec3(.010,.003,.012),ink.r*nearLips*.94);
+                result+=vec3(.14,.035,.073)*ink.g*nearLips*.72;
             }
         }
     }

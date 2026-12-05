@@ -83,7 +83,10 @@ option, does not move the camera or crosshair, and never gates player input.
 Two depth-tested, world-anchored banks of dark crimson mist now curl around
 the lips. Tracers still travel inward during the holds; each snap sends a
 separate bank outward that slows and thins, leaving soft, moving fringes
-after the gate settles. Foreground blocks can hide either mist layer.
+after the gate settles. Ink tendrils push out in the wake of each snap,
+curl, and retract into a small moving fringe at the lips. Their silhouettes
+are world-anchored, depth-tested, and keep the center readable. Mist and
+tendrils are presentation only and never change a crossing or collision.
 The inside still uses the opaque RGB weave. The server admits a forward
 crossing only at 140 ticks, after the final hold. Tear payment, original blade
 custody and boss combat are unchanged.
@@ -91,14 +94,21 @@ custody and boss combat are unchanged.
 ## Ritual sound
 
 A quiet draw precedes the scoring cut, then three progressively heavier
-tears land on the aperture jumps. Short, fibrous splits and a low descending
-impact give way to a wash of air and another draw; the final tear has the
-longest tail. The open cue waits for the server-confirmed 140-tick state.
+tears land on the aperture jumps. The approved Foley mix leads with real
+cloth tears and small paper/metal accents. A short, unpitched pressure hit
+supports each tear, without the earlier descending synth tone. The open cue waits for the server-confirmed 140-tick state.
 Sounds are positional at the rift, private to ritual participants, governed
 by Minecraft's Blocks volume, and include English and Chinese subtitles.
 Moving away or transferring stops the current cue; missed cues never stack
 after a stall. Ambient music, boss combat and damage cues are untouched.
 
-The six mono Vorbis assets are original synthesis, with no imported samples.
-To regenerate them using NumPy, SciPy and ffmpeg with libvorbis, run
-`python tools/porting/synthesize_black_fox_ritual.py`.
+The six mono Vorbis assets are a mix of original design and four edited
+Freesound previews, all CC0:
+[Cloth Rip Fast](https://freesound.org/s/591195/) and
+[Cloth Rip Even Long](https://freesound.org/s/591527/) by Rudmer_Rotteveel;
+[Foley Paper Tearing](https://freesound.org/s/529217/) by Nox_Sound;
+[Metal Creak 1](https://freesound.org/s/119465/) by ingudios.
+For a rebuild, place the high-quality previews in a local folder as
+`591195.mp3`, `591527.mp3`, `529217.mp3` and `119465.mp3`. Run
+`python tools/porting/mix_black_fox_ritual.py <source-folder>` with NumPy,
+SciPy and ffmpeg/libvorbis. No external fetch happens at build or runtime.
