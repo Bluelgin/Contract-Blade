@@ -187,3 +187,15 @@ This covers process interruption on the integrated host. The fixture drives
 the Boss rather than supplying a real player's combat input. It does not
 substitute for a connected end-to-end shrine playthrough or physical power-loss
 testing, and the default gameplay entry remains disabled.
+
+
+## Native objective presentation
+
+The original Forge seal, final-core shell and miniature cut draw through the
+pinned SlashBlade judgement-cut OBJ/material APIs. They no longer use vanilla
+placeholder blocks. In the disposable integrated fixture, the optional preview
+`/contractportverifycorevisual` (requires both `contractblade.shrineVerify` and
+`contractblade.hostClaimVerify`) places native objectives in an actual local
+client. A software-rendered 1.21.1 session displayed the purple shells and seal
+beam; this is not a native-GPU performance run. The Boss body remains a
+placeholder and not all fight visuals have been ported.
