@@ -97,6 +97,32 @@
       "values": [
         0
       ]
+    },
+    {
+      "name": "Distortion",
+      "type": "float",
+      "count": 1,
+      "values": [
+        1
+      ]
+    },
+    {
+      "name": "BasinSeed",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ImpulseSeed",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
     }
   ]
 }

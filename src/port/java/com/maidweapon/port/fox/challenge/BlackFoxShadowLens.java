@@ -30,11 +30,12 @@ final class BlackFoxShadowLens {
         }
     }
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
-                     float fog,float clock) {
+                     float fog,float clock,long basin,long impulse) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
-        float strength=time<0 || time>=27 ? 0
-                : (float)Math.pow(1-time/27f,1.55)*mc.options.screenEffectScale().get().floatValue();
+        float distortion=mc.options.screenEffectScale().get().floatValue();
+        float strength=time<0 || time>=32 ? 0
+                : (float)Math.pow(1-time/32f,1.2)*distortion;
         var fb=mc.getMainRenderTarget();
         if (fb.viewWidth<1 || fb.viewHeight<1) return;
         var previous=RenderSystem.getShader();
@@ -53,6 +54,11 @@ final class BlackFoxShadowLens {
             shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
+            shader.safeGetUniform("Distortion").set(distortion);
+            shader.safeGetUniform("BasinSeed").set((float)BlackFoxInkVariation.grain(basin,80),
+                    (float)BlackFoxInkVariation.grain(basin,81));
+            shader.safeGetUniform("ImpulseSeed").set((float)BlackFoxInkVariation.grain(impulse,80),
+                    (float)BlackFoxInkVariation.grain(impulse,81));
             shader.safeGetUniform("Clock").set(clock);
             shader.safeGetUniform("InverseViewProj").set(new Matrix4f(projection).invert());
             shader.safeGetUniform("Center").set((float)center.x,(float)center.y,(float)center.z);

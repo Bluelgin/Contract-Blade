@@ -1,6 +1,7 @@
 package com.maidweapon.port.fox.challenge;
 
 import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
+import static com.maidweapon.port.fox.challenge.BlackFoxInkVariation.*;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -55,7 +56,9 @@ public final class BlackFoxShadowVisual {
         float fog=stage==MAW ? (float)(.67+.5*smooth(2,40,age)*(1-smooth(60,100,age))) :
             stage==UNBOUND ? (float)(.53+.61*smooth(4,45,age)) :
             stage==RELEASE ? (float)(.58-.41*smooth(4,80,age)) : fox.shadowUnbound()?.74f:.47f;
-        BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%4800+partial)/20f);
+        long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
+        long impulse=cast(basin,fox.shadowStartedAt());
+        BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%4800+partial)/20f,basin,impulse);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -103,7 +106,9 @@ public final class BlackFoxShadowVisual {
         if(p.attacks() && t>p.impact) pulse*=1-.75*smooth(p.impact,p.length,t);
         tails(body,t,pulse,fox.shadowUnbound());
         Mesh ruins=new Mesh(b,Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye),0,0);
-        skyline(ruins,(fox.level().getGameTime()%2600+partial),p,t,fox.shadowUnbound());
+        long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
+        long scatter=cast(basin,fox.shadowStartedAt());
+        skyline(ruins,(fox.level().getGameTime()%2600+partial),p,t,fox.shadowUnbound(),basin);
         if(p==UNBOUND) for(int k=0;k<6;k++) {
             double angle=k*Math.PI/3;
             Mesh inrush=new Mesh(b,ruins.point(Math.sin(angle)*(14-9*smooth(5,47,t)),0,
@@ -168,14 +173,19 @@ public final class BlackFoxShadowVisual {
                 line(map,x,.071,MAW_SEAM,x+Math.sin(i*9)*2,.071,z,.09,VIOLET,.5*build*veil);
             }
             for(int i=-4;i<=4;i++)
-                mist(map,i*5.7,.27+(i*i%3)*.27,6+Math.abs(i%3)*4,4.5,9,t+15*i,
-                        .35*build*veil*(.45+.55*smooth(24,55,t)));
+                mist(map,i*5.3+7*(grain(scatter,21+i)-.5),.19+grain(scatter,10+i)*.7,
+                        4+grain(scatter,33+i)*18,3+grain(scatter,91+i)*6,12,t+i*12,
+                        .36*build*veil*(.45+.55*smooth(24,55,t)));
             if(after>=-12 && after<=45) {
-                jaws(map,after,t);
-                if(after>=0) for(int i=-5;i<=5;i++) {
-                    double h=(.52+.19*Math.abs(i%3))*Math.sin(smooth(0,30,after)*Math.PI*.9);
-                    mist(map,i*4.05,h+1.2,7+15*smooth(0,18,after)-Math.abs(i)*1.08,
-                            6.2,6,t+9*i,.56*(1-smooth(7,43,after)));
+                jaws(map,after,t,scatter);
+                for(int i=0;i<10;i++) {
+                    double localBeat=after-2-grain(scatter,104+i)*14;
+                    if(localBeat<0) continue;
+                    double h=(.22+grain(scatter,130+i)*2.9)*Math.sin(smooth(0,30,localBeat)*Math.PI*.87);
+                    double x=(grain(scatter,141+i)-.5)*39;
+                    mist(map,x,h+.7,5+(8+9*grain(scatter,198+i))*smooth(0,21,localBeat),
+                            3.2+5.7*grain(scatter,220+i),4+8*grain(scatter,243+i),t+9*i,
+                            .55*smooth(0,6,localBeat)*(1-smooth(8,36,localBeat)));
                 }
             }
         }
@@ -202,18 +212,26 @@ public final class BlackFoxShadowVisual {
             m.tri(0,.42,z+2.18,side*1.69,.63,z-.26,side*2.3,.97,z-5.3,PLUM,.69*op,.46*op,0);
         }
     }
-    private static void skyline(Mesh m,float t,BlackFoxShadowPattern p,float age,boolean unbound) {
-        if(!unbound) return;
-        double in=p==UNBOUND ? smooth(22,56,age):1;
-        double a=.24*in;
-        // Broken horizon hanging above the distant sanctuary, not an opaque backdrop.
-        for(int i=-9;i<9;i++) {
-            double x=i*3.4, xx=(i+1)*3.4;
-            double y=19+Math.sin(i*.57)*2.3+Math.sin(i*.39+t*.013);
-            double yy=19+Math.sin((i+1)*.57)*2.3+Math.sin((i+1)*.39+t*.013);
-            m.quad(x,y-.09,40,xx,yy-.09,40,xx,yy+.16,40,x,y+.16,40,LILAC,a*2.2);
-            m.quad(x,y,40,xx,yy,40,xx,yy+3.1,40,x,y+3.1,40,VIOLET,a,0);
-            if(i%3==0) mist(m,x,4+Math.abs(i)*.43,30,7.0,12,t+i*12,a*.85);
+    private static void skyline(Mesh m,float t,BlackFoxShadowPattern p,float age,boolean unbound,long seed) {
+        double open=unbound ? p==UNBOUND ? smooth(17,56,age):1 : .18;
+        for(int k=0;k<4;k++) {
+            double rootX=-33+k*19+(grain(seed,81+k)-.5)*23;
+            double rootZ=31+grain(seed,95+k)*13;
+            double rootY=11+grain(seed,119+k)*13;
+            double span=13+grain(seed,157+k)*24;
+            double ahead=(grain(seed,164+k)-.5)*16;
+            double intensity=.18*open*(.53+grain(seed,k+173)*.7);
+            // Offset rifts, irregular lengths and cut-out highlights, rather than one sine at the skyline.
+            for(int i=0;i<24;i++) {
+                double u=i/24.,v=(i+1)/24.;
+                double x=rootX+u*span,xx=rootX+v*span;
+                double y=rootY+6*tide(seed+17*k,u*3.75+t*.005)-u*3;
+                double yy=rootY+6*tide(seed+17*k,v*3.75+t*.005)-v*3;
+                double z=rootZ+u*ahead,zz=rootZ+v*ahead;
+                double op=intensity*Math.sin(u*Math.PI)*(.38+tide(seed+211*k,u*8.4)*.82);
+                m.quad(x,y,z,xx,yy,zz,xx,yy+2.7,zz+.8,x,y+2.7,z+.8,PLUM,op,0);
+                if(tide(seed+99*k,u*6.3)>.52) m.quad(x,y-.08,z,xx,yy-.08,zz,xx,yy+.06,zz,x,y+.06,z,LILAC,op*1.5);
+            }
         }
     }
     private static void mist(Mesh m,double x,double y,double z,double w,double l,float t,double a) {
@@ -228,69 +246,82 @@ public final class BlackFoxShadowVisual {
                     LILAC,0,a*.42,0);
         }
     }
-    private static void jaws(Mesh mesh,double time,double clock) {
-        // A short held slit followed by a discontinuous pose change, then a slower draw-back.
-        double pose=time<0 ? .10+.13*smooth(-12,-4,time) : .99-.72*smooth(2,27,time);
-        double visible=time<0 ? .68*smooth(-12,-4,time) : (1-smooth(14,39,time));
+    private static void jaws(Mesh mesh,double time,double clock,long seed) {
+        double held=.08+.14*smooth(-12,-4,time);
+        double visible=time<0 ? .62*smooth(-12,-4,time) : (1-smooth(15,41,time));
         if(visible<.001)return;
-        int n=52;
+        int n=58;
         for(int j=0;j<n;j++) {
             double u=j*2.0/n-1,v=(j+1)*2.0/n-1;
             double x=u*22.1,w=v*22.1;
-            double h0=jawHeight(u,pose),h1=jawHeight(v,pose);
-            double z0=jawDepth(u,time),z1=jawDepth(v,time);
-            double y0=.19+.22*Math.cos(u*10.0),y1=.19+.22*Math.cos(v*10.0);
-            mesh.quad(x,y0,z0,w,y1,z1,w,h1,z1+1.45,x,h0,z0+1.45,INK,.84*visible,.33*visible);
-            mesh.quad(x,h0-.19,z0+1.39,w,h1-.19,z1+1.39,w,h1,z1+1.46,x,h0,z0+1.46,
-                    time<0 ? VIOLET : LILAC,.94*visible);
-            // Teeth reach toward the floor in the danger half, away from the safe seam.
-            if(j%2==0 && time>=0) {
-                double tip= .7+2.7*Math.pow(1-Math.abs(u),.43);
-                mesh.tri(x,h0,z0+.2,w,h1,z1+.2,(x+w)*.5,Math.max(.2,(h0+h1)*.5-tip*pose),(z0+z1)*.5-1.2,
-                        NIGHT,.98*visible,.98*visible,.64*visible);
-                mesh.tri(x,h0-.09,z0+.1,w,h1-.09,z1+.1,(x+w)*.5+.14,
-                        Math.max(.2,(h0+h1)*.5-tip*pose),(z0+z1)*.5-1.25,LILAC,
-                        .52*visible,.15*visible,.76*visible);
-            }
+            double h0=jawHeight(u,time,held,seed),h1=jawHeight(v,time,held,seed);
+            double z0=jawDepth(u,time,seed),z1=jawDepth(v,time,seed);
+            double y0=.23+.36*tide(seed+92,u*5.3),y1=.23+.36*tide(seed+92,v*5.3);
+            mesh.quad(x,y0,z0,w,y1,z1,w,h1,z1+1.45,x,h0,z0+1.45,INK,.77*visible,.49*visible);
+            double flare=tide(seed+312,u*6.2+time*.045);
+            double lip=.11+.48*flare*flare;
+            if(flare>.35) mesh.quad(x,h0-lip,z0+1.38,w,h1-lip,z1+1.38,w,h1,z1+1.46,x,h0,z0+1.46,
+                    time<0 || flare<.57 ? VIOLET : LILAC,(.27+.68*flare)*visible,.63*visible);
             if(time>=0) {
-                double slope=.53+1.9*pose*(1-Math.abs(u));
-                mesh.quad(x,h0-.23,z0+1.5,w,h1-.23,z1+1.5,w,h1+slope,z1+4.8,x,h0+slope,z0+4.8,
-                        PLUM,.50*visible,0);
-                if(j%4==0) {
-                    var chunk=(.31+.11*(j%3))*pose;
-                    double vy=h0+.23+Math.sin(j*.79+clock*.47)*2.2, vx=x+Math.sin(clock*.4+j)*.65;
+                double branch=1.2+3.2*tide(seed+76,u*4.6+clock*.019);
+                mesh.quad(x,h0-.18,z0+1.45,w,h1-.18,z1+1.45,
+                        w,h1+branch,z1+4.8,x,h0+branch,z0+4.8,PLUM,.63*visible,0);
+                if(grain(seed,901+j)>.91) {
+                    double chunk=.13+.35*grain(seed,422+j);
+                    double vy=h0+.47+Math.sin(j*.79+clock*.32)*2.2, vx=x+Math.sin(clock*.4+j)*.65;
                     mesh.tri(vx-chunk,vy-chunk,z0+2.1,vx+chunk,vy,z0+3,
-                            vx,vy+chunk*1.55,z0+2.6,LILAC,.07*visible,.57*visible,.09*visible);
+                            vx,vy+chunk*1.55,z0+2.6,LILAC,.03*visible,.44*visible,.06*visible);
                 }
-                double smoke=Math.sin(j*.71+clock*.34)*.6+.7;
-                mesh.quad(x,h0-.17,z0+1.7,w,h1-.17,z1+1.7,w,h1+smoke+1,z1+2.8,x,h0+smoke+1,z0+2.8,
-                        VIOLET,.39*visible,0);
             }
         }
-        if(time>=0) for(int side:new int[]{-1,1}) {
-            double cx=side*6.7,y=jawHeight(side*.3,pose)*.63,z=jawDepth(side*.3,time)-.15;
+        if(time<0)return;
+        // Long and short ink claws are hand-grouped around empty spaces, rather than a fence of triangles.
+        double[] lobes={-19,-14.7,-12.1,-5.7,-3.9,2.7,8.1,11.2,17.6,20.1};
+        for(int k=0;k<lobes.length;k++) {
+            double x=lobes[k]+1.65*(grain(seed,911+k)-.5),u=x/22.1;
+            double lag=grain(seed,781+k)*8.5;
+            if(time<lag) continue;
+            double rise=smooth(lag,lag+4,time);
+            double height=jawHeight(u,time,held,seed);
+            double z=jawDepth(u,time,seed)+.95;
+            double width=.44+1.36*grain(seed,109+k), curl=(grain(seed,349+k)-.5)*3.4;
+            double drop=(1.1+grain(seed,466+k)*5.2)*rise*(1-smooth(15,34,time));
+            for(int i=0;i<9;i++) {
+                double t=i/9.0,next=(i+1)/9.0;
+                double w=width*(1-t*t),end=width*(1-next*next);
+                double cx=x+t*t*curl,xx=x+next*next*curl;
+                double y=Math.max(.25,height-drop*t),yy=Math.max(.25,height-drop*next);
+                double zz=z-1.27*t*t,zn=z-1.27*next*next;
+                double a=visible*(.94-.51*t);
+                mesh.quad(cx-w,y,zz,cx+w,y,zz,xx+end,yy,zn,xx-end,yy,zn,NIGHT,a,.92*a);
+                if(grain(seed,217+k)>.3)mesh.quad(cx-w,y,zz-.025,cx-w+.26*w,y,zz-.025,
+                        xx-end+.26*end,yy,zn-.025,xx-end,yy,zn-.025,VIOLET,a*.73,a*.30);
+            }
+        }
+        for(int side:new int[]{-1,1}) {
+            double u=side*.32, cx=side*(6.7+.65*grain(seed,499+side));
+            double y=jawHeight(u,time,held,seed)*.64,z=jawDepth(u,time,seed)-.18;
+            double intensity=visible*smooth(side<0 ? 1:4,side<0 ? 7:10,time);
             mesh.tri(cx-2.1,y+.36,z,cx+2.1,y+side*.25,z,cx+side*.3,y-.33,z-.35,GOLD,
-                    .15*visible,.21*visible,.91*visible);
-            mesh.tri(cx-.35,y+.38,z,cx+.40,y+.33,z,cx,y-.32,z-.38,ICE,.75*visible,.75*visible,visible);
+                    .10*intensity,.17*intensity,.91*intensity);
+            mesh.tri(cx-.35,y+.38,z,cx+.40,y+.33,z,cx,y-.32,z-.38,ICE,.7*intensity,.7*intensity,intensity);
         }
-        // Jagged ears and two layered flows of smoke rise above the edge, not the player's feet.
-        if(time>=0 && time<33) for(int side:new int[]{-1,1}) {
-            double x=side*13.8,h=jawHeight(side*.62,pose),z=jawDepth(side*.62,time);
-            mesh.tri(x-2.7,h-.22,z+1,x+2.7,h-.22,z+1,x+side*1.35,h+3.8*pose,z+2.4,INK,visible,visible,.94*visible);
-            mesh.tri(x-2.7,h-.22,z+.99,x+side*1.35,h+3.8*pose,z+2.39,x+side*1.35-.45,h+2.88*pose,z+2.05,
-                    VIOLET,0,.75*visible,.5*visible);
-        }
-        if(time>=0 && time<30) for(int q=0;q<11;q++) {
-            double x=(q-5)*4.15;
-            claw(new Mesh(mesh.b,mesh.point(x,0,MAW_SEAM+.3),mesh.yaw,0),time,12+2.9*Math.cos(q),2.5,1.4,q*.32);
+        for(int k=0;k<6;k++) {
+            double delay=grain(seed,702+k)*10;
+            double x=(grain(seed,684+k)-.5)*40;
+            if(time>=delay && time<31)
+                claw(new Mesh(mesh.b,mesh.point(x,0,MAW_SEAM+.3),mesh.yaw,0),time-delay,
+                        7+12*grain(seed,677+k),1.5+1.9*grain(seed,63+k),2.4,grain(seed,237+k)*4);
         }
     }
-    private static double jawDepth(double u,double time) {
-        return 2.3+5.3*(1-u*u)+2.0*Math.sin(u*3.14)*Math.sin(Math.max(0,time)*.13)
+    private static double jawDepth(double u,double time,long seed) {
+        return 2.3+5.3*(1-u*u)+4.7*(tide(seed+74,u*3.8+time*.033)-.5)
                 +9.5*(1-smooth(0,11,time));
     }
-    private static double jawHeight(double u,double pose) {
-        return .3+(5.5+4.4*Math.pow(1-Math.abs(u),.63)+.35*Math.sin(u*31))*pose;
+    private static double jawHeight(double u,double time,double held,long seed) {
+        double lag=tide(seed+144,u*3.0)*6.0;
+        double rise=time<0 ? held : (.23+.77*smooth(lag,lag+4.4,time))*(1-.68*smooth(5+lag,27+lag,time));
+        return .29+(4.7+4.55*Math.pow(1-Math.abs(u),.68)+2.55*(tide(seed,u*4.9)-.42))*rise;
     }
     private static void tails(Mesh mesh,double t,double power,boolean unbound) {
         int points=22;

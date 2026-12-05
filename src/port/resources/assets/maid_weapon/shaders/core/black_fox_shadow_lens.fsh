@@ -10,6 +10,9 @@ uniform float Strength;
 uniform float Beat;
 uniform float Fog;
 uniform float Clock;
+uniform float Distortion;
+uniform vec2 BasinSeed;
+uniform vec2 ImpulseSeed;
 in vec2 uv;
 out vec4 fragColor;
 
@@ -18,15 +21,26 @@ vec3 unproject(vec2 ndc,float z) {
     return r.xyz/r.w;
 }
 vec2 clamped(vec2 p) { return clamp(p,vec2(.001),vec2(.999)); }
+vec2 flowAt(vec3 p,vec2 seed,float t) {
+    vec2 p0=vec2(p.x+.43*p.y+.28*p.z,p.z-.84*p.y+.22*p.x);
+    vec2 ink=texture(Weave,fract(p0*.024+seed+vec2(.006,-.004)*t)).rg;
+    return texture(Weave,fract(p0*.061+.26*ink+seed.yx+vec2(-.009,.011)*t)).gr;
+}
 float veil(vec3 p){
     vec2 slow=vec2(.014,-.009)*Clock;
     vec2 wind=vec2(.045,.012)*Clock;
-    float broad=texture(Weave,fract(p.xz*.028+slow+p.y*.045)).g;
-    float rib=texture(Weave,fract(p.xz*.078-wind+vec2(p.y*.055))).r;
+    float broad=texture(Weave,fract(p.xz*.028+slow+p.y*.045+BasinSeed)).g;
+    float rib=texture(Weave,fract(p.xz*.078-wind+vec2(p.y*.055)+BasinSeed.yx)).r;
     float lobe=smoothstep(.24,.74,broad*.72+rib*.28);
     float altitude=smoothstep(-.18,.21,p.y)*(1.0-smoothstep(.54+broad*.2,2.6+broad*1.8,p.y));
     float roll=.51+.49*sin(p.x*.15+p.z*.13-.66*Clock+broad*3.1);
     return altitude*(.19+lobe*1.27)*(.48+.72*roll);
+}
+vec3 sampleBehind(vec2 src, vec3 unbent) {
+    src=clamped(src);
+    // Don't pull the silhouette of a close character across distant architecture.
+    if(texture(SceneDepth,src).r < .982) return unbent;
+    return texture(Scene,src).rgb;
 }
 void main(){
     vec2 ndc=uv*2-1;
@@ -34,30 +48,61 @@ void main(){
     float depth=texture(SceneDepth,uv).r;
     float limit=depth>.9996 ? 72.0 : min(72.0,length(unproject(ndc,depth*2-1)));
     vec3 color=texture(Scene,uv).rgb;
+    vec3 remote=CameraLocal+ray*min(48.,limit);
 
-    // Refraction and blur use the same in-world impact plane. Depth rejects front silhouettes.
-    if(Strength>.003) {
+    // A room-wide field, not tied to the boss's facing or the view yaw.
+    // Fade out near the player, at floor level, and at the screen edges.
+    float farEnough=smoothstep(9.5,24.,limit);
+    float offFloor=smoothstep(.18,1.9,remote.y);
+    float screenEdge=(1.-smoothstep(.83,1.,abs(ndc.x)))*(1.-smoothstep(.86,1.,abs(ndc.y)));
+    float field=farEnough*offFloor*screenEdge*Distortion;
+    if(field>.002) {
+        vec2 coarse=flowAt(remote,BasinSeed,Clock);
+        vec2 fine=flowAt(remote+vec3(3.2,6.8,-4.1),BasinSeed.yx,Clock*.74);
+        // These folds move along different axes at different speeds; clear islands remain between them.
+        float corridor=sin(remote.x*.242+remote.z*.103+remote.y*.55-Clock*.51+coarse.x*4.4);
+        float crest=1.-smoothstep(.14,.84,abs(corridor));
+        float broken=smoothstep(.23,.66,fine.y)*crest;
+        vec2 curl=(coarse-.49)*2.+.41*vec2(corridor,sin(remote.z*.22-remote.x*.114+fine.x*5.+Clock*.26));
+        vec2 delta=curl*field*(.011+.021*broken)*(.64+.43*Fog);
+        vec3 bent=sampleBehind(uv+delta,color);
+        if(broken>.09){
+            vec2 smear=vec2(delta.x*.42+.002,delta.y*.25-.002)*field;
+            bent=bent*.57+.25*sampleBehind(uv+delta+smear,bent)+.18*sampleBehind(uv+delta-smear,bent);
+        }
+        color=mix(color,bent,clamp(field*(.43+.48*broken),0.,.93));
+    }
+
+    // The impact rolls across several depth layers. Only distant visible pixels can smear.
+    if(Strength>.003 && screenEdge>.015) {
         float den=dot(ray,Normal);
         float d=dot(Center,Normal)/(abs(den)<.025?.025:den);
-        if(abs(den)>.025 && d>.8 && d<limit+2.4){
+        if(abs(den)>.025 && d>1.4 && d<limit+3.1){
             vec3 p=ray*d-Center;
             float x=dot(p,vec3(Normal.z,0,-Normal.x));
-            float edge=3.7+2.2*max(0.,1.-abs(x)/22.)+.7*sin(x*.44-Beat*.8);
-            float wrapping=(1.-smoothstep(.15,5.25,abs(p.y-edge)))*(1.-smoothstep(16.,24.,abs(x)));
-            float pulse=wrapping*Strength;
+            vec2 turbulence=flowAt(p,ImpulseSeed,Clock*1.8);
+            float lag=8.1*turbulence.x;
+            float delayed=max(0.,Beat-lag);
+            float localTime=smoothstep(-2.,2.2,Beat-lag)*(1.-smoothstep(6.,25.,delayed));
+            float wrinkle=sin(x*.49+delayed*.63+turbulence.y*6.);
+            float edge=3.35+3.2*max(0.,1.-abs(x)/23.)+.97*wrinkle;
+            float wrapping=(1.-smoothstep(.25,5.8,abs(p.y-edge)))*(1.-smoothstep(18.,25.,abs(x)));
+            float pulse=wrapping*Strength*localTime*screenEdge*mix(.52,1.,farEnough);
             if(pulse>.004){
-                vec2 skew=vec2(sin(p.y*.82+x*.13-Beat*.71),.42*cos(x*.44+Beat*.6))*.019*pulse;
-                vec2 streak=normalize(vec2(.34,1.05)+.76*ndc)*.043*pulse;
-                vec3 soft=texture(Scene,clamped(uv+skew)).rgb*.32;
-                soft+=texture(Scene,clamped(uv+skew+streak)).rgb*.18;
-                soft+=texture(Scene,clamped(uv+skew-streak*.5)).rgb*.24;
-                soft+=texture(Scene,clamped(uv+skew-streak)).rgb*.26;
-                color=mix(color,soft,clamp(pulse*1.42,0.,.89));
+                vec2 skew=vec2(sin(p.y*.91+x*.128-delayed*.76+turbulence.x*4.1),
+                               cos(x*.37+delayed*.67+turbulence.y*5.))*vec2(.041,.027)*pulse;
+                vec2 streak=normalize(vec2(.43+turbulence.x,1.07)+.49*ndc)*.062*pulse;
+                vec3 soft=sampleBehind(uv+skew,color)*.31;
+                soft+=sampleBehind(uv+skew+streak,color)*.18;
+                soft+=sampleBehind(uv+skew-streak*.44,color)*.27;
+                soft+=sampleBehind(uv+skew-streak,color)*.24;
+                color=mix(color,soft,clamp(pulse*1.59,0.,.93));
             }
         }
     }
-    // Integrate five strata along visible sightline only. At the player's feet, contrast stays intact.
-    float end=max(0.,limit-3.0);
+
+    // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.
+    float end=max(0.,limit-3.);
     if (end>4.0) {
         float sum=0.;
         float jitter=texture(Weave,fract(ray.xz*.37+vec2(ray.y*.2))).b*.5-.25;
@@ -66,8 +111,7 @@ void main(){
             sum+=veil(CameraLocal+ray*dist);
         }
         float fog=1.-exp(-sum*.2*Fog*.079*(end-4.));
-        vec3 remote=CameraLocal+ray*min(45.,limit);
-        float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock)).r;
+        float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock+BasinSeed)).r;
         vec3 vapor=mix(vec3(.19,.215,.282),vec3(.36,.231,.405),purple);
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
