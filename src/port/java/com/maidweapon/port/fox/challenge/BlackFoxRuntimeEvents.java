@@ -60,7 +60,12 @@ final class BlackFoxRuntimeEvents{
     static void interact(PlayerInteractEvent.EntityInteract e){if(e.getTarget() instanceof BlackFoxCombatant)e.setCanceled(true);}
     static void interactAt(PlayerInteractEvent.EntityInteractSpecific e){if(e.getTarget() instanceof BlackFoxCombatant)e.setCanceled(true);}
     static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p){BlackFoxEncounters.stop(p);BlackFoxEncounters.removeGuest(p);}}
-    static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){BlackFoxEncounters.stop(p);BlackFoxEncounters.removeGuest(p);}}
+    static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){
+        // Admission and client acknowledgement can straddle ticks. Only exiting the arena invalidates the party.
+        if(e.getEntity() instanceof ServerPlayer p && BlackFoxReturnPoint.ARENA.equals(e.getFrom())){
+            BlackFoxEncounters.stop(p);BlackFoxEncounters.removeGuest(p);
+        }
+    }
     static void stop(ServerStoppedEvent e){BlackFoxEncounters.clear();}
     private BlackFoxRuntimeEvents(){}
 }

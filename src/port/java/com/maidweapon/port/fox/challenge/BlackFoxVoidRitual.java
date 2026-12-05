@@ -337,6 +337,7 @@ final class BlackFoxVoidRitual {
             var boss = BlackFoxBossCompat.spawnTrial(owner, origin);
             if (boss == null) return false;
             BlackFoxEncounters.addGuests(boss, guests.keySet());
+            BlackFoxVoidVerification.recordParty(owner,guests.keySet().size());
             tear.shrink(1);
             for (var p : arrivals.keySet()) send(p, ARRIVE, 0);
             return true;
@@ -389,7 +390,11 @@ final class BlackFoxVoidRitual {
         if (host == null) return false;
         var leader = guest.getServer().getPlayerList().getPlayer(host);
         var encounter = leader == null ? null : BlackFoxEncounters.get(leader);
-        return encounter != null && BlackFoxEncounters.member(encounter, guest);
+        // Combat permission also tests the current entity and coordinates. Those can be temporarily
+        // unready during dimension loading and must not eject a legitimately admitted guest.
+        var route = guestRoute(guest);
+        return encounter != null && route != null && route.arena().equals(encounter.arenaOrigin())
+                && BlackFoxEncounters.members(encounter).contains(guest);
     }
 
     static boolean leaveGuest(ServerPlayer guest) {
