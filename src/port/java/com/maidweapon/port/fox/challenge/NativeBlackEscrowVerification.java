@@ -88,8 +88,14 @@ public final class NativeBlackEscrowVerification {
             var expected = NbtIo.readCompressed(fixture(level), NbtAccounter.create(2L * 1024 * 1024));
             var anchor = BlockPos.of(expected.getLong("anchor"));
             level.getChunkAt(anchor);
-            require(level.getEntity(expected.getUUID("stand")) instanceof BladeStandEntity, "original stand reloaded");
-            var stand = (BladeStandEntity) level.getEntity(expected.getUUID("stand"));
+            // Loading the block chunk does not wait for its separately stored entities.
+            if (!level.areEntitiesLoaded(ChunkPos.asLong(anchor))) {
+                LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_WAITING: original stand entity chunk is loading");
+                return 0;
+            }
+            var entity = level.getEntity(expected.getUUID("stand"));
+            require(entity instanceof BladeStandEntity, "original stand reloaded");
+            var stand = (BladeStandEntity) entity;
             var blade = ItemStack.parse(level.registryAccess(), expected.getCompound("blade")).orElseThrow();
             var server = level.getServer();
             var escrow = NativeBlackFoxEscrow.get(server);

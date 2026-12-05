@@ -134,6 +134,9 @@ def boot_and_verify(command, markers):
                 break
             if "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line or "NATIVE_SHRINE_FAIL" in line:
                 raise RuntimeError("Native verification failed")
+            if command == "contractportverifyshrinerestart" and "NATIVE_BLACK_ESCROW_WAITING" in line:
+                time.sleep(0.25)
+                rcon_command(command)
             missing = {marker for marker in missing if marker not in line}
         if missing:
             raise RuntimeError("Missing verification markers: " + ", ".join(sorted(missing)))
