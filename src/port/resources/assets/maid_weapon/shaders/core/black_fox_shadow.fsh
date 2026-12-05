@@ -7,6 +7,11 @@ in vec2 uv;
 in vec4 ink;
 out vec4 fragColor;
 void main() {
+    if(uv.y>=115.) {
+        if(ink.a<=.002) discard;
+        fragColor=ink;
+        return;
+    }
     if(uv.y>=112.) {
         vec2 q=vec2(uv.x,uv.y-112.);
         float cell=floor(q.y*10.+.0001);

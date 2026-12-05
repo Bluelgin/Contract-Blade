@@ -48,6 +48,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     private static final EntityDataAccessor<org.joml.Vector3f> SHADOW_CENTER = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> SHADOW_YAW = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> SHADOW_UNBOUND = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SHADOW_VOID = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.BOOLEAN);
     private BlackFoxShadowFight shadowFight;
     private final BlackFoxController controller = new BlackFoxController(this);
     private UUID challenger;
@@ -78,7 +79,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SHADOW,false); builder.define(SHADOW_AT,0L); builder.define(SHADOW_PATTERN,0);
-        builder.define(SHADOW_CENTER,new org.joml.Vector3f()); builder.define(SHADOW_YAW,0f); builder.define(SHADOW_UNBOUND,false);
+        builder.define(SHADOW_CENTER,new org.joml.Vector3f()); builder.define(SHADOW_YAW,0f); builder.define(SHADOW_UNBOUND,false); builder.define(SHADOW_VOID,false);
         builder.define(ARENA,BlockPos.ZERO); builder.define(SLASH_AT,new org.joml.Vector3f());
         builder.define(SLASH_BORN,Long.MIN_VALUE); builder.define(SLASH_KIND,0);
         builder.define(SLASH_YAW,0f); builder.define(SLASH_ROLL,0f);
@@ -120,10 +121,21 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     float shadowAge(float partial) { return Math.max(0, level().getGameTime()-shadowStartedAt()+partial); }
     float shadowYaw() { return entityData.get(SHADOW_YAW); }
     boolean shadowUnbound() { return entityData.get(SHADOW_UNBOUND); }
+    boolean shadowVoid() { return entityData.get(SHADOW_VOID); }
+    boolean voidCombat() {
+        return shadowVoid() && shadowPattern()!=BlackFoxShadowPattern.DEVOUR
+                && shadowPattern()!=BlackFoxShadowPattern.RELEASE;
+    }
+    void beginShadowVoid() { entityData.set(SHADOW_VOID,true); }
+    @Override public EntityDimensions getDefaultDimensions(Pose pose) {
+        return voidCombat() ? EntityDimensions.scalable(3.65f,2.55f) : super.getDefaultDimensions(pose);
+    }
     Vec3 shadowArenaCenter() { return Vec3.atBottomCenterOf(shadowArena()).add(0,1.02,0); }
 
     @Override public void onSyncedDataUpdated(java.util.List<SynchedEntityData.DataValue<?>> changes) {
         super.onSyncedDataUpdated(changes);
+        if(changes.stream().anyMatch(update -> update.id()==SHADOW_PATTERN.id() || update.id()==SHADOW_VOID.id()))
+            refreshDimensions();
         if (level().isClientSide && shadowPattern()==BlackFoxShadowPattern.UNBOUND
                 && changes.stream().anyMatch(update -> update.id()==SHADOW_PATTERN.id())) {
             var site=BlackFoxPossessionBeat.position(shadowArenaCenter(),shadowAge(0));
@@ -148,6 +160,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
         entityData.set(SHADOW_UNBOUND,unbound);
         entityData.set(SHADOW_AT,tick);
         entityData.set(SHADOW_PATTERN,pattern.ordinal());
+        if(shadowVoid()) refreshDimensions();
     }
     @Override public void tick() {
         // Keep ordinary Mob travel/gravity; NoAi would disable those as well as decision-making.

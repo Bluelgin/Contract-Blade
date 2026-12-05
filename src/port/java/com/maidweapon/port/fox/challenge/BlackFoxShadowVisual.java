@@ -53,12 +53,14 @@ public final class BlackFoxShadowVisual {
         if(scale<=0) return;
         Vec3 eye=event.getCamera().getPosition();
         for(var fox:visibleFoxes(mc,eye)) {
-            if(fox.shadowPattern()!=UNBOUND) continue;
+            var pattern=fox.shadowPattern();
+            if(pattern!=UNBOUND && pattern!=DEVOUR) continue;
             float t=fox.shadowAge((float)event.getPartialTick());
-            if(t>=BlackFoxPossessionBeat.END) continue;
             float distance=(float)eye.subtract(fox.shadowArenaCenter()).horizontalDistance();
-            float k=BlackFoxPossessionBeat.recoil(t,distance)*scale;
-            float beat=t-BlackFoxPossessionBeat.FORCE-distance*.13f;
+            float beat=t-(pattern==DEVOUR?BlackFoxVoidBeat.SWALLOW:BlackFoxPossessionBeat.FORCE)-distance*.13f;
+            float k=pattern==DEVOUR
+                    ? scale*(float)(.67*smooth(0,1.4,beat)*(1-smooth(2,10,beat))*(1-.72*smooth(8,36,distance)))
+                    : BlackFoxPossessionBeat.recoil(t,distance)*scale;
             event.setPitch(event.getPitch()+(float)Math.sin(beat*1.63)*2.85f*k);
             event.setYaw(event.getYaw()+(float)Math.sin(beat*2.03+.8)*.83f*k);
             event.setRoll(event.getRoll()+(float)Math.sin(beat*1.25)*1.39f*k);
@@ -91,6 +93,8 @@ public final class BlackFoxShadowVisual {
         var hunt=BlackFoxHuntMotion.at(stage,age);
         var domain=BlackFoxDomainBeat.at(stage,age,fox.shadowUnbound());
         var mind=BlackFoxMindBeat.at(stage,age,fox.shadowUnbound());
+        if(fox.shadowVoid() && stage!=RELEASE)
+            mind=new BlackFoxMindBeat(mind.world(),stage==DEVOUR ? mind.mark() : 0,mind.restored());
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         Vec3 placement=fox.getPosition(partial).subtract(eye);
         Vec3 tideOrigin=stage==UNBOUND ? fox.shadowArenaCenter().subtract(eye)
@@ -110,6 +114,16 @@ public final class BlackFoxShadowVisual {
             material.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             material.setSampler("BrushAtlas",mc.getTextureManager().getTexture(BRUSH_ATLAS).getId());
             material.safeGetUniform("Clock").set((mc.level.getGameTime()%2600+partial)*.05f);
+            // Draw the solid model before haze/warnings. Writing depth here prevents far faces from painting over near ones.
+            RenderSystem.depthMask(true);
+            for(var visible:nearby) {
+                if(!visible.shadowVoid()) continue;
+                var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
+                drawVoidForm(visible,partial,eye,b);
+                var batch=b.build();
+                if(batch!=null) BufferUploader.drawWithShader(batch);
+            }
+            RenderSystem.depthMask(false);
             for(var visible:nearby) {
                 var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
                 draw(visible,partial,eye,b);
@@ -126,6 +140,24 @@ public final class BlackFoxShadowVisual {
             if(previous!=null) RenderSystem.setShader(()->previous);
         }
     }
+    private static void drawVoidForm(BlackFoxBossEntity fox,float partial,Vec3 eye,BufferBuilder b) {
+        var p=fox.shadowPattern();
+        float t=fox.shadowAge(partial);
+        Vec3 actual=fox.getPosition(partial);
+        double localClock=fox.level().getGameTime()%2600+partial;
+        if(fox.shadowVoid()){
+            double heading=p==DEVOUR || p==RELEASE ? fox.shadowYaw() : Math.toRadians(fox.yBodyRot);
+            var modelAt=actual;
+            if(p==DEVOUR) {
+                double run=BlackFoxVoidBeat.approach(t);
+                modelAt=fox.shadowArenaCenter().add(-Math.sin(heading)*run,BlackFoxVoidBeat.rise(t),Math.cos(heading)*run);
+            } else if(p==RELEASE) modelAt=fox.shadowCenter();
+            Mesh form=new Mesh(b,modelAt.subtract(eye),heading,0);
+            double stride=fox.getDeltaMovement().horizontalDistance()>.06 ? 1 : p==HUNT && t>=p.impact && t<=p.impact+8 ? .78 : 0;
+            BlackFoxVoidForm.draw(form,p,t,(float)stride,localClock);
+        }
+    }
+
     private static void draw(BlackFoxBossEntity fox,float partial,Vec3 eye,BufferBuilder b) {
         var p=fox.shadowPattern();
         float t=fox.shadowAge(partial);
@@ -163,7 +195,7 @@ public final class BlackFoxShadowVisual {
             Mesh world=new Mesh(b,actual.subtract(eye),0,0);
             BlackFoxPossessionVisual.transition(body,world,from,t,fox.shadowArenaCenter().y-actual.y,scatter);
         }
-        else if(fox.shadowUnbound()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
+        else if(fox.shadowUnbound() && !fox.shadowVoid()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
         if (!p.attacks() || t>p.length) return;
         Mesh map=new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0);
         double after=t-p.impact;
@@ -405,6 +437,10 @@ public final class BlackFoxShadowVisual {
             strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,0,0,x,y,z,rgb,a); strokeVertex(cell,1,1,xxx,yyy,zzz,rgb,a);
             strokeVertex(cell,1,0,xxxx,yyyy,zzzz,rgb,a);
+        }
+        void formFace(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int rgb,double alpha) {
+            influxVertex(a,0,3,rgb,alpha); influxVertex(b,0,3,rgb,alpha); influxVertex(c,0,3,rgb,alpha);
+            influxVertex(a,0,3,rgb,alpha); influxVertex(c,0,3,rgb,alpha); influxVertex(d,0,3,rgb,alpha);
         }
         void influxSheet(int color,double alpha,double u,double v,double layer,
                          Vec3 p,Vec3 q,Vec3 r,Vec3 s) {

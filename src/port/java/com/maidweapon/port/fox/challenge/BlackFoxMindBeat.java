@@ -17,6 +17,7 @@ record BlackFoxMindBeat(float world,float mark,float restored) {
             var beat=BlackFoxPossessionBeat.at(age);
             return new BlackFoxMindBeat(smooth(FORCE-9,END-2,age),beat.charge(),0);
         }
+        if(p==DEVOUR) return new BlackFoxMindBeat(1,BlackFoxVoidBeat.host(age),0);
         if(p==MAW) {
             float release=smooth(p.impact+5,p.impact+15,age)*(1-smooth(p.impact+27,p.length,age));
             return new BlackFoxMindBeat(1,1-.72f*release,0);

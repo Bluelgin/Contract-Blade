@@ -51,6 +51,14 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
             var mind=BlackFoxMindBeat.at(entity.shadowPattern(),t,entity.shadowUnbound());
             float fade=entity.shadowPattern()==BlackFoxShadowPattern.RELEASE
                     ? 1-BlackFoxDomainBeat.smooth(70,99,t):1;
+            if(entity.shadowVoid()) {
+                fade*=switch(entity.shadowPattern()) {
+                    case DEVOUR -> BlackFoxVoidBeat.host(t);
+                    case RELEASE -> BlackFoxVoidBeat.rescued(t);
+                    default -> 0;
+                };
+                if(fade<=.002f)return;
+            }
             // She returns to her own color and stays long enough to be seen before retiring.
             tint=new float[]{.93f+.07f*mind.restored(),.89f+.11f*mind.restored(),1f,fade};
             // Local minimum light for model details only. The arena stays dark.

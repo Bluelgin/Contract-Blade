@@ -75,10 +75,11 @@ public final class BlackFoxController {
     public void showBar(ServerPlayer player) { bar.addPlayer(player); updateBar(player, true); }
     private void updateBar(ServerPlayer player, boolean force) {
         if (shadowMode()) {
-            int style = corruption.finalStand() ? 2 : shadow().unbound() ? 1 : 0;
+            int style = shadow().voidForm() ? (fight.skill()==BlackFoxFight.Skill.DEFEATED ? 4 : 3)
+                    : corruption.finalStand() ? 2 : shadow().unbound() ? 1 : 0;
             if (force || displayedStyle != style) {
                 displayedStyle=style;
-                bar.setName(Component.translatable("entity.maid_weapon.black_fox_boss")
+                bar.setName(Component.translatable(style==3 ? "maid_weapon.fox.shadow.void_name" : "entity.maid_weapon.black_fox_boss")
                         .append("  ·  ").append(Component.translatable("maid_weapon.fox.shadow.stage."+style)));
             }
             return;
@@ -128,7 +129,8 @@ public final class BlackFoxController {
                 shadow().holdPossessed();
                 corruption.tickShadowTether();
             } else shadow().tick(player);
-            bar.setProgress(corruption.finalStand() ? 0 : Math.max(0,boss().getHealth()/boss().getMaxHealth()));
+            float cap=shadow().voidForm() ? BlackFoxVoidBeat.health(boss().getMaxHealth()) : boss().getMaxHealth();
+            bar.setProgress(corruption.finalStand() ? 0 : Math.clamp(boss().getHealth()/cap,0,1));
             updateBar(player,false);
             synchronize();
             actions.clamp();
@@ -205,7 +207,24 @@ public final class BlackFoxController {
     }
     public void defeat() {
         if(fight.skill()==BlackFoxFight.Skill.DEFEATED) return;
-        // The entity redirects lethal death here; low health alone never starts the final core.
+        if(shadowMode()) {
+            var target=player();
+            if(target==null) return;
+            if(shadow().voidForm()) {
+                var site=boss().position();
+                finishDefeat(site);
+            } else if(!shadow().unbound()) {
+                // A large hit cannot bypass the established phase-two reveal.
+                boss().setHealth(boss().getMaxHealth()*.49f);
+                shadow().phase(BlackFoxShadowPattern.IDLE);
+                shadow().tick(target);
+            } else {
+                boss().setHealth(BlackFoxVoidBeat.health(boss().getMaxHealth()));
+                shadow().manifest(target);
+            }
+            return;
+        }
+        // The legacy duel still uses its original last stand.
         lastStand();
     }
     private void lastStand() {
@@ -239,7 +258,8 @@ public final class BlackFoxController {
             BlackFoxEncounters.markDefeated(actor);
             if(shadowMode()) {
                 for (var member:BlackFoxEncounters.members(actor))
-                    member.sendSystemMessage(Component.translatable("maid_weapon.fox.shadow.purified"));
+                    member.sendSystemMessage(Component.translatable(shadow().voidForm()
+                            ? "maid_weapon.fox.shadow.rescued" : "maid_weapon.fox.shadow.purified"));
             } else player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
         }
         BlackFoxEffects.tell(boss(), true); synchronize();

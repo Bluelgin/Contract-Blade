@@ -117,18 +117,28 @@ public final class NativeBlackBossVerification {
                     && owner.getHealth()==ownerHealth && guest.getHealth()==guestHealth,
                     "the domain transition has no player hit");
             fox.shadowFight().phase(BlackFoxShadowPattern.IDLE);
-            require(fox.hurt(owner.damageSources().playerAttack(owner),2000),"no specific blade required to expose tether");
-            var knot=level.getEntitiesOfClass(BlackFoxCoreEntity.class,fox.getBoundingBox().inflate(4),BlackFoxCoreEntity::shadowTether);
-            require(knot.size()==1 && fox.shadowPattern()==BlackFoxShadowPattern.TETHER,"ground-level tether, not a barrage");
-            var target=knot.getFirst();
-            require(!target.hurt(foreign.damageSources().playerAttack(foreign),1000)
-                    && target.hurt(guest.damageSources().playerAttack(guest),4)
+            require(fox.hurt(owner.damageSources().playerAttack(owner),2000),"no specific blade required to expose the Void Fox");
+            require(fox.shadowVoid() && !fox.voidCombat() && fox.shadowPattern()==BlackFoxShadowPattern.DEVOUR
+                    && !BlackFoxEncounters.defeated(fox) && fox.isAlive(),"phase two is not an early victory");
+            require(fox.getHealth()==BlackFoxVoidBeat.health(fox.getMaxHealth()),"third phase has a short reserve");
+            require(!fox.hurt(owner.damageSources().playerAttack(owner),2000)
+                    && !fox.shadowFight().advanceDevour(BlackFoxVoidBeat.END-1)
+                    && BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.DEVOUR,center,0).isEmpty(),
+                    "swallow cinematic does not hit or accept damage and cannot hand off early");
+            require(fox.shadowFight().advanceDevour(BlackFoxVoidBeat.END)
+                    && fox.voidCombat() && fox.getBbWidth()>3,
+                    "fully manifested form accepts hits at its larger body, once");
+            require(!fox.hurt(foreign.damageSources().playerAttack(foreign),2000),"outsider cannot win phase three");
+            fox.invulnerableTime=0;
+            var site=fox.position();
+            require(fox.hurt(guest.damageSources().playerAttack(guest),2000)
                     && fox.shadowPattern()==BlackFoxShadowPattern.RELEASE && BlackFoxEncounters.defeated(fox),
-                    "guest can break tether, foreign cannot; release persists");
-            require(fox.isAlive() && fox.getHealth()==1 && target.isRemoved()
-                    && fox.shadowCenter().distanceToSqr(target.position())<.0001,
-                    "purification keeps her alive and starts at the broken knot, not the arena center");
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_PASS: authorized guest frees the living fox, from the position of the broken knot; outsider excluded");
+                    "authorized guest defeats the fully manifested Void Fox and releases her");
+            require(fox.isAlive() && fox.getHealth()==1 && !fox.voidCombat() && fox.getBbWidth()<2
+                    && fox.shadowCenter().distanceToSqr(site)<.0001
+                    && !fox.hurt(guest.damageSources().playerAttack(guest),2000),
+                    "rescued black fox stays alive at the defeat site and cannot trigger a second victory");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SHADOW_PASS: authorized guest defeats phase three and rescues the living fox; no early/duplicate victory");
         } finally {
             if(!fox.isRemoved()) BlackFoxEncounters.retire(fox);
         }

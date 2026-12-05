@@ -20,8 +20,28 @@ final class BlackFoxShadowFight {
     private long now() { return fox.level().getGameTime(); }
     private Vec3 center() { return fox.shadowArenaCenter(); }
     boolean unbound() { return unbound; }
+    boolean voidForm() { return fox.shadowVoid(); }
+    void manifest(ServerPlayer target) {
+        unbound=true; turn=0;
+        var site=center();
+        var look=target.position().subtract(site);
+        double direction=look.horizontalDistanceSqr()<.001 ? yaw : Math.atan2(-look.x,look.z);
+        fox.teleportTo(site.x,site.y+BlackFoxPossessionBeat.HOVER,site.z);
+        fox.setDeltaMovement(Vec3.ZERO);
+        begin(DEVOUR,site,direction);
+        fox.beginShadowVoid();
+        message("maid_weapon.fox.shadow.devour");
+    }
+    boolean advanceDevour(int age) {
+        if(pattern!=DEVOUR || age<BlackFoxVoidBeat.END) return false;
+        var site=center();
+        fox.setPos(site.x,site.y,site.z);
+        begin(IDLE,site,yaw);
+        message("maid_weapon.fox.shadow.void_ready");
+        return true;
+    }
     boolean recovering() { return vulnerable(pattern,(int)(now()-start)); }
-    boolean blocks() { return pattern == UNBOUND || pattern == TETHER || pattern == RELEASE; }
+    boolean blocks() { return pattern == UNBOUND || pattern == TETHER || pattern == RELEASE || pattern == DEVOUR; }
     void phase(BlackFoxShadowPattern next) {
         begin(next,center(),yaw);
     }
@@ -36,7 +56,8 @@ final class BlackFoxShadowFight {
     void settlePurified() {
         if(unbound) {
             float age=(float)(now()-start);
-            var site=center().add(0,BlackFoxPossessionBeat.HOVER*(1-BlackFoxDomainBeat.smooth(1,18,age)),0);
+            var site=(voidForm() ? anchor : center())
+                    .add(0,(voidForm() ? .77 : BlackFoxPossessionBeat.HOVER)*(1-BlackFoxDomainBeat.smooth(14,30,age)),0);
             fox.setPos(site.x,site.y,site.z);
         }
     }
@@ -70,6 +91,11 @@ final class BlackFoxShadowFight {
             message("maid_weapon.fox.shadow.unbound");
             return;
         }
+        if (pattern==DEVOUR) {
+            fox.setDeltaMovement(Vec3.ZERO);
+            advanceDevour(age);
+            return;
+        }
         if (pattern==UNBOUND) {
             var site=BlackFoxPossessionBeat.position(center(),age);
             fox.setPos(site.x,site.y,site.z);
@@ -78,10 +104,11 @@ final class BlackFoxShadowFight {
             if(age>=pattern.length) choose(pos);
             return;
         }
-        holdPossessed();
+        if(!voidForm()) holdPossessed();
         if (pattern==IDLE) {
             face(pos);
-            if (!unbound && fox.distanceToSqr(target)>3.4*3.4) approach(pos,.27);
+            if (voidForm() && fox.distanceToSqr(target)>6*6) approach(pos,.36);
+            else if (!unbound && fox.distanceToSqr(target)>3.4*3.4) approach(pos,.27);
             else fox.setDeltaMovement(Vec3.ZERO);
             if(age>=pattern.length) choose(pos);
             return;
@@ -93,13 +120,23 @@ final class BlackFoxShadowFight {
             face(center().add(-Math.sin(yaw)*13,0,Math.cos(yaw)*13));
         }
         if (age==pattern.impact) impact();
+        if(voidForm() && pattern==HUNT && age>=pattern.impact && age<=pattern.impact+8) {
+            double travel=15*BlackFoxDomainBeat.smooth(0,8,age-pattern.impact);
+            var to=anchor.add(-Math.sin(yaw)*travel,0,Math.cos(yaw)*travel);
+            var c=center();
+            fox.setPos(c.x+Math.clamp(to.x-c.x,-17,17),c.y,c.z+Math.clamp(to.z-c.z,-17,17));
+        }
         if(age>=pattern.length) begin(IDLE,fox.position(),yaw);
     }
     private void choose(Vec3 target) {
         var center=center();
         var from=fox.position();
         var delta=target.subtract(from);
-        var kind=next(unbound,turn++,delta.horizontalDistance());
+        var kind=voidForm() ? switch(Math.floorMod(turn++,3)) {
+            case 0 -> HUNT;
+            case 1 -> SWEEP;
+            default -> SNARE;
+        } : next(unbound,turn++,delta.horizontalDistance());
         switch (kind) {
             case SWEEP, HUNT -> begin(kind,new Vec3(from.x,center.y,from.z),Math.atan2(-delta.x,delta.z));
             case SNARE -> begin(kind,new Vec3(target.x,center.y,target.z),0);
