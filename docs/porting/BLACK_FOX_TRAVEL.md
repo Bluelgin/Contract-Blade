@@ -199,3 +199,19 @@ placeholder blocks. In the disposable integrated fixture, the optional preview
 client. A software-rendered 1.21.1 session displayed the purple shells and seal
 beam; this is not a native-GPU performance run. The Boss body remains a
 placeholder and not all fight visuals have been ported.
+
+
+## Connected shrine-to-SA fixture
+
+Use a fresh fixture world with the same integrated flags above.
+`/contractportverifyhostritual setup` installs the two authored shrine stand
+positions, uses the native White Fox offering and prepares a survival bed.
+After the daytime state has updated run `/contractportverifyhostritual sleep`.
+The original sleep timer, owned allocation, escrow and world transport run
+normally. After the real client enters the arena, the `victory` subcommand
+accelerates the fight using damage from that same player and the real final
+core. Use `/foxchallenge leave`, then the `collect` subcommand exercises the
+ordinary protected stand and native charge/fee callback. Look for
+`NATIVE_BLACK_HOST_RITUAL_PASS`. This is a real client/server integration
+test, not evidence that a person beat the full fight or used the normal SA
+keys. Both pinned and newer profiles listed in the release gate passed it.

@@ -17,7 +17,7 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
 | Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. Real connected-client play, outstanding mastery reactions and attack variants, and original Sword Core presentation are still required. |
 | Black Fox handoff | Trial-only stand-to-inventory handoff uses the same journal on dedicated servers and the integrated world host. Integrated recovery requires both login save sources. LAN guests and default access remain gated; full shrine-to-SA play is still pending. |
-| Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. The Boss body/poses, remaining skill effects and original Sword Core art are still open. A connected client must sleep at the shrine, beat the encounter, receive the original blade, then cast the granted SA and reload. |
+| Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. The Boss body/poses, remaining skill effects and original Sword Core art are still open. A connected integrated client has exercised real sleep/entry/return/claim and the native SA via scripted fight/input injection on both dependency profiles below. Manual combat, a true key-driven SA and post-victory reload on the final JAR still need playthrough acceptance. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
 
 ## Sword Core increment
@@ -41,3 +41,14 @@ same-tick fee protection and actor/projectile cleanup are checked by the
 Integrated world host saves require separate proof: the vanilla login path
 prioritizes `level.dat / Data / Player` over the UUID player file. Confirming
 only the latter must not authorize an integrated host claim. The adapter verifies both files before the claim receipt. See the integrated-host test in [Black Fox travel](BLACK_FOX_TRAVEL.md).
+
+
+## Connected integrated acceptance profiles
+
+The packaged development JAR passed the disposable shrine-to-SA fixture
+on NeoForge 21.1.228 with the pinned TLM 1.5.3 / Resharped 2.2.1 and, in a
+separately installed profile, [TLM 1.5.4](https://modrinth.com/mod/touhou-little-maid/version/OWz8ZVwo) /
+[Resharped 2.2.2](https://modrinth.com/mod/slashblade-resharped/version/2.2.2-1.21.1).
+The build dependencies stay pinned; this is compatibility evidence only for
+the tested flow, not a guarantee for every feature or arbitrary modpack.
+The no-SlashBlade dedicated smoke also passed its native TLM save/restart.

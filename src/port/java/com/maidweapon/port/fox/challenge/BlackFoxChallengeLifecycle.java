@@ -211,6 +211,7 @@ final class BlackFoxChallengeLifecycle {
         BlackFoxHostCheckpointVerification.register(event);
         BlackFoxIntegratedClaimVerification.register(event);
         BlackFoxVisualVerification.register(event);
+        BlackFoxRitualHostVerification.register(event);
         event.getDispatcher().register(Commands.literal("foxchallenge")
                 .then(Commands.literal("leave").executes(context ->
                         leave(context.getSource().getPlayerOrException()) ? 1 : 0)));

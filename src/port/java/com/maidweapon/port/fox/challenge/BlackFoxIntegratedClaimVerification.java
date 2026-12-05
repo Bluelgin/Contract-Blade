@@ -73,6 +73,33 @@ final class BlackFoxIntegratedClaimVerification {
                 "fresh survival fixture with the experimental feature");
         var level = owner.serverLevel();
         var server = level.getServer();
+        var stand = placeOfferings(owner);
+        var original = stand.getItem().copy();
+        var stranger = new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ClaimBystander"));
+        owner.connection.teleport(stand.getX()+1,stand.getY(),stand.getZ(),0,0);
+        var origin = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).durableCell(server,owner.getUUID()));
+        var point = new BlackFoxReturnPoint(level.dimension(),owner.getX(),owner.getY(),owner.getZ(),0,0,origin);
+        var expected = new CompoundTag();
+        expected.putUUID("owner",owner.getUUID());
+        expected.putUUID("stand",stand.getUUID());
+        expected.putLong("anchor",stand.getPos().asLong());
+        expected.put("blade",original.save(level.registryAccess()));
+        // No injected outcome: reuse the existing real boss/final-core victory settlement.
+        NativeBlackVictoryVerification.prepare(owner,stranger,stand,original,expected,point,path);
+        require(NativeBlackFoxEscrow.isHomeCarrier(stand.getItem()),"settled original awaits collection");
+        owner.getInventory().setItem(2,owner.getMainHandItem());
+        owner.getInventory().setItem(1,new ItemStack(Items.STICK,17));
+        owner.getInventory().setItem(0,ItemStack.EMPTY);
+        owner.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        BlackFoxPlayerCheckpoint.confirm(owner);
+        LogUtils.getLogger().info("NATIVE_BLACK_HOST_CLAIM_READY");
+        return 1;
+    }
+
+    /** Authored stand coordinates and native offering, shared by the integrated trial fixtures only. */
+    static BladeStandEntity placeOfferings(ServerPlayer owner) {
+        require(fixture(owner),"explicit integrated fixture");
+        var level = owner.serverLevel();
         var anchor = new BlockPos(owner.blockPosition().getX(),210,owner.blockPosition().getZ());
         var whitePos = anchor.subtract(NativeShrineRitualSites.BLACK_STAND).offset(NativeShrineRitualSites.WHITE_STAND);
         var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("slashblade:bladestand_2"));
@@ -103,25 +130,7 @@ final class BlackFoxIntegratedClaimVerification {
         original.set(DataComponents.CUSTOM_NAME,Component.literal("Integrated fixture original"));
         stand.setItem(original.copy());
         require(level.addFreshEntity(stand),"publish Black Fox stand");
-        var stranger = new FakePlayer(level,new GameProfile(UUID.randomUUID(),"ClaimBystander"));
-        owner.connection.teleport(stand.getX()+1,stand.getY(),stand.getZ(),0,0);
-        var origin = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).durableCell(server,owner.getUUID()));
-        var point = new BlackFoxReturnPoint(level.dimension(),owner.getX(),owner.getY(),owner.getZ(),0,0,origin);
-        var expected = new CompoundTag();
-        expected.putUUID("owner",owner.getUUID());
-        expected.putUUID("stand",stand.getUUID());
-        expected.putLong("anchor",stand.getPos().asLong());
-        expected.put("blade",original.save(level.registryAccess()));
-        // No injected outcome: reuse the existing real boss/final-core victory settlement.
-        NativeBlackVictoryVerification.prepare(owner,stranger,stand,original,expected,point,path);
-        require(NativeBlackFoxEscrow.isHomeCarrier(stand.getItem()),"settled original awaits collection");
-        owner.getInventory().setItem(2,owner.getMainHandItem());
-        owner.getInventory().setItem(1,new ItemStack(Items.STICK,17));
-        owner.getInventory().setItem(0,ItemStack.EMPTY);
-        owner.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        BlackFoxPlayerCheckpoint.confirm(owner);
-        LogUtils.getLogger().info("NATIVE_BLACK_HOST_CLAIM_READY");
-        return 1;
+        return stand;
     }
 
     private static int checkOrClaim(ServerPlayer owner, Path path,String step) throws Exception {
