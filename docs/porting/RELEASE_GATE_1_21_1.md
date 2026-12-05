@@ -89,3 +89,22 @@ a foreign current-looking copy, verify clearing on unequip, and show no
 stacking on repeated refresh. Ordinary gameplay and restart verification
 commands are registered only when the corresponding disposable-server flag
 is enabled by the smoke harness.
+
+### Clean production-loader smoke
+
+The packaged build from `822511f` (SHA-256
+`abd192231d3eee67ab763d93eefdbb45b3d308c01e919942140e9219612d82f1`)
+was used unchanged in standalone production NeoForge 21.1.228 with TLM 1.5.3
+and Resharped 2.2.1, without any Contract Blade test or trial flags.
+The client used a fresh Normal survival world with commands disabled, moved,
+saved and rejoined at the saved position. A separate dedicated server
+registered both custom dimensions, rejected the fixture commands and
+cleanly saved and rebooted the same world. The JAR also passed the
+dedicated round trip with no optional SlashBlade installed (with explicit
+fixture mode). A custom-dimension world can still show vanilla's
+experimental-world acknowledgement; this is not the Black Fox trial flag.
+
+These are launch/restart and fixture results, not release clearance.
+The Black Fox trial remains opt-in. A survival fight without scripted
+damage, multiplayer assessment, and the final client gameplay pass for
+White Fox, Manka and Interior are still required.
