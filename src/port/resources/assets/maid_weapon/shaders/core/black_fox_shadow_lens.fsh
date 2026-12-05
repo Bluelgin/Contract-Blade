@@ -8,6 +8,11 @@ uniform vec3 SkyBeat;
 uniform vec3 InkAnchor;
 uniform vec4 InkPose;
 uniform vec3 InkCut;
+uniform vec3 EarAnchor;
+uniform vec4 EarPose;
+uniform vec3 TailAnchor;
+uniform vec4 TailPose;
+uniform float TailReveal;
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
 uniform vec3 Normal;
@@ -82,40 +87,64 @@ vec4 dryBrush(vec2 q) {
     paint.a*=smoothstep(.0,.038,min(edge.x,edge.y));
     return paint;
 }
-vec3 stampInk(vec3 original,vec3 ray,float limit) {
-    if(InkPose.z<.001)return original;
-    float toward=dot(ray,Normal);
-    if(abs(toward)<.034)return original;
-    float d=dot(InkAnchor,Normal)/toward;
-    if(d<2.7 || d>limit+.32)return original;
-    vec3 p=ray*d-InkAnchor;
+vec2 inkProject(vec3 anchor,vec4 pose,vec3 ray,float invToward,float limit) {
+    float d=dot(anchor,Normal)*invToward;
+    if(d<2.55 || d>limit+.30) return vec2(77.);
+    vec3 p=ray*d-anchor;
     vec2 k=vec2(dot(p,vec3(Normal.z,0.,-Normal.x)),p.y);
-    float cr=cos(InkPose.w),sr=sin(InkPose.w);
-    vec2 local=vec2(cr*k.x+sr*k.y,-sr*k.x+cr*k.y);
-    vec2 q=vec2(.5+local.x/InkPose.x*InkCut.z,.5-local.y/InkPose.y);
-    vec4 mainPaint=dryBrush(q);
-    vec3 color=original;
-    if(InkCut.y>.008) {
-        // The two traces start at different times and shear independently, rather than outline the same card.
-        vec2 r=q+vec2(-.15,.14)+(q.y-.5)*vec2(.24,-.045);
-        vec4 trailing=dryBrush(r);
-        float grain=texture(Weave,fract(q*vec2(1.7,1.3)+ImpulseSeed)).g;
-        color=mix(color,mix(vec3(.085,.028,.089),trailing.rgb,.28),
-                  trailing.a*InkCut.y*smoothstep(.27,.72,grain)*.76);
-        if(InkCut.y>.32) {
-            vec4 rising=dryBrush(q+vec2(.18,-.10)+(q.x-.4)*vec2(.095,.21));
-            color=mix(color,rising.rgb*vec3(.59,.48,.66),rising.a*InkCut.y*.36);
-        }
+    float c=cos(pose.w),s=sin(pose.w);
+    return vec2(.5+(c*k.x+s*k.y)/pose.x*InkCut.z,.5-(-s*k.x+c*k.y)/pose.y);
+}
+bool projected(vec2 q){return q.x<76.;}
+
+// Feathered source masks partition the original, unedited brush texture.
+// The diagonal threshold keeps the ear bases with the face and the torn left sweep with the tail.
+vec3 rigMask(vec2 q) {
+    float body=smoothstep(.49,.68,q.x+.126*(.53-q.y));
+    float muzzle=smoothstep(.43,.61,q.y+.13*(q.x-.70));
+    return vec3(body*muzzle,body*(1.-muzzle),1.-body);
+}
+vec3 stampInk(vec3 scene,vec3 ray,float limit) {
+    if(max(InkPose.z,max(EarPose.z,TailPose.z))<.001)return scene;
+    float toward=dot(ray,Normal);
+    if(abs(toward)<.034)return scene;
+    vec2 h=inkProject(InkAnchor,InkPose,ray,1./toward,limit);
+    vec2 e=inkProject(EarAnchor,EarPose,ray,1./toward,limit);
+    vec2 t=inkProject(TailAnchor,TailPose,ray,1./toward,limit);
+
+    // Pin both joins around their shared roots. A tip moves on its own plane, not an exploded sticker.
+    if(InkPose.z>.001&&projected(h)&&projected(e)) {
+        float root=smoothstep(.31,.64,e.y);
+        e=mix(e,h,root*.96*smoothstep(0.,.17,InkPose.z));
     }
-    if(mainPaint.a>.001) {
-        float amount=mainPaint.a*InkPose.z;
-        // The high-contrast drawing is local to the ink silhouette and never a full-screen strobe.
-        float white=smoothstep(.12,.79,max(mainPaint.r,max(mainPaint.g,mainPaint.b)));
-        vec3 paper=mix(vec3(.013,.010,.021),vec3(.83,.72,.58),white);
-        vec3 paint=mix(mainPaint.rgb,paper,InkCut.x);
-        color=mix(color,paint,amount);
+    if(InkPose.z>.001&&projected(h)&&projected(t)) {
+        float root=smoothstep(.35,.68,t.x);
+        t=mix(t,h,root*.97*smoothstep(0.,.17,InkPose.z));
     }
-    return color;
+    if(projected(t)) {
+        float freely=smoothstep(.08,.48,.49-t.x);
+        vec2 noise=texture(Weave,fract(t*vec2(1.4,1.9)+vec2(Clock*.034,-Clock*.017)+ImpulseSeed)).rg;
+        t+=(noise-.5)*vec2(.074,.053)*freely;
+    }
+
+    vec4 head=dryBrush(h);
+    vec4 ears=dryBrush(e);
+    vec4 tail=dryBrush(t);
+    float headA=head.a*rigMask(h).x*InkPose.z;
+    float earA=ears.a*rigMask(e).y*EarPose.z;
+    // Reveal travels toward the face first; after impact the remaining wash retracts in the same direction.
+    float irregular=texture(Weave,fract(t*vec2(2.1,1.2)+ImpulseSeed)).r;
+    float tailEdge=TailReveal*.73 + .075*(irregular-.5);
+    float tailA=tail.a*rigMask(t).z*TailPose.z*(1.-smoothstep(tailEdge-.09,tailEdge+.04,t.x));
+    float total=headA+earA+tailA;
+    if(total<.001)return scene;
+
+    float eye=smoothstep(.30,.81,max(head.r,max(head.g,head.b)));
+    vec3 baseHead=mix(head.rgb,head.rgb*(.22+.78*InkCut.y),eye);
+    vec3 paper=mix(vec3(.013,.010,.021),vec3(.83,.72,.58),eye);
+    vec3 face=mix(baseHead,paper,InkCut.x);
+    vec3 pigment=(headA*face+earA*ears.rgb+tailA*tail.rgb)/total;
+    return mix(scene,pigment,min(total,.985));
 }
 void main(){
     vec2 ndc=uv*2-1;

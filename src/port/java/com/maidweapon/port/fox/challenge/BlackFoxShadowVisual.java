@@ -59,12 +59,11 @@ public final class BlackFoxShadowVisual {
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long impulse=cast(basin,fox.shadowStartedAt());
         var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
-        var impact=BlackFoxImpactPose.at(stage,age);
+        var impact=BlackFoxImpactRig.at(stage,age);
         float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
-        Vec3 ink=fox.shadowCenter().add(-Math.sin(yaw)*impact.forward(),impact.height(),Math.cos(yaw)*impact.forward())
-                .add(Math.cos(yaw)*impact.lateral()*handed,0,Math.sin(yaw)*impact.lateral()*handed).subtract(eye);
+        Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,ink,handed);
+                basin,impulse,sky,impact,inkOrigin,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);

@@ -33,7 +33,7 @@ final class BlackFoxShadowLens {
     }
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
                      float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
-                     BlackFoxImpactPose pose,Vec3 inkOrigin,float handed) {
+                     BlackFoxImpactRig rig,Vec3 inkOrigin,float handed) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -57,10 +57,12 @@ final class BlackFoxShadowLens {
             shader.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             shader.setSampler("Firmament",mc.getTextureManager().getTexture(FIRMAMENT).getId());
             shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
-            if(pose.opacity()>.0001f) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
-            shader.safeGetUniform("InkAnchor").set((float)inkOrigin.x,(float)inkOrigin.y,(float)inkOrigin.z);
-            shader.safeGetUniform("InkPose").set(pose.width(),pose.spanY(),pose.opacity(),pose.roll()*handed);
-            shader.safeGetUniform("InkCut").set(pose.contrast()*distortion,pose.echo(),handed);
+            if(rig.visible()) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
+            inkLayer("Ink",rig.head(),inkOrigin,yaw,handed);
+            inkLayer("Ear",rig.ears(),inkOrigin,yaw,handed);
+            inkLayer("Tail",rig.tail(),inkOrigin,yaw,handed);
+            shader.safeGetUniform("InkCut").set(rig.contrast()*distortion,rig.eye(),handed);
+            shader.safeGetUniform("TailReveal").set(rig.tailReveal());
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
             shader.safeGetUniform("Distortion").set(distortion);
@@ -89,6 +91,13 @@ final class BlackFoxShadowLens {
             RenderSystem.enableCull();RenderSystem.enableDepthTest();RenderSystem.depthMask(true);
             RenderSystem.defaultBlendFunc();RenderSystem.disableBlend();
         }
+    }
+    private static void inkLayer(String name,BlackFoxImpactRig.Part p,Vec3 origin,double yaw,float hand) {
+        double forward = p.forward(), side=p.lateral()*hand;
+        var anchor=origin.add(-Math.sin(yaw)*forward+Math.cos(yaw)*side,p.height(),
+                Math.cos(yaw)*forward+Math.sin(yaw)*side);
+        shader.safeGetUniform(name+"Anchor").set((float)anchor.x,(float)anchor.y,(float)anchor.z);
+        shader.safeGetUniform(name+"Pose").set(p.width(),p.span(),p.opacity(),p.roll()*hand);
     }
     private BlackFoxShadowLens() { }
 }
