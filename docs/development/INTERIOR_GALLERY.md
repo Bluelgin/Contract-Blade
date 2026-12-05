@@ -133,3 +133,14 @@ shrine and lookout.
 The authoritative visual review is still the in-game gallery because Minecraft
 lighting, block states, TLM pathfinding and player eye level cannot be judged
 perfectly from an offline schematic render.
+
+### Recovering a contract weapon after dying inside the interior (Forge 1.20.1)
+
+When the maid is successfully recalled on death, a real vanilla drop of the
+active contract weapon is eligible for retrieval. Default death rules are not
+changed. From the overworld, the owner can follow the respawn message or run
+`/contractinterior recover` without a Heart Key. This is a retrieval visit:
+pick up the original item and use `/contractinterior exit` to return. It does
+not restore a maid, make terrain or enable construction. Clean restarts
+preserve the receipt, not a copy of the weapon. If the item is already gone,
+no replacement is issued. Deaths before the update have no recorded receipt.
