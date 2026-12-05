@@ -38,9 +38,9 @@ public final class NativeBlackFoxEscrow {
     private static final Map<MinecraftServer, NativeBlackFoxEscrow> SERVERS = new WeakHashMap<>();
 
     private record Ticket(UUID operation, UUID owner, UUID stand, ResourceKey<Level> dimension,
-                          BlockPos anchor, UUID previous, ItemStack blade, boolean returned) {
+                          BlockPos anchor, UUID previous, ItemStack blade, boolean returned, BlackFoxReturnPoint returnPoint) {
         Ticket receipt() {
-            return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, true);
+            return new Ticket(operation, owner, stand, dimension, anchor, previous, blade, true, returnPoint);
         }
 
         boolean locks(ItemFrame frame) {
@@ -133,10 +133,17 @@ public final class NativeBlackFoxEscrow {
     }
 
     boolean begin(ServerPlayer player, BlockPos bed, ItemFrame stand) {
+        return begin(player, bed, stand, null);
+    }
+
+    boolean begin(ServerPlayer player, BlockPos bed, ItemFrame stand, BlackFoxReturnPoint point) {
         if (!canBegin(player, bed, stand)) return false;
+        if (point != null && (!point.nearBed(player, bed)
+                || !point.arena().equals(FoxChallengeArena.origin(FoxChallengeSavedData.get(player.getServer())
+                        .cell(player.getUUID()))))) return false;
         var server = player.getServer();
         var ticket = new Ticket(UUID.randomUUID(), player.getUUID(), stand.getUUID(), stand.level().dimension(),
-                stand.getPos().immutable(), marker(stand), stand.getItem().copy(), false);
+                stand.getPos().immutable(), marker(stand), stand.getItem().copy(), false, point);
         inFlight.put(ticket.owner, ticket);
         try {
             if (!checkpoint(stand)) return false;
@@ -154,6 +161,13 @@ public final class NativeBlackFoxEscrow {
         } finally {
             inFlight.remove(ticket.owner);
         }
+    }
+
+    BlackFoxReturnPoint returnPoint(UUID owner) {
+        if (invalid) return null;
+        Ticket newest = null;
+        for (Ticket ticket : records.values()) if (ticket.owner.equals(owner)) newest = ticket;
+        return newest == null ? null : newest.returnPoint;
     }
 
     void settle(MinecraftServer server, UUID owner) {
@@ -272,7 +286,11 @@ public final class NativeBlackFoxEscrow {
             var ticket = new Ticket(data.getUUID("operation"), data.getUUID("owner"), data.getUUID("stand"),
                     ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(data.getString("dimension"))),
                     BlockPos.of(data.getLong("anchor")), data.hasUUID("previous") ? data.getUUID("previous") : null,
-                    blade, data.getBoolean("returned"));
+                    blade, data.getBoolean("returned"), data.contains("return") ?
+                            BlackFoxReturnPoint.load((CompoundTag) data.get("return")) : null);
+            if (ticket.returnPoint != null && !ticket.dimension.equals(ticket.returnPoint.dimension())) {
+                throw new IllegalArgumentException("Black Fox return dimension differs from the stand");
+            }
             Ticket previous = latestByStand.put(ticket.stand, ticket);
             if ((previous != null && (!previous.returned || !previous.dimension.equals(ticket.dimension)
                     || !previous.anchor.equals(ticket.anchor)))
@@ -295,6 +313,7 @@ public final class NativeBlackFoxEscrow {
         if (ticket.previous != null) tag.putUUID("previous", ticket.previous);
         tag.put("blade", ticket.blade.save(lookup));
         tag.putBoolean("returned", ticket.returned);
+        if (ticket.returnPoint != null) tag.put("return", ticket.returnPoint.save());
         return tag;
     }
 

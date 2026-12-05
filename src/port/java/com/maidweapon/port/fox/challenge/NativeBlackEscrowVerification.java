@@ -74,7 +74,15 @@ public final class NativeBlackEscrowVerification {
         require(!escrow.retry(server, ownerId) && stand.getItem().isEmpty(), "settled ticket cannot mint another blade");
 
         stand.setItem(returned);
-        require(escrow.begin(owner, anchor, stand) && stand.getItem().isEmpty(), "reserve before server restart");
+        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(ownerId));
+        var point = new BlackFoxReturnPoint(level.dimension(), owner.getX(), owner.getY(), owner.getZ(), 41, -13, arena);
+        var foreignPoint = new BlackFoxReturnPoint(level.dimension(), owner.getX() + 128, owner.getY(),
+                owner.getZ(), 41, -13, arena);
+        require(!escrow.begin(owner, anchor, stand, foreignPoint) && exactBlade(stand, blade),
+                "return point outside the shrine rejected before moving the blade");
+        require(escrow.begin(owner, anchor, stand, point) && stand.getItem().isEmpty()
+                && point.equals(escrow.returnPoint(ownerId)) && escrow.returnPoint(strangerId) == null,
+                "reserve the original and its owner's exact standing coordinates before restart");
         var chunk = new ChunkPos(anchor);
         level.setChunkForced(chunk.x, chunk.z, true);
         var expected = new CompoundTag();
@@ -83,6 +91,7 @@ public final class NativeBlackEscrowVerification {
         expected.putUUID("stand", stand.getUUID());
         expected.putLong("anchor", anchor.asLong());
         expected.put("blade", blade.save(level.registryAccess()));
+        expected.put("return", point.save());
         NbtIo.writeCompressed(expected, file);
         LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_PREPARED: owner isolation, repeat rejection, occupied stand and exact refund; active ticket saved for restart");
     }
@@ -110,6 +119,10 @@ public final class NativeBlackEscrowVerification {
             if (expected.contains("crash_stage")) {
                 return NativeBlackEscrowCrashVerification.recover(level, stand, owner, stranger, blade, expected, fixture(level));
             }
+            var point = BlackFoxReturnPoint.load(expected.getCompound("return"));
+            require(point.equals(escrow.returnPoint(ownerId)) && escrow.returnPoint(stranger.getUUID()) == null
+                    && !BlackFoxChallengeTravel.returnToShrine(owner),
+                    "return state persisted across reboot and does not move a player already outside");
             if (expected.getBoolean("settled")) {
                 require(!escrow.pending(ownerId) && !escrow.locked(stand) && exactBlade(stand, blade),
                         "settlement and original persist across reboot");
@@ -127,7 +140,7 @@ public final class NativeBlackEscrowVerification {
             verifyNoReplay(owner, stand, escrow);
             expected.putBoolean("settled", true);
             NbtIo.writeCompressed(expected, fixture(level));
-            LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_RESTART_PASS: exact owner refund after a clean restart, no foreign or repeated refund");
+            LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_RESTART_PASS: exact owner refund and return point after a clean restart, no foreign or repeated refund");
             return 1;
         } catch (Exception failure) {
             LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: black fox escrow restart", failure);

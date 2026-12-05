@@ -49,13 +49,16 @@ final class NativeBlackEscrowCrashVerification {
         expected.putLong("anchor", stand.getPos().asLong());
         expected.put("blade", blade.save(level.registryAccess()));
         expected.putString("crash_stage", stage);
+        var arena = FoxChallengeArena.origin(FoxChallengeSavedData.get(server).cell(owner.getUUID()));
+        var point = new BlackFoxReturnPoint(level.dimension(), owner.getX(), owner.getY(), owner.getZ(), -32, 14, arena);
+        expected.put("return", point.save());
         saveFixture(file, expected);
 
         var escrow = NativeBlackFoxEscrow.get(server);
         synchronized (ARMED) {
             ARMED.put(server, stage);
         }
-        boolean began = escrow.begin(owner, stand.getPos(), stand);
+        boolean began = escrow.begin(owner, stand.getPos(), stand, point);
         if ("intent-write-failure".equals(stage)) {
             require(!began && exactBlade(stand, blade) && escrow.locked(stand), "failed intent moved the original blade");
             halt(stage);
@@ -103,6 +106,11 @@ final class NativeBlackEscrowCrashVerification {
         var server = level.getServer();
         var escrow = NativeBlackFoxEscrow.get(server);
         UUID ownerId = owner.getUUID();
+        boolean preIntent = Set.of("source-durable", "intent-replace", "intent-write-failure").contains(stage);
+        var point = BlackFoxReturnPoint.load(expected.getCompound("return"));
+        require(java.util.Objects.equals(escrow.returnPoint(ownerId), preIntent ? null : point)
+                && escrow.returnPoint(stranger.getUUID()) == null,
+                "return address follows the committed intent, is owner-bound, and survives the refund");
         if (expected.getBoolean("settled")) {
             require(!escrow.pending(ownerId) && !escrow.locked(stand) && exactBlade(stand, blade),
                     "confirmed receipt and exact original after server restart");
@@ -111,7 +119,6 @@ final class NativeBlackEscrowCrashVerification {
             return 1;
         }
 
-        boolean preIntent = Set.of("source-durable", "intent-replace", "intent-write-failure").contains(stage);
         boolean alreadyReturned = Set.of("receipt-renamed", "receipt-durable", "returned-marker-rollback").contains(stage);
         require(escrow.pending(ownerId) == !(preIntent || alreadyReturned), "unexpected open ticket after " + stage);
         require(!escrow.retry(server, stranger.getUUID()), "foreign explicit recovery");
