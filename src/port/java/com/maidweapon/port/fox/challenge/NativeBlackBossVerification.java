@@ -95,6 +95,22 @@ public final class NativeBlackBossVerification {
                     "authoritative danger half includes the host but neither the safe guest nor the collocated outsider");
             require(BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.MAW,center,Math.PI).equals(java.util.List.of(guest)),
                     "authoritative opposite half includes the guest");
+            var feet=fox.position();
+            float ownerHealth=owner.getHealth(),guestHealth=guest.getHealth();
+            fox.setHealth(fox.getMaxHealth()*.49f);
+            fox.shadowFight().tick(owner);
+            require(fox.shadowPattern()==BlackFoxShadowPattern.UNBOUND && fox.shadowUnbound(),
+                    "real health transition enters the open domain");
+            fox.setDeltaMovement(1,0,0);
+            fox.shadowFight().tick(owner);
+            require(Math.abs(fox.shadowCenter().x-feet.x)<.0001
+                    && Math.abs(fox.shadowCenter().z-feet.z)<.0001
+                    && fox.position().equals(feet) && fox.getDeltaMovement().lengthSqr()==0,
+                    "domain grows from her feet while her real entity holds its ground");
+            require(BlackFoxShadowFight.targets(fox,BlackFoxShadowPattern.UNBOUND,feet,0).isEmpty()
+                    && owner.getHealth()==ownerHealth && guest.getHealth()==guestHealth,
+                    "the domain transition has no player hit");
+            fox.shadowFight().phase(BlackFoxShadowPattern.IDLE);
             require(fox.hurt(owner.damageSources().playerAttack(owner),2000),"no specific blade required to expose tether");
             var knot=level.getEntitiesOfClass(BlackFoxCoreEntity.class,fox.getBoundingBox().inflate(4),BlackFoxCoreEntity::shadowTether);
             require(knot.size()==1 && fox.shadowPattern()==BlackFoxShadowPattern.TETHER,"ground-level tether, not a barrage");

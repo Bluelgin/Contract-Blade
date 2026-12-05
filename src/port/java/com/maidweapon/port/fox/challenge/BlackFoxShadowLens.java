@@ -34,7 +34,7 @@ final class BlackFoxShadowLens {
     static void draw(Matrix4f projection,Vec3 center,double yaw,float time,Vec3 cameraLocal,
                      float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
                      BlackFoxImpactRig rig,BlackFoxImpactRig.BrushFlow brush,BlackFoxHuntMotion hunt,
-                     Vec3 inkOrigin,float handed) {
+                     BlackFoxDomainBeat domain,Vec3 inkOrigin,float handed) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -69,6 +69,8 @@ final class BlackFoxShadowLens {
                     (float)inkOrigin.x,(float)inkOrigin.y,(float)inkOrigin.z);
             shader.safeGetUniform("HuntField").set(
                     hunt.field() ? hunt.age() : -20,hunt.head(),hunt.gather(),hunt.pressure());
+            shader.safeGetUniform("DomainTide").set(domain.reach(),domain.pull(),domain.strike(),domain.settled());
+            shader.safeGetUniform("DomainFill").set(domain.fill());
             shader.safeGetUniform("CameraLocal").set((float)cameraLocal.x,(float)cameraLocal.y,(float)cameraLocal.z);
             shader.safeGetUniform("Fog").set(fog);
             shader.safeGetUniform("Distortion").set(distortion);

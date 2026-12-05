@@ -43,12 +43,18 @@ final class BlackFoxShadowFight {
         var pos=target.position();
         if (!unbound && pattern==IDLE && fox.getHealth() <= fox.getMaxHealth()*.5f) {
             unbound=true; turn=0;
-            begin(UNBOUND,center(),0);
+            // Lock the origin of the visual spill at her actual feet, facing the challenger at the phase change.
+            var from=fox.position();
+            var look=pos.subtract(from);
+            double direction=look.horizontalDistanceSqr()<.001 ? yaw : Math.atan2(-look.x,look.z);
+            begin(UNBOUND,new Vec3(from.x,center().y,from.z),direction);
             message("maid_weapon.fox.shadow.unbound");
             return;
         }
         if (pattern==UNBOUND) {
-            approach(center(),.34);
+            // The shadow moves first; she holds the same stance through this non-damaging beat.
+            fox.setDeltaMovement(Vec3.ZERO);
+            face(anchor.add(-Math.sin(yaw),0,Math.cos(yaw)));
             if(age>=pattern.length) choose(pos);
             return;
         }

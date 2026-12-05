@@ -226,6 +226,18 @@
       "values": [-20, 0, 0, 0]
     },
     {
+      "name": "DomainTide",
+      "type": "float",
+      "count": 4,
+      "values": [-8, 0, 0, 0]
+    },
+    {
+      "name": "DomainFill",
+      "type": "float",
+      "count": 1,
+      "values": [0]
+    },
+    {
       "name": "BrushFlow",
       "type": "float",
       "count": 3,

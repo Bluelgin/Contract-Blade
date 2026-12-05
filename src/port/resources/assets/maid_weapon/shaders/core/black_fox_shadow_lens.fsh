@@ -15,6 +15,8 @@ uniform vec4 TailPose;
 uniform float TailReveal;
 uniform vec3 BrushFlow;
 uniform vec3 HuntOrigin; // camera-relative, never rotates with the camera
+uniform vec4 DomainTide; // reach, inrush, shock, settled
+uniform float DomainFill;
 uniform vec4 HuntField;  // relative age, ink-front distance, gather, pressure
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
@@ -79,6 +81,37 @@ float huntFog(vec3 viewPos,float density){
     return density*(1.-lengthMask*dry*(.31*HuntField.z+.83*pressure))
            + lengthMask*rim*pressure*settle*(.8+3.0*soot);
 }
+// A world-positioned front runs along the seams and up obstacles. The irregular arrival
+// of three broad tongues prevents it from reading as a circular HUD vignette.
+vec2 domainSurface(vec3 viewPos) {
+    if(DomainTide.w>=.9999)return vec2(1.,0.);
+    vec3 from=viewPos-HuntOrigin;
+    vec2 p=from.xz;
+    float r=length(p);
+    float lobes=abs(p.x*.76+p.y*.65)*.52+sin(p.x*.35)*1.8;
+    vec2 detail=texture(Weave,fract(.051*p+BasinSeed+vec2(.032*from.y))).rg;
+    vec2 world=CameraLocal.xz+viewPos.xz+.50;
+    vec2 tile=abs(fract(world)-.5);
+    float seam=smoothstep(.392,.495,max(tile.x,tile.y));
+    float rock=clamp((from.y-.30)*1.62,0.,16.);
+    float frontier=DomainTide.x-r+min(7.,lobes)-rock+5.3*(detail.g-.52)+1.42*seam;
+    float colorIn=mix(smoothstep(-1.22,1.26,frontier),1.,DomainTide.w);
+    float edge=(1.-smoothstep(.22,1.72,abs(frontier)))*(1.-DomainTide.w);
+    return vec2(colorIn,edge*(.33+.67*detail.r)*(.49+.51*seam));
+}
+float domainFog(vec3 viewPos,float density){
+    vec3 p=viewPos-HuntOrigin;
+    float r=length(p.xz);
+    if(p.y<-.1 || p.y>6.8) return density;
+    float drawIn=(1.-smoothstep(.12,1.35,p.y))*smoothstep(3.,14.,r)*DomainTide.y;
+    float spiral=.56+.44*sin(p.x*.52-p.z*.36+Clock*5.7+.56*abs(p.y));
+    float tower=(1.-smoothstep(1.4,6.9,r))*
+        (1.-smoothstep(.23,1.32,abs(p.y-(1.55+.87*spiral))))*DomainTide.y;
+    float radius=max(0.,DomainTide.x-4.7);
+    float flank=(1.-smoothstep(1.4,6.4,abs(r-radius)))*
+        (1.-smoothstep(.19,2.6,abs(p.y-.54-.36*spiral)))*DomainTide.z;
+    return density*(1.-.53*drawIn)+tower*(.59+1.22*spiral)+flank*(.91+1.58*spiral);
+}
 vec3 paintedSky(vec3 ray,vec3 oldSky) {
     float angle=atan(ray.x,ray.z);
     float elev=atan(ray.y,length(ray.xz));
@@ -104,6 +137,12 @@ vec3 paintedSky(vec3 ray,vec3 oldSky) {
     float copper=smoothstep(.031,.31,max(0.,art.r-art.b));
     paint*=mix(.67,1.12,spill);
     paint+=vec3(.105,.032,.014)*copper*hemisphere*SkyBeat.z;
+    float domain=DomainFill*max(DomainTide.w,smoothstep(.21,.95,SkyBeat.x));
+    // The old copper rim still catches light, but the swallowed sky lowers into a cold ink ceiling.
+    float ceiling=smoothstep(-.19,.40,elev+.13*weather.r);
+    vec3 dusk=paint*mix(vec3(.86,.76,1.14),vec3(.43,.46,.86),ceiling);
+    dusk+=vec3(.042,.013,.059)*weather.r*(1.-ceiling)*hemisphere;
+    paint=mix(paint,dusk,domain*.83);
     return mix(oldSky,paint,clamp(.69+.31*spill,0.,1.));
 }
 vec3 sampleBehind(vec2 src, vec3 unbent) {
@@ -293,6 +332,29 @@ void main(){
         }
     }
 
+    if(DomainFill>.001 && depth<.999997) {
+        vec3 point=ray*limit;
+        vec2 stain=domainSurface(point);
+        float stroke=stain.y;
+        // The cracks refract once as the wave crosses them; near-floor guide lines are later draws.
+        float recoil=stroke*DomainTide.z*Distortion*screenEdge*smoothstep(2.6,9.3,limit);
+        if(recoil>.004) {
+            vec2 flow=normalize(vec2(ndc.x+.19*BasinSeed.x+.015,.16+ndc.y*.58));
+            vec2 step=flow*.035*recoil;
+            vec3 bent=.49*sampleBehind(uv+step,color)+.32*sampleBehind(uv+step*.48,color)
+                     +.19*sampleBehind(uv-step*.22,color);
+            color=mix(color,bent,min(.84,recoil*2.1));
+        }
+        float value=dot(color,vec3(.27,.58,.15));
+        vec3 cold=color*vec3(.47,.52,.86)+vec3(.032,.014,.087)*( .62+.46*value);
+        float y=point.y-HuntOrigin.y;
+        float worldTexture=texture(Weave,fract((CameraLocal.xz+point.xz)*.061+BasinSeed)).r;
+        cold+=vec3(.018,.012,.026)*worldTexture;
+        float solid=1.-smoothstep(.34,3.12,y);
+        color=mix(color,cold,DomainFill*stain.x*mix(.59,.88,solid));
+        color+=vec3(.28,.12,.40)*stroke*DomainFill*(.51+.47*DomainTide.z);
+    }
+
     // Depth-limited, animated ink haze. Nearby floor and map cues remain readable.
     float end=max(0.,limit-3.);
     if (end>4.0) {
@@ -303,11 +365,13 @@ void main(){
             vec3 samplePos=ray*dist;
             float d=veil(CameraLocal+samplePos);
             if(HuntField.x>-19.) d=huntFog(samplePos,d);
+            if(DomainTide.y+DomainTide.z>.002) d=domainFog(samplePos,d);
             sum+=d;
         }
         float fog=1.-exp(-sum*.2*Fog*.079*(end-4.));
         float purple=texture(Weave,fract(remote.xz*.032+vec2(.014,-.008)*Clock+BasinSeed)).r;
         vec3 vapor=mix(vec3(.19,.215,.282),vec3(.36,.231,.405),purple);
+        vapor=mix(vapor,vapor*vec3(.76,.72,1.05),DomainFill*DomainTide.w*.66);
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }

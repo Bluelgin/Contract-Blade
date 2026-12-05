@@ -15,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 
 /** World-anchored ink, one depth-tested batch per encounter. No fake collisions or screen matte. */
@@ -37,14 +38,39 @@ public final class BlackFoxShadowVisual {
         }
     }
 
+    private static java.util.List<BlackFoxBossEntity> visibleFoxes(Minecraft mc,Vec3 eye) {
+        if(mc.level==null || !mc.level.dimension().equals(BlackFoxReturnPoint.ARENA)) return java.util.List.of();
+        return mc.level.getEntitiesOfClass(BlackFoxBossEntity.class,new AABB(eye,eye).inflate(82,32,82),
+                fox->fox.shadowMode() && FoxChallengeArena.contains(fox.shadowArena(),eye.x,fox.shadowArena().getY()+1,eye.z)
+                        && eye.y>=fox.shadowArena().getY()-4 && eye.y<=fox.shadowArena().getY()+28);
+    }
+
+    /** Additive view-only recoil: no mouse, position, FOV or gameplay camera mutation. */
+    @SubscribeEvent public static void domainRecoil(ViewportEvent.ComputeCameraAngles event) {
+        var mc=Minecraft.getInstance();
+        if(mc.level==null || !mc.level.dimension().equals(BlackFoxReturnPoint.ARENA)) return;
+        float scale=mc.options.screenEffectScale().get().floatValue();
+        if(scale<=0) return;
+        Vec3 eye=event.getCamera().getPosition();
+        for(var fox:visibleFoxes(mc,eye)) {
+            if(fox.shadowPattern()!=UNBOUND) continue;
+            float t=fox.shadowAge((float)event.getPartialTick());
+            if(t<=BlackFoxDomainBeat.LAND || t>=BlackFoxDomainBeat.LAND+18) continue;
+            float distance=(float)eye.subtract(fox.shadowCenter()).horizontalDistance();
+            float k=BlackFoxDomainBeat.recoil(t,distance)*scale;
+            float beat=t-BlackFoxDomainBeat.LAND-distance*.18f;
+            event.setPitch(event.getPitch()+(float)Math.sin(beat*1.63)*2.15f*k);
+            event.setYaw(event.getYaw()+(float)Math.sin(beat*2.03+.8)*.83f*k);
+            event.setRoll(event.getRoll()+(float)Math.sin(beat*1.25)*1.02f*k);
+            break;
+        }
+    }
+
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
         if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || material==null) return;
         var mc=Minecraft.getInstance();
-        if(mc.level==null || !mc.level.dimension().equals(BlackFoxReturnPoint.ARENA)) return;
         var eye=event.getCamera().getPosition();
-        var nearby=mc.level.getEntitiesOfClass(BlackFoxBossEntity.class,new AABB(eye,eye).inflate(82,32,82),
-                fox->fox.shadowMode() && FoxChallengeArena.contains(fox.shadowArena(),eye.x,fox.shadowArena().getY()+1,eye.z)
-                        && eye.y>=fox.shadowArena().getY()-4 && eye.y<=fox.shadowArena().getY()+28);
+        var nearby=visibleFoxes(mc,eye);
         if(nearby.isEmpty()) return;
         float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var viewProj=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
@@ -63,10 +89,11 @@ public final class BlackFoxShadowVisual {
         var sky=BlackFoxSkyBeat.at(stage,age,fox.shadowUnbound());
         var impact=BlackFoxImpactRig.at(stage,age);
         var hunt=BlackFoxHuntMotion.at(stage,age);
+        var domain=BlackFoxDomainBeat.at(stage,age,fox.shadowUnbound());
         float handed=BlackFoxInkVariation.grain(impulse,22)>.54 ? -1 : 1;
         Vec3 inkOrigin=fox.shadowCenter().subtract(eye);
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
-                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,inkOrigin,handed);
+                basin,impulse,sky,impact,BlackFoxImpactRig.brush(stage,age),hunt,domain,inkOrigin,handed);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
@@ -98,9 +125,11 @@ public final class BlackFoxShadowVisual {
         // Gentle cold halo under her feet, leaving the floor readable.
         Mesh body=new Mesh(b,actual.subtract(eye),Math.toRadians(fox.yBodyRot),0);
         fan(body,.025,0,0,1.7,-Math.PI,Math.PI,24,PLUM,.23,0);
+        double localClock=fox.level().getGameTime()%2600+partial;
         if(p==RELEASE) {
             double k=1-smooth(15,69,t);
             if(k>.002) tails(body,t,k,true);
+            BlackFoxOpenFrame.draw(body,BlackFoxDomainBeat.at(p,t,fox.shadowUnbound()),p,t,localClock);
             return;
         }
         if (p==TETHER) {
@@ -110,19 +139,18 @@ public final class BlackFoxShadowVisual {
             if(tether.isPresent()) drawTether(b,eye,actual,tether.get().position(),t);
             return;
         }
-        double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.54+.46*smooth(0,36,t):
+        double pulse=p==MAW?.22+.78*smooth(2,32,t):p==UNBOUND?.22+.38*smooth(39,59,t):
                 p.attacks()? .19+.46*smooth(0,p.impact,t):.19;
         if(p.attacks() && t>p.impact) pulse*=1-.75*smooth(p.impact,p.length,t);
         tails(body,t,pulse,fox.shadowUnbound());
-        Mesh ruins=new Mesh(b,Vec3.atBottomCenterOf(fox.shadowArena()).add(0,1,0).subtract(eye),0,0);
         long basin=cell(fox.shadowArena().getX(),fox.shadowArena().getZ());
         long scatter=cast(basin,fox.shadowStartedAt());
 
-        if(p==UNBOUND) for(int k=0;k<6;k++) {
-            double angle=k*Math.PI/3;
-            Mesh inrush=new Mesh(b,ruins.point(Math.sin(angle)*(14-9*smooth(5,47,t)),0,
-                    Math.cos(angle)*(14-9*smooth(5,47,t))),angle,0);
-            mist(inrush,0,.44,0,2.6,9,t+k*4,.34*smooth(4,19,t)*(1-smooth(37,58,t)));
+        if(fox.shadowUnbound()) {
+            var frame=BlackFoxDomainBeat.at(p,t,true);
+            var anchor=p==UNBOUND ? new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0) : body;
+            BlackFoxOpenFrame.draw(anchor,frame,p,t,localClock);
+            if(p==UNBOUND) BlackFoxOpenFrame.inrush(anchor,frame,t,scatter);
         }
         if (!p.attacks() || t>p.length) return;
         Mesh map=new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0);
@@ -354,7 +382,7 @@ public final class BlackFoxShadowVisual {
         double u=Math.clamp((v-a)/(b-a),0,1);return u*u*(3-2*u);
     }
     private static double fract(double d) {return d-Math.floor(d);}
-    private record Mesh(BufferBuilder b,Vec3 at,double yaw,int ignored) {
+    record Mesh(BufferBuilder b,Vec3 at,double yaw,int ignored) {
         Vec3 point(double x,double y,double z) {
             return at.add(x*Math.cos(yaw)-z*Math.sin(yaw),y,x*Math.sin(yaw)+z*Math.cos(yaw));
         }

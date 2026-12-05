@@ -6,9 +6,9 @@ import static com.maidweapon.port.fox.challenge.BlackFoxShadowPattern.*;
 record BlackFoxSkyBeat(float open, float press, float inkWake) {
     static BlackFoxSkyBeat at(BlackFoxShadowPattern pattern,float age,boolean unbound) {
         if (pattern==UNBOUND) {
-            return new BlackFoxSkyBeat(mix(.21f,1,smooth(10,55,age)),
-                    (float)(.29*smooth(9,23,age)*(1-smooth(30,55,age))),
-                    (float)(.63*smooth(15,36,age)));
+            return new BlackFoxSkyBeat(mix(.21f,1,smooth(36,55,age)),
+                    (float)(.52*smooth(11,25,age)*(1-smooth(29,36,age))),
+                    (float)(.91*smooth(34,43,age)*(1-smooth(46,59,age))));
         }
         if (pattern==MAW) {
             float current=age-MAW.impact;
