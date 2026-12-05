@@ -23,8 +23,10 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 ## Void ritual increment
 The 1.21.1 experimental entry is now the [Void Ritual](BLACK_FOX_VOID_RITUAL.md),
 not regular sleep: offer a player-supplied Black Fox, prime it with a Ghast Tear
-and approach after opting in. The HUD matte fully occludes the original world
-before the fissure appears. The owner is the only blade recipient; guests get
+and approach after opting in. This creates only a reversible world-view matte
+until the party walks through a fixed, depth-tested slit in the original shrine.
+At its edge a local shader displaces the actual scene. No movement, charge or
+match admission is performed merely by approaching the blade. The owner is the only blade recipient; guests get
 a return route and the witness advancement. Earlier sleep sessions below are
 historical evidence, not instructions to start the new ritual.
 

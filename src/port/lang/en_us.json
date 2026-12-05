@@ -45,7 +45,7 @@
   "maid_weapon.message.interior.recover_unavailable": "No eligible interior death drop is available for recovery.",
   "maid_weapon.message.interior.recover_drop_unseen": "The original drop is not visible. Returned safely; no replacement was issued.",
   "maid_weapon.fox.ritual.offered": "Black Fox offered. Use a Ghast Tear on the stand to awaken it.",
-  "maid_weapon.fox.ritual.armed": "The blade is awake. Step back, then approach together. /foxchallenge invite <player>",
+  "maid_weapon.fox.ritual.armed": "The blade is awake. The approaching shade is harmless. Cross the rift to enter. /foxchallenge invite <player>",
   "maid_weapon.fox.ritual.withdrawn": "You took back the offered original.",
   "maid_weapon.fox.ritual.inventory": "Leave an inventory slot free to recover the original.",
   "maid_weapon.fox.ritual.joined": "You joined the Black Fox trial. Gather by the awakened blade.",
@@ -58,5 +58,6 @@
   "maid_weapon.fox.ritual.blocked": "The trial could not safely open. Check your stand and footing.",
   "advancements.maid_weapon.black_fox_witness.title": "Witness to the Rift",
   "advancements.maid_weapon.black_fox_witness.description": "Help your party defeat the Black Fox.",
-  "maid_weapon.fox.ritual.declined": "You declined the Black Fox invitation."
+  "maid_weapon.fox.ritual.declined": "You declined the Black Fox invitation.",
+  "maid_weapon.fox.ritual.crossed": "You crossed the rift. Wait for your party, or step back to withdraw."
 }

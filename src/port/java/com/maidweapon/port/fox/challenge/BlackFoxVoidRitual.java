@@ -59,17 +59,18 @@ final class BlackFoxVoidRitual {
     private static final class Lobby {
         final UUID owner, stand;
         final BlockPos anchor;
+        final BlackFoxWorldRift rift;
         final ResourceKey<Level> dimension;
         final long expires;
         final Set<UUID> invited = new LinkedHashSet<>(), party = new LinkedHashSet<>();
         final Map<UUID, Integer> previews = new HashMap<>();
-        boolean steppedBack;
+        final Map<UUID, Vec3> previous = new HashMap<>();
+        final Set<UUID> crossed = new LinkedHashSet<>();
         long starts = -1;
-        Lobby(ServerPlayer owner, ItemFrame stand, long now) {
+        Lobby(ServerPlayer owner, ItemFrame stand, BlackFoxWorldRift rift, long now) {
             this.owner = owner.getUUID(); this.stand = stand.getUUID(); this.anchor = stand.getPos().immutable();
             this.dimension = stand.level().dimension(); this.expires = now + ARM_LIFE;
-            this.steppedBack = !inside(owner.distanceToSqr(stand), INNER);
-            party.add(this.owner);
+            this.rift=rift; party.add(this.owner);
         }
     }
 
@@ -125,7 +126,9 @@ final class BlackFoxVoidRitual {
                 } else if (enabled() && hand.is(Items.GHAST_TEAR) && lobby == null
                         && s.lobbies.size() < MAX_LOBBIES && seated(s, player.getUUID()) == null
                         && escrow.canBeginRitual(player, stand)) {
-                    lobby = new Lobby(player, stand, server.overworld().getGameTime());
+                    var rift=BlackFoxWorldRift.locate(player,stand);
+                    if (rift==null) { tell(player,"blocked"); return; }
+                    lobby = new Lobby(player, stand, rift, server.overworld().getGameTime());
                     s.lobbies.put(stand.getUUID(), lobby);
                     sound(player.serverLevel(), stand.blockPosition(), SoundEvents.RESPAWN_ANCHOR_CHARGE, .5f, .62f);
                     tell(player, "armed");
@@ -188,7 +191,7 @@ final class BlackFoxVoidRitual {
                 if (l.owner.equals(player.getUUID()) || l.starts >= 0) remove(server, s, l, true);
                 else {
                     l.party.remove(player.getUUID()); l.invited.remove(player.getUUID());
-                    l.previews.remove(player.getUUID()); send(player, CLEAR, 0);
+                    l.previews.remove(player.getUUID()); l.previous.remove(player.getUUID()); l.crossed.remove(player.getUUID()); send(player, CLEAR, 0);
                 }
                 tell(player, "canceled"); return 1;
             })));
@@ -214,15 +217,26 @@ final class BlackFoxVoidRitual {
         for (var id : l.party) {
             var p = server.getPlayerList().getPlayer(id);
             double distance = p != null && p.level() == level && survival(p) ? p.distanceToSqr(stand) : Double.POSITIVE_INFINITY;
-            if (id.equals(l.owner) && !inside(distance, INNER)) l.steppedBack = true;
-            if (!inside(distance, INNER) || p == null || !BlackFoxChallengeTravel.safe(p, level, p.getX(), p.getY(), p.getZ())) ready = false;
+            if (!inside(distance, OUTER)) {
+                l.previous.remove(id);
+                l.crossed.remove(id);
+            } else {
+                var before = l.previous.put(id, p.position());
+                if (before != null && l.rift.crossed(before,p.position())) {
+                    if (l.crossed.add(id)) tell(p,"crossed");
+                }
+                if (!l.rift.staysBeyond(p.position())) l.crossed.remove(id);
+            }
+            if (!l.crossed.contains(id) || p == null
+                    || !BlackFoxChallengeTravel.safe(p, level, p.getX(), p.getY(), p.getZ())) ready = false;
             if (p != null && l.starts < 0 && now % 4 == 0) {
-                int edge = inside(distance, OUTER) ? Math.clamp((int)((OUTER - Math.sqrt(distance)) * 5), 0, 20) : 0;
-                var prev = l.previews.put(id, edge);
-                if (edge > 0 || prev != null && prev > 0) send(p, edge == 0 ? CLEAR : PREVIEW, edge);
+                int edge = inside(distance, OUTER) ? coverage(Math.sqrt(distance)) : 0;
+                var prev=l.previews.put(id,edge);
+                if (edge > 0) preview(p,edge,l.rift);
+                else if (prev != null && prev > 0) send(p,CLEAR,0);
             }
         }
-        if (l.starts < 0 && ready && l.steppedBack) {
+        if (l.starts < 0 && ready) {
             l.starts = now;
             for (var id : l.party) {
                 var p = server.getPlayerList().getPlayer(id);
@@ -232,7 +246,18 @@ final class BlackFoxVoidRitual {
                 }
             }
         } else if (l.starts >= 0) {
-            if (!ready) { remove(server, s, l, true); tell(owner, "canceled"); }
+            if (!ready) {
+                l.starts=-1;
+                for (var id:l.party) {
+                    var p=server.getPlayerList().getPlayer(id);
+                    if (p!=null) {
+                        int edge=p.level()==level&&survival(p)?coverage(Math.sqrt(p.distanceToSqr(stand))):0;
+                        if (edge>0) preview(p,edge,l.rift);
+                        else send(p,CLEAR,0);
+                    }
+                }
+                tell(owner, "canceled");
+            }
             else if (now - l.starts == CUT) for (var id : l.party) {
                 var p = server.getPlayerList().getPlayer(id);
                 if (p != null) p.playNotifySound(SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, .75f, .57f);
@@ -379,7 +404,7 @@ final class BlackFoxVoidRitual {
         var l = seated(s, p.getUUID());
         if (l != null) {
             if (l.owner.equals(p.getUUID()) || l.starts >= 0) remove(server, s, l, true);
-            else { l.party.remove(p.getUUID()); l.previews.remove(p.getUUID()); l.invited.remove(p.getUUID()); }
+            else { l.party.remove(p.getUUID()); l.previews.remove(p.getUUID()); l.invited.remove(p.getUUID()); l.previous.remove(p.getUUID()); l.crossed.remove(p.getUUID()); }
         }
         s.activeGuests.remove(p.getUUID());
         s.checkedRoutes.remove(p.getUUID());

@@ -32,7 +32,21 @@ public final class BlackFoxVoidOverlay {
         var mc=Minecraft.getInstance();
         if (mc.player==null) return;
         var receipt=receipt(mc.player);
-        if (receipt==null || receipt.view().phase()==CLEAR) return;
+        if (receipt==null) return;
+        if (receipt.view().phase()==PREVIEW || receipt.view().phase()==CLEAR) {
+            if (BlackFoxRiftRefraction.applied()) return;
+            float amount=BlackFoxRiftRefraction.amount();
+            if (amount<.008f) return;
+            matte(gui,amount);
+            var at=BlackFoxRiftRefraction.fallbackCenter;
+            if (at!=null && Math.abs(at.x)<1.2 && Math.abs(at.y)<1.2) {
+                int x=(int)((at.x*.5+.5)*gui.guiWidth()), y=(int)((.5-at.y*.5)*gui.guiHeight());
+                int half=Math.max(5,gui.guiHeight()/12);
+                gui.fill(x-1,y-half,x+2,y+half,0xFFBD3159);
+                gui.fill(x,y-half,x+1,y+half,0xFFE8A3BA);
+            }
+            return;
+        }
         float age=(System.nanoTime()-receipt.received())/50_000_000f;
         int phase=receipt.view().phase();
         if (phase==PREVIEW && age>18 || phase==SWALLOW && age>TRANSFER+70 || phase==ARRIVE && age>REVEAL) return;
@@ -40,15 +54,10 @@ public final class BlackFoxVoidOverlay {
         var pose=gui.pose();
         pose.pushPose(); pose.translate(0,0,500);
         try {
-            if (phase==PREVIEW) {
-                matte(gui,receipt.view().edge()*.007f);
-            } else if (phase==SWALLOW) {
-                matte(gui,ink(age));
-                if (age>=CUT) fissure(gui, Math.clamp((age-CUT+1)/7f,0f,1f), 1f);
-            } else {
+            if (phase==SWALLOW) matte(gui,.88f + .12f*ink(age));
+            else {
                 float open=Math.clamp(age/REVEAL,0f,1f);
                 matte(gui,1-ink(open*SWALLOW_TICKS));
-                fissure(gui,1f,1-open);
             }
         } finally { pose.popPose(); }
     }
@@ -84,23 +93,6 @@ public final class BlackFoxVoidOverlay {
             f[y][x]=(float)Math.clamp(edge+rag*(1.04-edge),.002,.997);
         }
         return f;
-    }
-
-    private static void fissure(GuiGraphics g, float spread, float alpha) {
-        if (spread<=0 || alpha<=0) return;
-        int w=g.guiWidth(),h=g.guiHeight(),half=(int)(w*.25f*spread);
-        int step=Math.max(1,w/180), cy=h/2;
-        for (int x=-half;x<half;x+=step) {
-            double u=(double)x/Math.max(half,1);
-            float taper=(float)Math.pow(Math.max(0,1-u*u),1.1);
-            int y=cy+(int)(u*h*.013+Math.sin(u*6.8)*h*.005);
-            int glow=(int)(taper*Math.max(1,h*.019));
-            int core=(int)(taper*Math.max(1,h*.004));
-            int left=w/2+x, right=Math.min(w/2+half,left+step);
-            g.fill(left,y-glow-1,right,y+glow+2,(int)(65*alpha*taper)<<24|0x75112D);
-            g.fill(left,y-core-1,right,y+core+1,(int)(195*alpha*taper)<<24|0xC32246);
-            g.fill(left,y,right,y+1,(int)(245*alpha*taper)<<24|0xFAD5DE);
-        }
     }
 
     private BlackFoxVoidOverlay() {}

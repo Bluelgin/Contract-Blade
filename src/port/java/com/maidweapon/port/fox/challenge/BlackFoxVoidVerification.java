@@ -45,6 +45,12 @@ final class BlackFoxVoidVerification {
                         }))))));
     }
 
+    private static void placeAt(ServerPlayer p, BlackFoxWorldRift rift, double side, double lane) {
+        var at=rift.base().add(rift.normal().scale(side)).add(rift.across().scale(lane));
+        float yaw = rift.front().getOpposite().toYRot();
+        BlackFoxChallengeTravel.move(p,p.getServer().overworld(),at.x,at.y,at.z,yaw,0);
+    }
+
     private static boolean rightClick(ServerPlayer p, BladeStandEntity stand) {
         return NeoForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(p, InteractionHand.MAIN_HAND, stand)).isCanceled();
     }
@@ -61,14 +67,20 @@ final class BlackFoxVoidVerification {
                 var a=BladeStandEntity.createInstanceFromPos(level,ANCHOR,Direction.NORTH,item);
                 var w=BladeStandEntity.createInstanceFromPos(level,white,Direction.NORTH,item);
                 w.addTag(NativeShrineOffering.STAND_TAG);
-                for(int dx=-6;dx<=6;dx++) for(int dz=-6;dz<=6;dz++)
+                for(int dx=-12;dx<=12;dx++) for(int dz=-12;dz<=12;dz++)
                     level.setBlockAndUpdate(ANCHOR.offset(dx,-1,dz),Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
                 level.setBlockAndUpdate(white.below(),Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
                 require(level.addFreshEntity(w) && level.addFreshEntity(a),"two shrine anchors");
                 NativeShrineRitualSites.observe(w);
-                BlackFoxChallengeTravel.move(host,level,16.5,101,19.8,180,0);
-                BlackFoxChallengeTravel.move(guest,level,13.4,101,16.5,-90,0);
-                BlackFoxChallengeTravel.move(outsider,level,18.4,101,16.5,90,0);
+                var rift=BlackFoxWorldRift.locate(host,a);
+                require(rift!=null,"authored floor has an open gate plane");
+                // High-contrast columns behind the rift make actual refraction distinguishable from a glow sprite.
+                for (int dx:new int[]{-2,2}) for(int y=0;y<5;y++)
+                    level.setBlockAndUpdate(ANCHOR.offset(dx,y,-1),
+                            (y%2==0?Blocks.POLISHED_DEEPSLATE:Blocks.CHISELED_QUARTZ_BLOCK).defaultBlockState());
+                placeAt(host,rift,1.75,0);
+                placeAt(guest,rift,1.75,.48);
+                placeAt(outsider,rift,1.1,-.4);
                 var blade=NativeSlashBladeSupport.newBlack(host.registryAccess());
                 blade.set(DataComponents.CUSTOM_NAME,Component.literal(NAME));
                 host.setItemInHand(InteractionHand.MAIN_HAND,blade);
@@ -82,23 +94,29 @@ final class BlackFoxVoidVerification {
             } else {
                 var stand=level.getEntitiesOfClass(BladeStandEntity.class,new AABB(ANCHOR).inflate(2),
                         frame->frame.getPos().equals(ANCHOR)).getFirst();
+                var rift=BlackFoxWorldRift.locate(host,stand);
+                require(rift!=null,"expected rift geometry");
                 switch(step) {
-                    case "canceled" -> {
-                        require(host.serverLevel()==level && guest.serverLevel()==level
-                                && !escrow.pending(host.getUUID()) && !stand.getItem().isEmpty()
-                                && host.getMainHandItem().is(Items.GHAST_TEAR) && host.getMainHandItem().getCount()==2,
-                                "leaving inner range preserves the original and both tears");
-                        BlackFoxChallengeTravel.move(host,level,16.5,101,19.8,180,0);
-                        BlackFoxChallengeTravel.move(guest,level,13.4,101,16.5,-90,0);
-                        require(rightClick(host,stand),"rearm same offering");
-                    }
                     case "join" -> {
                         require(rightClick(outsider,stand) && rightClick(guest,stand),"ordinary offered stand interaction");
-                        // An uninvited client walks across the trigger first; it cannot start the session.
-                        require(!escrow.pending(host.getUUID()),"irrelevant proximity cannot arm admission");
-                        BlackFoxChallengeTravel.move(host,level,16.5,101,18.2,180,0);
-                        BlackFoxChallengeTravel.move(guest,level,15.1,101,17.7,-65,0);
+                        require(!escrow.pending(host.getUUID()),"proximity cannot reserve a sword");
+                        placeAt(host,rift,.42,-.38);
+                        placeAt(guest,rift,.42,.38);
                     }
+                    case "look" -> {
+                        require(host.serverLevel()==level && guest.serverLevel()==level
+                                && !escrow.pending(host.getUUID()) && !stand.getItem().isEmpty()
+                                && host.getMainHandItem().getCount()==2,
+                                "standing in the void never sends or charges the party");
+                    }
+                    case "back" -> placeAt(host,rift,7.8,0);
+                    case "view" -> placeAt(host,rift,1.45,0);
+                    case "front" -> placeAt(host,rift,.42,-.38);
+                    case "cross_owner" -> placeAt(host,rift,-.42,-.38);
+                    case "cross_guest" -> placeAt(guest,rift,-.42,.38);
+                    case "waiting" -> require(host.serverLevel()==level && guest.serverLevel()==level
+                            && !escrow.pending(host.getUUID()) && host.getMainHandItem().getCount()==2,
+                            "first crossing waits for partner");
                     case "fight" -> {
                         var boss=BlackFoxEncounters.get(host);
                         require(boss!=null && BlackFoxEncounters.member(boss,guest)
