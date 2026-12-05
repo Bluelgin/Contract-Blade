@@ -38,6 +38,23 @@ def nativeFoxSources = tasks.register('generateNativeFoxSources', Sync) {
         into(nativeFoxPackage.replace('.', '/'))
         filter { line -> line == 'package com.maidweapon.forge.system.fox;' ? "package ${nativeFoxPackage};" : line }
     }
+    from('src/main/java/com/maidweapon/forge/system/fox') {
+        include('BlackFoxSwordCoreTargeting.java')
+        into(nativeFoxPackage.replace('.', '/'))
+        filter { line ->
+            line == 'package com.maidweapon.forge.system.fox;'
+                    ? "package ${nativeFoxPackage}; import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;" : line
+        }
+    }
+    from('src/main/java/com/maidweapon/forge/system/fox') {
+        include('BlackFoxSwordCoreGrowth.java')
+        into('com/maidweapon/port/ability/progression')
+        filter { line ->
+            if (line == 'package com.maidweapon.forge.system.fox;') return 'package com.maidweapon.port.ability.progression;'
+            if (line == 'import com.maidweapon.forge.api.ability.*;') return ''
+            return line
+        }
+    }
     from('src/main/java/com/maidweapon/forge/system/resonance') {
         include('ResonancePaymentWindow.java')
         into('com/maidweapon/port/resonance')

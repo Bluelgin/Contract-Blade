@@ -4,7 +4,7 @@
 
 ## NeoForge
 
-建立全新实例：Minecraft 1.21.1、Java 21、NeoForge 21.1.228、Touhou Little Maid `1.5.3-neoforge+mc1.21.1`，将 `contract-blade-1.21.1-DEV-INCOMPLETE-0.0.0-port-dev.jar` 放入 mods。普通契约已有正式缔结台与 GUI；黑狐/赤月/万华完整技能和内部空间尚未实现；通用装备投影已接入，完整可选武器适配仍缺。
+建立全新实例：Minecraft 1.21.1、Java 21、NeoForge 21.1.228、Touhou Little Maid `1.5.3-neoforge+mc1.21.1`，将 `contract-blade-1.21.1-DEV-INCOMPLETE-0.0.0-port-dev.jar` 放入 mods。普通契约有缔结台与 GUI；万华、内部空间和黑狐都有可执行版本。黑狐仍需实验开关，赤月和部分联动未移植，不等于可发布。实时验收状态以 [1.21.1 发布门槛](RELEASE_GATE_1_21_1.md) 为准。
 
 源码验证：
 

@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 @Pseudo
-@Mixin(targets="mods.flammpfeil.slashblade.entity.EntitySlashEffect",remap=false)
+@Mixin(targets={"mods.flammpfeil.slashblade.entity.EntitySlashEffect","mods.flammpfeil.slashblade.entity.EntityDrive"},remap=false)
 public abstract class BlackNativeProjectileTraceMixin{
     @WrapMethod(method="tick")
     private void contractBlade$trace(Operation<Void> original){

@@ -15,7 +15,7 @@ The older parity table is a historical audit; weigh newer proof by exact SHA.
 | White Fox and Manka | Shrine acquisition, native TLM status, White Fox migration/SE and Manka's four forms have native fixtures. Recheck client play, all activation paths, audiovisual feedback and persistence. |
 | Interior | Real native dimension, plot generation and resident save/restore exist. Verify real player travel, capacity/invalid carriers and safe exit after death or disconnect. |
 | Black Fox trial and settlement | Real seal/terminal core; victory, unchanged losses, arena ownership, original stand and durable unique binding tested through restarts on 3c9dae7. Root remains gated. |
-| Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. Real connected-client play, outstanding mastery reactions and attack variants, are still required; original Sword Core shell/orbits have been restored and observed in the integrated client. |
+| Black Fox Sword Core | Native charge/deploy, basic phantom barrage and original B1–B7 Combo B are implemented behind the experimental gate. The Forge priority and growth profiles now drive scoped mastery reactions; native Drive, vertical Drive and WaveEdge emitted and damaged a real hostile in dedicated fixtures. The original Sword Core shell/orbits were seen in the integrated client. Still verify all mastery reactions and variants in player-driven combat, not just fixtures. |
 | Black Fox handoff | Trial-only stand-to-inventory handoff uses the same journal on dedicated servers and the integrated world host. Integrated recovery requires both login save sources. LAN guests and default access remain gated; the scripted fight does not satisfy manual playthrough acceptance. |
 | Black Fox visuals and end-to-end | Original SlashBlade OBJ seal/final core and minor cuts replace the temporary block markers. Seal and final core were observed in a connected software-rendered client. Original Boss model, motion/Combo B/iaido animation set and blade/sheath locators replace the temporary humanoid. The original player Sword Core shape and orbits also display on a software-rendered client. Remaining custom skill effects are still open. A connected integrated client exercised sleep/entry/return/claim on both dependency profiles below. On the pinned profile, physical use/release and post-victory save/rejoin also passed using a packaged development JAR. The fight is still accelerated by a fixture; manual combat on the final JAR remains open. |
 | Version and migration packaging | Keep DEV-INCOMPLETE until the in-scope gates pass. Publish supported dependency versions and limits. Never advertise automatic Forge 1.20.1 world conversion without verified, backed-up migration on a real old save. |
@@ -65,3 +65,17 @@ reopening the same world, `NATIVE_BLACK_HOST_RITUAL_RELOAD_PASS` verified one
 matching blade, the same native SA and the paid balance, with no live
 formation carried across saves. The verification commands only exist under
 the isolated host fixture flag; they do not enable ordinary world access.
+
+### Sword Core mastery regression
+
+The NeoForge adapter builds the original Forge growth profile and priority logic
+from source instead of maintaining a second table. The server tracks expiring
+marks, bounded chains and retaliatory targeting inside one formation. Dead or
+ineligible targets, a removed original blade and stale projectiles cannot
+continue the formation. Drive, vertical Drive and WaveEdge use the actual
+SlashBlade callbacks; WaveEdge spends two projectile slots and shares the
+existing upkeep window. The growth verification marker
+`NATIVE_BLACK_SWORD_GROWTH_PASS` requires all three variants, both drives from
+the WaveEdge call, a real Drive hit on the selected hostile and cleanup. It
+runs after the victory-receipt restart and Lv5 Combo B check; it does not
+claim a manual high-mastery playthrough.

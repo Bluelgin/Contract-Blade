@@ -17,6 +17,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import mods.flammpfeil.slashblade.entity.EntityDrive;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 import static com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.require;
 
@@ -47,6 +49,20 @@ final class NativeBlackSwordArtVerification {
         return SpiritCosts.scaledPoints(NativeRules.resonance().maximum(), action.basisPoints);
     }
     private static final Map<MinecraftServer, Trial> TRIALS = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, GrowthTrial> GROWTH = new IdentityHashMap<>();
+    private static final class GrowthTrial {
+        final ServerPlayer owner;
+        final Husk target;
+        final ItemStack blade;
+        final long expires;
+        final net.minecraft.world.phys.Vec3 position;
+        final java.util.Set<Float> rotations = new java.util.HashSet<>();
+        boolean nativeDriveHit, wavePair;
+        GrowthTrial(Trial earlier) {
+            owner=earlier.owner; target=earlier.target; blade=earlier.blade;
+            expires=owner.level().getGameTime()+110; position=target.position();
+        }
+    }
     private static final ResourceLocation NONE = ResourceLocation.parse("slashblade:none");
 
     static void start(ServerPlayer owner, ServerPlayer foreign, ItemStack original, BlockPos anchor) {
@@ -91,7 +107,11 @@ final class NativeBlackSwordArtVerification {
 
     static void tick(ServerTickEvent.Post event) {
         var trial = TRIALS.get(event.getServer());
-        if (trial == null) return;
+        if (trial == null) {
+            var growth = GROWTH.get(event.getServer());
+            if (growth != null) verifyGrowth(event.getServer(), growth);
+            return;
+        }
         var p = trial.owner;
         if (trial.switched) {
             // Keep the selection fixture stationary; native attacks can apply displacement independently of knockback.
@@ -177,11 +197,11 @@ final class NativeBlackSwordArtVerification {
             NativeBlackFoxSwordArt.tick(p);
             require(!NativeBlackFoxSwordArt.active(p) && NativeBlackFoxSwordArt.shots(p)==0,
                     "loss of original blade clears active formation");
-            trial.target.discard();
             if (trial.bystander!=null) trial.bystander.discard();
             TRIALS.remove(server);
             LogUtils.getLogger().info("NATIVE_BLACK_PLAYER_COMBO_PASS: Lv5 native B1-B7, scoped real damage, 30 souls once per switch, no extra resonance, hunter cleanup");
             LogUtils.getLogger().info("NATIVE_BLACK_SWORD_ART_PASS: native charge, real souls/resonance, hostile projectile hit, foreign denial, cleanup");
+            startGrowth(server,trial);
         } else if (p.level().getGameTime()>=trial.comboExpires) {
             trial.target.discard();
             if (trial.bystander!=null) trial.bystander.discard();
@@ -189,6 +209,62 @@ final class NativeBlackSwordArtVerification {
             TRIALS.remove(server);
             LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: Combo B stages {}, target health before={}, now={}",
                     trial.stages, trial.comboHealth, trial.target.getHealth());
+        }
+    }
+
+    private static void startGrowth(MinecraftServer server, Trial trial) {
+        var p=trial.owner;
+        var mastery=com.maidweapon.port.mastery.NativeMasteryData.get(server);
+        for(int i=0;i<28 && mastery.read(p.getUUID()).level()<10;i++)
+            mastery.credit(p.getUUID(),5,i%2==0?"minecraft:ender_dragon":"minecraft:wither");
+        require(mastery.read(p.getUUID()).level()==10,"disposable growth fixture reached real Lv10");
+        // The replay check moved the fake owner to the stand after the anchored Lv1 cast.
+        // A Lv10 Core instead follows the owner, so place them back at the elevated target fixture.
+        var at = trial.targetPos.add(0,0,-5);
+        p.moveTo(at.x, at.y, at.z,0,0);
+        p.setItemInHand(InteractionHand.MAIN_HAND,trial.blade);
+        NativeResonanceService.recoverStored(server,p.getUUID(),trial.blade,NativeRules.resonance().maximum());
+        var state=BladeStateAccess.of(trial.blade).orElseThrow();
+        state.setProudSoulCount(100);
+        state.setComboSeq(NONE);
+        require(NativeBlackFoxSwordArt.DEPLOY.equals(state.doChargeAction(p,60)) && NativeBlackFoxSwordArt.active(p),
+                "Lv10 deploy through native charge");
+        GROWTH.put(server,new GrowthTrial(trial));
+    }
+
+    static void landed(LivingDamageEvent.Post event) {
+        if (!(event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level)
+                || event.getNewDamage()<=0) return;
+        var trial=GROWTH.get(level.getServer());
+        if (trial==null || trial.target!=event.getEntity()) return;
+        var source=NativeBlackCombatScope.currentProjectile();
+        if (source==null) source=event.getSource().getDirectEntity();
+        if (source instanceof EntityDrive drive
+                && NativeBlackFoxSwordArt.liveShots(trial.owner).contains(drive)) trial.nativeDriveHit=true;
+    }
+
+    private static void verifyGrowth(MinecraftServer server,GrowthTrial trial) {
+        trial.target.setPos(trial.position);
+        trial.target.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        NativeBlackFoxSwordArt.tick(trial.owner); // fake player does not receive PlayerTickEvent
+        int waves=0;
+        for (var shot:NativeBlackFoxSwordArt.liveShots(trial.owner)) {
+            if (!(shot instanceof EntityDrive drive)) continue;
+            trial.rotations.add(drive.getRotationRoll());
+            if (drive.getRotationRoll()==90f && drive.tickCount<=1) waves++;
+        }
+        trial.wavePair |= waves==2;
+        if (trial.rotations.containsAll(java.util.Set.of(0f,-90f,90f)) && trial.wavePair && trial.nativeDriveHit) {
+            trial.target.discard();
+            NativeBlackFoxSwordArt.clear(trial.owner);
+            require(NativeBlackFoxSwordArt.liveShots(trial.owner).isEmpty(),"all native variants retired with formation");
+            GROWTH.remove(server);
+            LogUtils.getLogger().info("NATIVE_BLACK_SWORD_GROWTH_PASS: native horizontal, vertical and both WaveEdge drives; real scoped Drive hit and cleanup");
+        } else if (trial.owner.level().getGameTime()>=trial.expires) {
+            trial.target.discard();
+            NativeBlackFoxSwordArt.clear(trial.owner);
+            GROWTH.remove(server);
+            LogUtils.getLogger().error("NATIVE_SHRINE_FAIL: growth roll variants={}, WaveEdge pair={}, native Drive hit={}",trial.rotations,trial.wavePair,trial.nativeDriveHit);
         }
     }
 

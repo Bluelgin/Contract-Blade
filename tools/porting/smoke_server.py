@@ -217,6 +217,7 @@ if CRASH:
         if stage == "victory-receipt-durable":
             markers.add("NATIVE_BLACK_SWORD_ART_PASS")
             markers.add("NATIVE_BLACK_PLAYER_COMBO_PASS")
+            markers.add("NATIVE_BLACK_SWORD_GROWTH_PASS")
         if stage in ("unknown-marker", "returned-marker-rollback"):
             markers.add("NATIVE_BLACK_ESCROW_QUARANTINE_PASS " + stage)
         boot_and_verify("contractportverifyshrinerestart", markers)
