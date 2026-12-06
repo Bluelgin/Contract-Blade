@@ -1,7 +1,8 @@
 package com.maidweapon.port.network;
 
 import com.maidweapon.port.ContractBladeMod;
-import com.maidweapon.port.domain.resonance.ResonanceRules;
+import com.maidweapon.port.config.NativeRules;
+import com.maidweapon.port.oath.NativeOathService;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.maidweapon.port.storage.NativeChannelService;
 import io.netty.buffer.ByteBuf;
@@ -44,14 +45,37 @@ public final class PortStatusNetwork {
         });
         @Override public Type<Status> type(){return TYPE;}
     }
+    /** Display only; the server still owns session transitions and resonance spending. */
+    public record OathVisual(boolean burning, int current, int maximum) implements CustomPacketPayload {
+        public static final Type<OathVisual> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ContractBladeMod.ID,"oath_visual"));
+        public static final StreamCodec<ByteBuf,OathVisual> CODEC = StreamCodec.of((b,v)->{
+            b.writeBoolean(v.burning); b.writeInt(v.current); b.writeInt(v.maximum);
+        },b->new OathVisual(b.readBoolean(),b.readInt(),b.readInt()));
+        public OathVisual {
+            if (maximum < 1 || maximum > 1_000_000 || current < 0 || current > maximum || (burning && current == 0))
+                throw new IllegalArgumentException("Invalid oath display");
+        }
+        @Override public Type<OathVisual> type(){return TYPE;}
+    }
+    public record OathView(OathVisual visual, long receivedTick) {
+        static final int ASH_TICKS = 30;
+        public float ash(long now, float partial) {
+            return visual.burning() ? 0 : Math.clamp(1 - (now - receivedTick + partial) / ASH_TICKS, 0f, 1f);
+        }
+    }
     private record Cached(Status status,long receivedNanos){}
+    private static final Map<Player,OathView> OATH_CACHE = new WeakHashMap<>();
     private static final Map<ServerPlayer,Long> LAST_REQUEST=new WeakHashMap<>();
     private static final Map<Player,Cached> CLIENT_CACHE=new WeakHashMap<>();
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar=event.registrar("3");
+        var registrar=event.registrar("4");
         registrar.playToServer(Request.TYPE,Request.CODEC,PortStatusNetwork::request);
         registrar.playToServer(OathToggle.TYPE,OathToggle.CODEC,PortStatusNetwork::oath);
         registrar.playToClient(Status.TYPE,Status.CODEC,PortStatusNetwork::receive);
+        registrar.playToClient(OathVisual.TYPE,OathVisual.CODEC,(visual,context)->{
+            var p=context.player();
+            if(p.level().isClientSide) OATH_CACHE.put(p,new OathView(visual,p.level().getGameTime()));
+        });
     }
     private static final Map<ServerPlayer,Long> LAST_OATH=new WeakHashMap<>();
     private static void oath(OathToggle ignored,IPayloadContext context){
@@ -67,14 +91,35 @@ public final class PortStatusNetwork {
         Long last=LAST_REQUEST.get(player);
         if(last!=null&&now>=last&&now-last<10)return;
         LAST_REQUEST.put(player,now);
-        var stack=player.getMainHandItem();var owner=player.getUUID();
+        var status=heldStatus(player,player.getMainHandItem());
+        if(!status.authorized()) status=heldStatus(player,player.getOffhandItem());
+        context.reply(NativeDanmakuNetwork.status(player));
+        context.reply(status);
+        int burning=NativeOathService.visualBalance(player);
+        if(burning>0) context.reply(new OathVisual(true,burning,NativeRules.resonance().maximum()));
+    }
+    private static Status heldStatus(ServerPlayer player,net.minecraft.world.item.ItemStack stack) {
+        var server=player.getServer();var owner=player.getUUID();
+        var ref=NativeChannelService.displayReference(stack);
+        int maximum=NativeRules.resonance().maximum();
+        if(ref==null||!owner.equals(ref.owner())) return new Status(false,false,0,maximum,null);
         int current=NativeResonanceService.currentStored(server,owner,stack);
         var live=current<0?NativeChannelService.selectedLive(server,owner,stack):null;
-        if(live!=null)current=NativeResonanceService.currentLive(server,owner,live);
-        var ref=NativeChannelService.displayReference(stack);
-        boolean ok=current>=0&&ref!=null;
-        context.reply(NativeDanmakuNetwork.status(player));
-        context.reply(new Status(ok,ok&&live!=null,ok?current:0,com.maidweapon.port.config.NativeRules.resonance().maximum(),ok?ref.ticket():null));
+        if(live!=null) current=NativeResonanceService.currentLive(server,owner,live);
+        return current<0 ? new Status(false,false,0,maximum,null)
+            : new Status(true,live!=null,current,maximum,ref.ticket());
+    }
+    public static void publishOath(ServerPlayer player,boolean burning,int current) {
+        if(player.connection==null||player instanceof net.neoforged.neoforge.common.util.FakePlayer||current<0) return;
+        int maximum=NativeRules.resonance().maximum();
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+            new OathVisual(burning,Math.min(current,maximum),maximum));
+    }
+    public static OathView oathView(Player player) {
+        var view=OATH_CACHE.get(player);
+        if(view==null) return null;
+        long age=player.level().getGameTime()-view.receivedTick();
+        return age>=0 && age<OathView.ASH_TICKS ? view : null;
     }
     private static void receive(Status status,IPayloadContext context) {
         Player player=context.player();

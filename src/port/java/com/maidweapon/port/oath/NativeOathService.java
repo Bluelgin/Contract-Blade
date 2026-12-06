@@ -4,7 +4,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidweapon.port.domain.oath.OathRules;
 import com.maidweapon.port.domain.resonance.ResonanceRules;
 import com.maidweapon.port.domain.resonance.ResonanceRules.Payment;
-import com.maidweapon.port.init.ProbeItems;
+import com.maidweapon.port.network.PortStatusNetwork;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.maidweapon.port.storage.ContractReference;
 import com.maidweapon.port.storage.NativeChannelService;
@@ -61,6 +61,16 @@ public final class NativeOathService {
     public static boolean active(ServerPlayer p){
         var s=ACTIVE.get(p);return s!=null&&valid(p,s);
     }
+    /** Presentation snapshot only; never grants gameplay permissions. */
+    public static int visualBalance(ServerPlayer p){
+        var s=ACTIVE.get(p);
+        if(s==null||p.getServer()==null||s.maid().level()!=p.level())return -1;
+        return NativeResonanceService.currentLive(p.getServer(),p.getUUID(),s.maid());
+    }
+    private static void publishVisual(ServerPlayer p,boolean burning,int current){
+        try { PortStatusNetwork.publishOath(p,burning,current); }
+        catch(RuntimeException ignored){ /* Presentation cannot interrupt the contract. */ }
+    }
     /** Trusted input: resolve actual held stack; never accept owner or cost from packet. */
     public static boolean toggle(ServerPlayer p){
         if(p.getServer()==null||!p.getServer().isSameThread()||!p.isAlive()||p.isSpectator())return false;
@@ -93,6 +103,7 @@ public final class NativeOathService {
             ref=NativeChannelService.displayReference(held);
             if(ref==null||live.level()!=p.level()||!ring(live)||NativeResonanceService.currentLive(server,p.getUUID(),live)<=0)return false;
             ACTIVE.put(p,new Session(ref,live));
+            publishVisual(p,true,visualBalance(p));
             p.displayClientMessage(Component.translatable("maid_weapon.native.oath.started"),true);return true;
         }catch(Exception rejected){return false;}
     }
@@ -113,6 +124,8 @@ public final class NativeOathService {
     }
     public static void end(ServerPlayer p,boolean exhausted){
         var s=ACTIVE.remove(p);if(s==null||p.getServer()==null)return;
+        int visualBalance=NativeResonanceService.currentLive(p.getServer(),p.getUUID(),s.maid());
+        publishVisual(p,false,Math.max(0,visualBalance));
         try{
             if(exhausted&&p.isAlive())NativeOathData.get(p.getServer()).exhaust(p.getUUID(),s.ref().maid());
             var stack=carrier(p,s);
