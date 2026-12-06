@@ -58,7 +58,7 @@ final class BlackFoxPlayerCheckpoint {
         if (!Files.isRegularFile(file) || Files.size(file) > MAX_BYTES)
             throw new IOException("No verifiable bounded player checkpoint file");
         try (var channel = FileChannel.open(file, StandardOpenOption.WRITE)) { channel.force(true); }
-        DurableNbtFile.forceDirectory(file.getParent());
+        DurableNbtFile.confirmDirectory(file.getParent());
         return NbtIo.readCompressed(file, NbtAccounter.create(MAX_BYTES));
     }
 }

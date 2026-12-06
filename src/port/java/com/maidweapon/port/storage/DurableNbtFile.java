@@ -8,10 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 
-/** Shared transaction write: force file data, atomically replace, then force directory entries. */
+/** Force file data, then use the filesystem's supported rename/checkpoint boundary. */
 public final class DurableNbtFile {
     private DurableNbtFile() { }
 
@@ -34,16 +35,31 @@ public final class DurableNbtFile {
                 out.force(true);
             }
             beforeReplace.run();
-            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            if (windowsDefault(file)) WindowsDurableMove.replace(temp, file);
+            else Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             afterReplace.run();
-            forceDirectory(directory);
-            forceDirectory(directory.getParent());
+            confirmDirectory(directory);
+            confirmDirectory(directory.getParent());
         } finally {
             Files.deleteIfExists(temp);
         }
     }
 
-    public static void forceDirectory(Path directory) throws IOException {
+    private static boolean windowsDefault(Path path) {
+        return com.sun.jna.Platform.isWindows() && path.getFileSystem() == java.nio.file.FileSystems.getDefault();
+    }
+
+    /**
+     * Used after forcing the actual vanilla checkpoint file or completing our
+     * write-through rename. On Windows the Java API cannot fsync directories:
+     * validate the path, not a pretend fsync. File forcing, rename errors and
+     * caller read-back checks remain mandatory. This does not promise power-loss
+     * atomicity across files, particularly for directories created during a save.
+     */
+    public static void confirmDirectory(Path directory) throws IOException {
+        if (!Files.readAttributes(directory, BasicFileAttributes.class).isDirectory())
+            throw new java.nio.file.NotDirectoryException(directory.toString());
+        if (windowsDefault(directory)) return;
         try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
             channel.force(true);
         }

@@ -49,7 +49,7 @@ final class BlackFoxStandCheckpoint {
             throw new IOException("Unexpected position in the saved stand entity chunk");
         }
         for (Path parent = directory; parent.startsWith(root); parent = parent.getParent()) {
-            DurableNbtFile.forceDirectory(parent);
+            DurableNbtFile.confirmDirectory(parent);
         }
         int matches = 0;
         for (Tag entry : chunk.getList("Entities", Tag.TAG_COMPOUND)) {

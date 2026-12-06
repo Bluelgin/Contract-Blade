@@ -23,3 +23,27 @@ Verify ordinary and fox carriers, dormant channels, optional SlashBlade
 components, TLM equipment and models, old SavedData, cancelled spawn, repeated
 import/restart, corruption and unloaded dimensions. Until that has been tested
 on real Forge saves, do not open a world you want to keep with this port.
+
+## Windows native transaction boundary
+
+Directory-channel force is not a portable Java operation. Contract Blade now
+forces the temporary journal file, then uses Win32 Unicode `MoveFileExW` with
+`REPLACE_EXISTING | WRITE_THROUGH` on the Windows default filesystem, without
+the copy/delete fallback. Other platforms still require NIO atomic rename and
+directory force. Real failures still reject the transaction; there is no
+generic `AccessDeniedException` catch-and-continue.
+
+For existing vanilla region/player/SavedData checkpoints, Windows keeps the
+real file force and exact NBT read-back, and validates the directory path
+instead of a POSIX directory-channel force. This is process-exit recovery,
+not a claim that multiple files or newly created directories survive arbitrary
+power loss atomically. The Windows implementation uses Minecraft's existing
+JNA dependency; no DLL or dependency is bundled by Contract Blade.
+
+First-time direct capture and native slab import now write the intent before
+publishing a ledger entry or consuming the source. A failed first direct
+capture also removes the unpublished attachment it staged. An ambiguous,
+already-written record stays guarded; this fix does not automatically repair
+or replace anything in an affected save. Use a fresh world for initial QA.
+
+Win32 API reference: [MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw).

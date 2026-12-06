@@ -135,4 +135,19 @@ class NativeContractStoreTest {
             UUID.randomUUID(), new CompoundTag()));
         assertEquals(NativeContractStore.Phase.LIVE, store.inspect(maid).phase());
     }
+    @Test void journalFailureCannotPublishFirstCaptureOrOverwriteExistingLiveAuthority() throws Exception {
+        var store = new NativeContractStore();
+        var op = UUID.randomUUID();
+        NativeContractStore.CaptureIntent denied = ref -> { throw new java.io.IOException("journal denied"); };
+        assertThrows(java.io.IOException.class, () -> store.beginNewCapture(maid, owner, binding, op, snapshot(), denied));
+        assertNull(store.inspect(maid));
+        store.registerLive(maid, owner, binding);
+        var old = store.inspect(maid);
+        assertThrows(java.io.IOException.class, () -> store.beginCapture(maid, owner, binding, op, snapshot(), denied));
+        assertEquals(old, store.inspect(maid));
+        var ref = store.beginCapture(maid, owner, binding, op, snapshot(), next -> assertEquals(old, store.inspect(maid)));
+        assertEquals(NativeContractStore.Phase.CAPTURING, store.inspect(maid).phase());
+        store.completeCapture(ref, op);
+        assertEquals(NativeContractStore.Phase.STORED, store.inspect(maid).phase());
+    }
 }

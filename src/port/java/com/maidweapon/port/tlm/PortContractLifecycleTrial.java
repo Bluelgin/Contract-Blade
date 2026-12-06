@@ -26,6 +26,7 @@ public final class PortContractLifecycleTrial {
                                   String ownerName, ItemStack carrier) {
         if (level == null || live == null || owner == null || !level.getServer().isSameThread()) return false;
         ContractReference ref = null;
+        UUID stagedBinding = null;
         NativeContractStore store = null;
         UUID op = UUID.randomUUID();
         ContractChannels priorChannels = carrier == null ? null : carrier.get(PortDataTypes.CONTRACT_CHANNELS.get());
@@ -47,7 +48,7 @@ public final class PortContractLifecycleTrial {
             if (v == null) {
                 if (live.hasData(PortDataTypes.MAID_BINDING)) return false;
                 binding = UUID.randomUUID();
-                store.registerLive(maid, owner, binding);
+                stagedBinding = binding;
                 live.setData(PortDataTypes.MAID_BINDING, binding);
             } else {
                 if (v.phase() != NativeContractStore.Phase.LIVE || !owner.equals(v.owner())
@@ -64,10 +65,14 @@ public final class PortContractLifecycleTrial {
                     || !validCarrier(carrier)
                     || carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())
                     || ContractStackDataAccess.hasOwnedData(carrier)
+                    || !live.hasData(PortDataTypes.MAID_BINDING)
+                    || !binding.equals(live.getData(PortDataTypes.MAID_BINDING))
                     || !Objects.equals(priorChannels,carrier.get(PortDataTypes.CONTRACT_CHANNELS.get()))
                     || (priorChannels!=null && NativeChannelService.recall(level.getServer(),owner,carrier,maid)==null)) return false;
-            ref = store.beginCapture(maid, owner, binding, op, snapshot);
-            journal.writeIntent(ref, op, NativeTransferJournal.Kind.CAPTURE, snapshot);
+            NativeContractStore.CaptureIntent write = next -> journal.writeIntent(next, op,
+                    NativeTransferJournal.Kind.CAPTURE, snapshot);
+            ref = v == null ? store.beginNewCapture(maid, owner, binding, op, snapshot, write)
+                    : store.beginCapture(maid, owner, binding, op, snapshot, write);
             if (priorChannels == null) carrier.set(PortDataTypes.CONTRACT_REFERENCE.get(), ref);
             else {
                 writtenChannels=priorChannels.replaceSelected(ref);
@@ -92,6 +97,13 @@ public final class PortContractLifecycleTrial {
                 }
             }
             return false;
+        } finally {
+            // No ledger was published: undo only the attachment this attempt added.
+            if (ref == null && stagedBinding != null && !live.isRemoved()
+                    && live.hasData(PortDataTypes.MAID_BINDING)
+                    && stagedBinding.equals(live.getData(PortDataTypes.MAID_BINDING))) {
+                live.removeData(PortDataTypes.MAID_BINDING);
+            }
         }
     }
 

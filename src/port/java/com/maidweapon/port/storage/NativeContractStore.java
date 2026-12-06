@@ -170,8 +170,8 @@ public final class NativeContractStore extends SavedData {
         try (var channel = java.nio.channels.FileChannel.open(file, java.nio.file.StandardOpenOption.WRITE)) {
             channel.force(true);
         }
-        DurableNbtFile.forceDirectory(directory);
-        DurableNbtFile.forceDirectory(directory.getParent());
+        DurableNbtFile.confirmDirectory(directory);
+        DurableNbtFile.confirmDirectory(directory.getParent());
         var disk = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.create(128L * 1024 * 1024));
         if (!load(disk.getCompound("data"), server.registryAccess())
                 .matchesIntrinsicCapture(ref, grant, origin, null, snapshot, Phase.STORED)) {
@@ -186,16 +186,25 @@ public final class NativeContractStore extends SavedData {
         e.putString("phase", Phase.LIVE.name());
         put(maid, e);
     }
-    /** First import of a native TLM soul slab. No fictitious LIVE entity is registered. */
-    public ContractReference beginSlabImport(UUID maid,UUID owner,UUID binding,UUID operation,CompoundTag snapshot) throws IOException {
+    @FunctionalInterface
+    public interface CaptureIntent {
+        void write(ContractReference ref) throws IOException;
+    }
+
+    /** First capture/import publishes no authority until the journal write succeeds. */
+    public ContractReference beginNewCapture(UUID maid, UUID owner, UUID binding, UUID operation,
+                                              CompoundTag snapshot, CaptureIntent intent) throws IOException {
         if(inspect(maid)!=null)throw new IllegalStateException("Maid already registered");
         VerifiedTlmSnapshot.requireIdentity(snapshot,owner,maid);
         ContractNbtBoundsGuard.validate(snapshot);
         var ticket=UUID.randomUUID();var e=new CompoundTag();
         e.putUUID("owner",owner);e.putUUID("binding",binding);e.putUUID("ticket",ticket);
         e.putUUID("operation",operation);e.putString("phase",Phase.CAPTURING.name());
-        e.put("snapshot",snapshot.copy());put(maid,e);
-        return new ContractReference(maid,owner,binding,ticket);
+        e.put("snapshot",snapshot.copy());
+        var ref = new ContractReference(maid,owner,binding,ticket);
+        intent.write(ref);
+        put(maid,e);
+        return ref;
     }
     /** Move a sealed ordinary contract to another carrier, invalidating every old copy. */
     public ContractReference beginCarrierTransfer(ContractReference ref,UUID operation) throws IOException {
@@ -252,6 +261,10 @@ public final class NativeContractStore extends SavedData {
     }
     public ContractReference beginCapture(UUID maid, UUID owner, UUID binding, UUID operation,
                                           CompoundTag snapshot) throws IOException {
+        return beginCapture(maid,owner,binding,operation,snapshot,ref -> {});
+    }
+    public ContractReference beginCapture(UUID maid, UUID owner, UUID binding, UUID operation,
+                                          CompoundTag snapshot, CaptureIntent intent) throws IOException {
         require(maid, owner, binding, Phase.LIVE);
         VerifiedTlmSnapshot.requireIdentity(snapshot, owner, maid);
         ContractNbtBoundsGuard.validate(snapshot);
@@ -261,8 +274,10 @@ public final class NativeContractStore extends SavedData {
         next.putUUID("ticket", ticket);
         next.putUUID("operation", Objects.requireNonNull(operation));
         next.putString("phase", Phase.CAPTURING.name());
+        var ref = new ContractReference(maid, owner, binding, ticket);
+        intent.write(ref);
         put(maid, next);
-        return new ContractReference(maid, owner, binding, ticket);
+        return ref;
     }
     public CompoundTag readStored(ContractReference ref) throws IOException {
         require(ref, Phase.STORED);

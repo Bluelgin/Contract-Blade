@@ -42,8 +42,10 @@ public final class NativeSoulSlabService {
             var snapshot=VerifiedTlmSnapshot.captureCandidate(candidate);
             // Journal first, then consume the server-observed slab and publish a reference.
             // Any interrupted pending import is quarantined; never fabricate success/retry.
-            var ref=known==null?store.beginSlabImport(maid,player.getUUID(),binding,op,snapshot):store.beginCapture(maid,player.getUUID(),binding,op,snapshot);
-            NativeTransferJournal.get(server).writeIntent(ref,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+            NativeContractStore.CaptureIntent write = ref -> NativeTransferJournal.get(server)
+                    .writeIntent(ref,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+            var ref=known==null?store.beginNewCapture(maid,player.getUUID(),binding,op,snapshot,write)
+                :store.beginCapture(maid,player.getUUID(),binding,op,snapshot,write);
             slab.shrink(1);weapon.set(PortDataTypes.CONTRACT_REFERENCE.get(),ref);store.completeCapture(ref,op);
             return true;
         }catch(Exception rejected){com.mojang.logging.LogUtils.getLogger().warn("Native soul slab import rejected; unresolved intents remain quarantined",rejected);return false;}

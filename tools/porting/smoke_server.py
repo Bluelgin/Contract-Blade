@@ -93,7 +93,8 @@ def rcon_command(command):
 def boot_and_verify(command, markers, *, crash_stage=None):
     output = queue.Queue()
     print(f"Launching isolated NeoForge + TLM: {command}", flush=True)
-    args = ["./gradlew", "--no-daemon", "runServer", f"-PnativeServerDirectory={WORLD.relative_to(ROOT)}"]
+    wrapper = ["cmd.exe", "/d", "/c", "gradlew.bat"] if os.name == "nt" else ["./gradlew"]
+    args = [*wrapper, "--no-daemon", "runServer", f"-PnativeServerDirectory={WORLD.relative_to(ROOT)}"]
     if os.environ.get("CONTRACT_PORT_TACZ_API_JAR"):
         args += ["-PnativeTaczApiJar=" + os.environ["CONTRACT_PORT_TACZ_API_JAR"]]
     if os.environ.get("CONTRACT_PORT_OFFLINE") == "1":
@@ -106,7 +107,7 @@ def boot_and_verify(command, markers, *, crash_stage=None):
         args += [f"-PnativeEscrowCrash={crash_stage}"]
     proc = subprocess.Popen(args, cwd=ROOT,
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, bufsize=1, start_new_session=True)
+        text=True, encoding="utf-8", errors="replace", bufsize=1, start_new_session=os.name != "nt")
 
     def reader():
         for line in proc.stdout:
@@ -192,11 +193,19 @@ def boot_and_verify(command, markers, *, crash_stage=None):
     finally:
         if not success and proc.poll() is None:
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                if os.name == "nt":
+                    # Kill only this disposable wrapper and its Java children.
+                    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                else:
+                    os.killpg(proc.pid, signal.SIGTERM)
                 proc.wait(timeout=12)
             except (ProcessLookupError, subprocess.TimeoutExpired):
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    if os.name == "nt":
+                        proc.kill()
+                    else:
+                        os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
 
