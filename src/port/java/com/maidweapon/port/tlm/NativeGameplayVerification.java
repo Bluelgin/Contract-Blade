@@ -119,6 +119,11 @@ final class NativeGameplayVerification {
   check(NativeResonanceService.currentStored(level.getServer(),p.getUUID(),finalWeapon)==875,"native slab round trip reset pool");
   NativeConfigurationVerification.run(p,finalWeapon);
   com.maidweapon.port.danmaku.NativeMankaVerification.run(p,finalWeapon);
+  p.setItemInHand(InteractionHand.MAIN_HAND,finalWeapon);
+  check(com.maidweapon.port.companion.NativeCompanionService.manifestRequested(p,finalWeapon),"prepare lethal recall");
+  var injured=NativeChannelService.selectedLive(level.getServer(),p.getUUID(),finalWeapon);
+  check(injured!=null,"prepare real injured maid");
+  com.maidweapon.port.companion.NativeLethalRecallVerification.run(p,injured,finalWeapon);
   com.maidweapon.port.interior.NativeInteriorVerification.run(p,finalWeapon);
   menu.removed(p);check(menu.slots.subList(0,4).stream().noneMatch(s->s.hasItem()),"closing menu did not clear/return contents");
   p.getInventory().clearContent();

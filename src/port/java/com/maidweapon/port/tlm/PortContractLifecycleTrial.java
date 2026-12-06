@@ -113,6 +113,7 @@ public final class PortContractLifecycleTrial {
             ContractChannels channels = carrier.get(PortDataTypes.CONTRACT_CHANNELS.get());
             ref = NativeChannelService.selected(level.getServer(),owner,carrier);
             if (ref == null || !owner.equals(ref.owner())
+                    || com.maidweapon.port.companion.NativeLethalRecall.resting(level.getServer(), ref.maid())
                     || ContractStackDataAccess.hasOwnedData(carrier)) return null;
             var blockPosition=BlockPos.containing(destination);
             if (!level.getWorldBorder().isWithinBounds(blockPosition) || !level.hasChunkAt(blockPosition)) return null;

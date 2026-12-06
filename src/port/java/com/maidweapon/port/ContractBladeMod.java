@@ -83,6 +83,7 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.projection.NativeProjectionService::stop);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.fox.NativeWhiteFoxService::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.fox.NativeWhiteFoxService::beforeDamage);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.companion.NativeLethalRecall::beforeDamage);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.fox.NativeWhiteFoxService::afterDamage);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.fox.NativeWhiteFoxService::logout);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.fox.NativeWhiteFoxService::death);
