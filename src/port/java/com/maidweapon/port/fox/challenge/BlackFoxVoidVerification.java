@@ -137,17 +137,17 @@ final class BlackFoxVoidVerification {
                                 && stand.getItem().isEmpty() && escrow.pending(host.getUUID())
                                 && host.getMainHandItem().is(Items.GHAST_TEAR)
                                 && host.getMainHandItem().getCount()==1,"real co-op admission and one tear");
-                        boss.combat().fight().start(BlackFoxFight.Skill.STAGGER);
-                        require(boss.body().hurt(guest.damageSources().playerAttack(guest),2000)
-                                && boss.combat().fight().skill()==BlackFoxFight.Skill.DOOM,"guest damage changes the shared boss");
+                        require(boss instanceof BlackFoxBossEntity,"native Shadow boss");
+                        var fox=(BlackFoxBossEntity)boss;
+                        NativeBlackVictoryVerification.advanceToVoid(fox,guest);
                         var arena=host.serverLevel();
-                        var core=arena.getEntitiesOfClass(BlackFoxCoreEntity.class,new AABB(boss.body().blockPosition()).inflate(30),
-                                c->!c.isSeal()).getFirst();
                         BlackFoxChallengeTravel.move(outsider,arena,host.getX(),host.getY(),host.getZ(),0,0);
-                        require(!core.hurt(outsider.damageSources().playerAttack(outsider),2000),"same-cell outsider cannot damage core");
+                        require(!fox.hurt(outsider.damageSources().playerAttack(outsider),2000),"same-cell outsider cannot damage the final form");
                         BlackFoxChallengeTravel.move(outsider,level,18.4,101,16.5,90,0);
-                        require(core.hurt(guest.damageSources().playerAttack(guest),2000)
-                                && BlackFoxEncounters.defeated(boss),"guest wins for the host's original; no sword issued to the guest");
+                        fox.invulnerableTime=0;
+                        require(fox.hurt(guest.damageSources().playerAttack(guest),2000)
+                                && BlackFoxEncounters.defeated(fox) && fox.shadowPattern()==BlackFoxShadowPattern.RELEASE
+                                && fox.isAlive(),"guest wins for the host's original and rescues the black fox");
                     }
                     case "claim" -> {
                         require(host.serverLevel()==level && guest.serverLevel()==level

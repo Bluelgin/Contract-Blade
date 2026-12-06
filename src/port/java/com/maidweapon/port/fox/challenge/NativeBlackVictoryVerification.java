@@ -25,11 +25,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-/** Tests the native final core, escrow and real process recovery. The recognized blade stays on the stand. */
+/** Tests the native Void Fox finale, escrow and real process recovery. The recognized blade stays on the stand. */
 final class NativeBlackVictoryVerification {
     static final Set<String> CLAIM_STAGES = Set.of("claim-replace", "claim-intent-durable", "claim-stand-mutated",
             "claim-stand-durable", "claim-player-mutated", "claim-player-durable", "claim-receipt-durable", "claim-receipt-write-failure");
@@ -73,30 +71,32 @@ final class NativeBlackVictoryVerification {
         require(BlackFoxBossCompat.spawnTrial(reconnect, origin) == null, "duplicate encounter for the same reservation");
         var operation = NativeBlackFoxEscrow.marker(stand);
 
-        boss.combat().fight().start(BlackFoxFight.Skill.STAGGER);
-        require(boss.hurt(challenger.damageSources().playerAttack(challenger), 2000)
-                && boss.combat().fight().skill() == BlackFoxFight.Skill.DOOM, "real lethal hit enters final stand");
-        var bounds = new AABB(Vec3.atLowerCornerOf(origin.offset(-24, 0, -24)),
-                Vec3.atLowerCornerOf(origin.offset(25, 24, 25)));
-        var cores = arena.getEntitiesOfClass(BlackFoxCoreEntity.class, bounds, core -> !core.isSeal() && !core.isRemoved());
-        require(cores.size() == 1, "unique final core");
-        var core = cores.getFirst();
-        require(!core.hurt(foreign.damageSources().playerAttack(foreign), 2000)
-                && !escrow.confirmVictory(server, foreign.getUUID(), operation, boss.getUUID(), core.getUUID())
-                && !escrow.confirmVictory(server, ownerId, operation, UUID.randomUUID(), core.getUUID()),
+        var guest = new FakePlayer(arena, new com.mojang.authlib.GameProfile(UUID.fromString("03e3aec2-3383-4f99-b7ae-0fb5bc4dbd80"), "VoidCrashGuest"));
+        guest.moveTo(challenger.getX() - 1, challenger.getY(), challenger.getZ(), 0, 0);
+        BlackFoxEncounters.addGuests(boss, java.util.List.of(guest));
+        require(BlackFoxEncounters.member(boss, guest), "admitted guest is in the real encounter");
+        advanceToVoid(boss, guest);
+        var hit = guest.damageSources().playerAttack(guest);
+        var finalTarget = boss.getUUID();
+        require(!boss.hurt(foreign.damageSources().playerAttack(foreign), 2000)
+                && !escrow.confirmVictory(server, foreign.getUUID(), operation, boss.getUUID(), finalTarget)
+                && !escrow.confirmVictory(server, ownerId, operation, UUID.randomUUID(), finalTarget),
                 "wrong owner and encounter cannot settle");
         expected.putUUID("victory_operation", operation);
         expected.putUUID("encounter", boss.getUUID());
-        expected.putUUID("core", core.getUUID());
+        // The receipt's historical field name also holds the final-form actor ID.
+        expected.putUUID("core", finalTarget);
         expected.put("white_carrier", owner.getMainHandItem().save(owner.registryAccess()));
         NativeBlackEscrowCrashVerification.saveFixture(fixture, expected);
-        var hit = challenger.damageSources().playerAttack(challenger);
-        require(core.hurt(hit, 2000) && BlackFoxEncounters.defeated(boss), "the live final core commits victory");
-        core.die(hit);
-        require(!escrow.confirmVictory(server, ownerId, operation, boss.getUUID(), UUID.randomUUID())
-                && escrow.confirmVictory(server, ownerId, operation, boss.getUUID(), core.getUUID())
+        boss.invulnerableTime = 0;
+        require(boss.hurt(hit, 2000) && BlackFoxEncounters.defeated(boss)
+                && boss.shadowPattern() == BlackFoxShadowPattern.RELEASE && boss.isAlive(),
+                "real final-form damage commits victory and rescues the living fox");
+        require(!boss.hurt(hit, 2000)
+                && !escrow.confirmVictory(server, ownerId, operation, boss.getUUID(), UUID.randomUUID())
+                && escrow.confirmVictory(server, ownerId, operation, boss.getUUID(), finalTarget)
                 && !escrow.retry(server, foreign.getUUID()), "same-tick replay cannot replace a committed victory");
-        LogUtils.getLogger().info("NATIVE_BLACK_VICTORY_CORE_PASS: real core, unchanged loss, re-entry, same-tick and foreign rejection");
+        LogUtils.getLogger().info("NATIVE_BLACK_VOID_VICTORY_PASS: final form, unchanged loss, re-entry, replay and foreign rejection");
         BlackFoxEncounters.stop(challenger);
         escrow.settle(server, ownerId);
         if (CLAIM_STAGES.contains(expected.getString("crash_stage"))) {
@@ -121,6 +121,22 @@ final class NativeBlackVictoryVerification {
             }
             throw new IllegalStateException("Claim crash fixture returned without halting");
         }
+    }
+
+    /** Accelerates the cinematics only in fixtures; final strike remains real damage. */
+    static void advanceToVoid(BlackFoxBossEntity boss, ServerPlayer attacker) {
+        var hit = attacker.damageSources().playerAttack(attacker);
+        boss.setHealth(boss.getMaxHealth() * .49f);
+        boss.shadowFight().tick(BlackFoxEncounters.player(boss));
+        require(boss.shadowPattern() == BlackFoxShadowPattern.UNBOUND && boss.shadowUnbound(),
+                "stage one opens the domain without victory");
+        boss.shadowFight().phase(BlackFoxShadowPattern.IDLE);
+        require(boss.hurt(hit, 2000) && boss.shadowPattern() == BlackFoxShadowPattern.DEVOUR
+                && boss.shadowVoid() && !boss.voidCombat() && !BlackFoxEncounters.defeated(boss),
+                "stage two opens the swallow cinematic without victory");
+        require(!boss.hurt(hit, 2000) && !boss.shadowFight().advanceDevour(BlackFoxVoidBeat.END - 1)
+                && boss.shadowFight().advanceDevour(BlackFoxVoidBeat.END) && boss.voidCombat(),
+                "only the fully manifested Void Fox can be defeated");
     }
 
     static int recover(ServerLevel level, BladeStandEntity stand, ServerPlayer owner, ServerPlayer stranger,

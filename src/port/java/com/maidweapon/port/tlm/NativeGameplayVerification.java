@@ -121,7 +121,16 @@ final class NativeGameplayVerification {
   com.maidweapon.port.danmaku.NativeMankaVerification.run(p,finalWeapon);
   com.maidweapon.port.interior.NativeInteriorVerification.run(p,finalWeapon);
   menu.removed(p);check(menu.slots.subList(0,4).stream().noneMatch(s->s.hasItem()),"closing menu did not clear/return contents");
-  p.getInventory().clearContent();level.removeBlock(pos,false);
+  p.getInventory().clearContent();
+  var dropArea=new AABB(pos).inflate(2);
+  var itemClass=net.minecraft.world.entity.item.ItemEntity.class;
+  var beforeDrops=level.getEntitiesOfClass(itemClass,dropArea);
+  check(level.destroyBlock(pos,true,p),"placed altar did not break");
+  var drops=level.getEntitiesOfClass(itemClass,dropArea,item->!beforeDrops.contains(item));
+  check(drops.size()==1&&drops.getFirst().getItem().is(NativeContent.INJECTOR_ITEM.get())
+      &&drops.getFirst().getItem().getCount()==1,"breaking the altar must drop exactly one real altar item");
+  drops.getFirst().discard();
+  com.mojang.logging.LogUtils.getLogger().info("NATIVE_ALTAR_DROP_PASS: breaking the placed altar returned one actual item");
   com.mojang.logging.LogUtils.getLogger().info("NATIVE_FORMAL_ALTAR_PASS: native TLM slab, distance/replay denial, upgrade components, transfer/rebind, 19 diamonds, 47 XP, 875 resonance, formal companion deployment, native GUI pass-through and recall");
  }
  private static void check(boolean value,String message){if(!value)throw new IllegalStateException("Formal gameplay fixture: "+message);}
