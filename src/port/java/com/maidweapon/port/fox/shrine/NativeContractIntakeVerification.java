@@ -7,6 +7,7 @@ import com.maidweapon.port.companion.NativeCompanionService;
 import com.maidweapon.port.content.NativeContent;
 import com.maidweapon.port.fox.FoxModelPackBootstrap;
 import com.maidweapon.port.menu.NativeMaidInjectorMenu;
+import com.maidweapon.port.network.NativeContractTooltipNetwork;
 import com.maidweapon.port.storage.NativeChannelService;
 import com.maidweapon.port.tlm.NativeSoulSlabService;
 import com.mojang.logging.LogUtils;
@@ -77,6 +78,8 @@ final class NativeContractIntakeVerification {
         var menu=new NativeMaidInjectorMenu(71,owner.getInventory(),tableAt);
         var slash=original.copy();
         var nativeMaid=maid(owner,owner);var uuid=nativeMaid.getUUID();
+        nativeMaid.setCustomName(net.minecraft.network.chat.Component.literal("契约测试狐"));
+        nativeMaid.setFavorability(170);
         nativeMaid.getMaidInv().setStackInSlot(0,new ItemStack(Items.DIAMOND,4));
         var slab=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("touhou_little_maid:smart_slab_empty")));
         owner.setItemInHand(InteractionHand.MAIN_HAND,slab);
@@ -96,12 +99,24 @@ final class NativeContractIntakeVerification {
         require(bound.is(original.getItem())&&NativeSlashBladeSupport.kills(bound)==NativeSlashBladeSupport.kills(original),
                 "own blade identity and counters remain");
         var stale=bound.copy();
+        var ticket=NativeChannelService.displayReference(bound).ticket();
+        var sealedView=NativeContractTooltipNetwork.describe(owner,bound,ticket);
+        require(sealedView!=null&&!sealedView.away()&&sealedView.name().equals("契约测试狐")
+                &&sealedView.favorability()==170&&sealedView.level()>0&&sealedView.max()>0
+                &&NativeContractTooltipNetwork.describe(stranger,bound,ticket)==null,
+                "tooltip uses sealed server name, favorability, mastery and resonance without holding the blade");
         owner.setItemInHand(InteractionHand.MAIN_HAND,bound);
         require(NativeCompanionService.manifestRequested(owner,bound),"bound slashblade manifests through ordinary carrier");
         var live=NativeChannelService.selectedLive(world.getServer(),owner.getUUID(),bound);
         require(live!=null&&live.getUUID().equals(uuid)&&live.getMaidInv().getStackInSlot(0).getCount()==4,
                 "same maid and inventory after manifestation");
+        live.setCustomName(net.minecraft.network.chat.Component.literal("显现测试狐"));
+        var liveView=NativeContractTooltipNetwork.describe(owner,bound,ticket);
+        require(liveView!=null&&liveView.away()&&liveView.name().equals("显现测试狐"),"tooltip reads live name and state");
         require(NativeCompanionService.recallRequested(owner,bound,live),"bound slashblade can recall");
+        var newView=NativeContractTooltipNetwork.describe(owner,bound,NativeChannelService.displayReference(bound).ticket());
+        require(newView!=null&&!newView.away()&&newView.name().equals("显现测试狐")
+                &&NativeContractTooltipNetwork.describe(owner,stale,ticket)==null,"tooltip rejects stale ticket after recall");
         menu.getSlot(2).set(ItemStack.EMPTY);menu.getSlot(3).set(ItemStack.EMPTY);
         menu.getSlot(0).setByPlayer(bound);menu.getSlot(1).setByPlayer(empty);
         require(menu.isExtracting()&&menu.clickMenuButton(owner,0)

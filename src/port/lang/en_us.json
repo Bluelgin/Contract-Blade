@@ -86,5 +86,18 @@
   "maid_weapon.fox.shadow.wash": "Ink rolls away",
   "maid_weapon.fox.shadow.tail": "Tail shadow whips",
   "maid_weapon.fox.shadow.rush": "Shadow fox rushes",
-  "maid_weapon.fox.shadow.fold": "Two banks fold"
+  "maid_weapon.fox.shadow.fold": "Two banks fold",
+  "maid_weapon.native.tip.contract.waiting": "Syncing contract details…",
+  "maid_weapon.native.tip.contract.maid_away": "Maid",
+  "maid_weapon.native.tip.contract.identity": "Contract · %s · %s",
+  "maid_weapon.native.tip.contract.favorability": "Affection: %s/384 %s",
+  "maid_weapon.native.tip.contract.resonance": "Contract Resonance: %s/%s",
+  "maid_weapon.native.tip.contract.kills": "Kills: %s",
+  "maid_weapon.native.tip.contract.boss_kills": "Boss kills: Ender Dragon ×%s | Wither ×%s",
+  "maid_weapon.native.tip.contract.upgrade.tier": "Defeat an enemy of at least tier %s",
+  "maid_weapon.native.tip.contract.upgrade.dragon": "Defeat the Ender Dragon",
+  "maid_weapon.native.tip.contract.upgrade.wither": "Defeat the Wither",
+  "maid_weapon.native.tip.contract.upgrade.each_three": "Defeat the Ender Dragon and Wither 3 times each",
+  "maid_weapon.native.tip.contract.upgrade.combined": "Reach %s combined Ender Dragon/Wither kills",
+  "maid_weapon.native.tip.contract.upgrade.configured": "Defeat %s (%s/%s)"
 }

@@ -82,6 +82,14 @@ public final class NativeChannelService {
             if(!com.maidweapon.port.recovery.NativeLiveReconciliation.acknowledge(server,owner,stack)
                 ||recall(server,owner,stack,ref.maid())==null)return null;
         }
+        return findLive(server,owner,ref);
+    }
+
+    /** Read an already verified lease, without acknowledging incomplete transfers. */
+    public static com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid findLive(
+        MinecraftServer server,UUID owner,ContractReference ref) {
+        if(server==null||!server.isSameThread()||ref==null||!ref.owner().equals(owner)
+            ||!NativeContractStore.get(server).matchesLiveLease(ref))return null;
         com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid found=null;
         for(var level:server.getAllLevels()){
             var entity=level.getEntity(ref.maid());

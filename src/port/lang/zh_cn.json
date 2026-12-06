@@ -83,5 +83,18 @@
   "maid_weapon.fox.shadow.wash": "墨雾退涌",
   "maid_weapon.fox.shadow.tail": "尾影翻卷",
   "maid_weapon.fox.shadow.rush": "狐影疾奔",
-  "maid_weapon.fox.shadow.fold": "两翼重合"
+  "maid_weapon.fox.shadow.fold": "两翼重合",
+  "maid_weapon.native.tip.contract.waiting": "正在同步契约信息……",
+  "maid_weapon.native.tip.contract.maid_away": "女仆",
+  "maid_weapon.native.tip.contract.identity": "契约 · %s · %s",
+  "maid_weapon.native.tip.contract.favorability": "好感度：%s/384 %s",
+  "maid_weapon.native.tip.contract.resonance": "契约共鸣：%s/%s",
+  "maid_weapon.native.tip.contract.kills": "击杀数：%s",
+  "maid_weapon.native.tip.contract.boss_kills": "Boss 击杀：末影龙×%s | 凋灵×%s",
+  "maid_weapon.native.tip.contract.upgrade.tier": "击败至少 %s 阶的怪物",
+  "maid_weapon.native.tip.contract.upgrade.dragon": "击败末影龙",
+  "maid_weapon.native.tip.contract.upgrade.wither": "击败凋灵",
+  "maid_weapon.native.tip.contract.upgrade.each_three": "末影龙和凋灵各击败 3 次",
+  "maid_weapon.native.tip.contract.upgrade.combined": "累计击败末影龙和凋灵共 %s 次",
+  "maid_weapon.native.tip.contract.upgrade.configured": "击败 %s（%s/%s）"
 }

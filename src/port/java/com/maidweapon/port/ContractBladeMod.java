@@ -51,6 +51,7 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::register);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::stopped);
         bus.addListener(PortStatusNetwork::register);
+        bus.addListener(com.maidweapon.port.network.NativeContractTooltipNetwork::register);
         bus.addListener(com.maidweapon.port.network.BlackFoxRitualNetwork::register);
         bus.addListener(com.maidweapon.port.network.NativeDanmakuNetwork::register);
         com.maidweapon.port.api.danmaku.DanmakuRuntimeApi.install(new com.maidweapon.port.danmaku.DanmakuRuntimeRules());

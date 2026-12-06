@@ -8,7 +8,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Probe-only authority. Keeps old production data untouched until a migration is verified. */
+/** Server-authoritative 1.21.1 player mastery. Does not import legacy Forge world data. */
 public final class NativeMasteryData extends SavedData {
     private final CompoundTag players;
     private final CompoundTag unsupported;

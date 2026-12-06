@@ -308,6 +308,18 @@ public final class NativeContractStore extends SavedData {
         if(!snapshot.contains("MaidFavorability",Tag.TAG_INT))return -1;
         return Math.max(0,Math.min(384,snapshot.getInt("MaidFavorability")));
     }
+    /** Read only the bounded display name, not inventory or entity NBT. */
+    public String readStoredDisplayName(ContractReference ref,HolderLookup.Provider lookup) {
+        require(ref,Phase.STORED);
+        var snapshot=entry(ref.maid()).getCompound("snapshot");
+        if(!snapshot.contains("CustomName",Tag.TAG_STRING))return "";
+        String raw=snapshot.getString("CustomName");
+        if(raw.isEmpty()||raw.length()>2048)return "";
+        try{
+            var name=net.minecraft.network.chat.Component.Serializer.fromJson(raw,lookup);
+            return name==null?"":name.getString();
+        }catch(RuntimeException invalid){return "";}
+    }
     public void completeCapture(ContractReference ref, UUID op) {
         finish(ref, op, Phase.CAPTURING, Phase.STORED);
     }

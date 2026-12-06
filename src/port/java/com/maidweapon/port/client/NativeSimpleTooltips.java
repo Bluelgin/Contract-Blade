@@ -29,8 +29,10 @@ public final class NativeSimpleTooltips {
         if(com.maidweapon.port.item.NativeCarriers.formalWeapon(stack)&&NativeChannelService.displayReference(stack)!=null){
             var viewer=net.minecraft.client.Minecraft.getInstance().player;
             var ref=NativeChannelService.displayReference(stack);
+            NativeBoundTooltip.append(event.getToolTip(),viewer,ref);
             var status=viewer==null?null:com.maidweapon.port.network.PortStatusNetwork.cached(viewer);
-            if(status!=null&&status.authorized()&&ref.ticket().equals(status.ticket())&&viewer.getUUID().equals(ref.owner()))
+            if(status!=null&&status.authorized()&&ref.ticket().equals(status.ticket())
+                &&viewer.getUUID().equals(ref.owner()))
                 line(event.getToolTip(),status.manifested()?"maid_weapon.tooltip.recall_companion":"maid_weapon.tooltip.call_companion",ContractCompanionKeys.CALL.getTranslatedKeyMessage());
             var channels=stack.get(com.maidweapon.port.init.PortDataTypes.CONTRACT_CHANNELS.get());
             if(viewer!=null&&viewer.getUUID().equals(ref.owner())&&channels!=null
