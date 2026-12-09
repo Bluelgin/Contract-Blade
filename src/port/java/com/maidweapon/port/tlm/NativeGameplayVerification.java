@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** Opt-in disposable native fixture; never invoked during normal gameplay. */
 final class NativeGameplayVerification {
+ static final UUID MASTERY_OWNER=UUID.fromString("1588ff1d-cac3-42eb-baa8-5daa112384b3");
  static void run(ServerLevel level)throws Exception{
   // Standard FakePlayer is unconditionally invulnerable. This disposable subclass
   // uses the actual native hurt pipeline so health-loss regression is meaningful.
@@ -125,6 +126,7 @@ final class NativeGameplayVerification {
   check(injured!=null,"prepare real injured maid");
   com.maidweapon.port.companion.NativeLethalRecallVerification.run(p,injured,finalWeapon);
   com.maidweapon.port.interior.NativeInteriorVerification.run(p,finalWeapon);
+  verifyMastery(level,pos.above());
   menu.removed(p);check(menu.slots.subList(0,4).stream().noneMatch(s->s.hasItem()),"closing menu did not clear/return contents");
   p.getInventory().clearContent();
   var dropArea=new AABB(pos).inflate(2);
@@ -137,6 +139,75 @@ final class NativeGameplayVerification {
   drops.getFirst().discard();
   com.mojang.logging.LogUtils.getLogger().info("NATIVE_ALTAR_DROP_PASS: breaking the placed altar returned one actual item");
   com.mojang.logging.LogUtils.getLogger().info("NATIVE_FORMAL_ALTAR_PASS: native TLM slab, distance/replay denial, upgrade components, transfer/rebind, 19 diamonds, 47 XP, 875 resonance, formal companion deployment, native GUI pass-through and recall");
+ }
+ /** Exercises actual NeoForge damage/death subscriptions with a world-backed contract. */
+ private static void verifyMastery(ServerLevel level,net.minecraft.core.BlockPos pos)throws Exception{
+  var owner=new net.neoforged.neoforge.common.util.FakePlayer(level,new com.mojang.authlib.GameProfile(MASTERY_OWNER,"MasteryFixture"));
+  owner.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+1.5,0,0);
+  level.addNewPlayer(owner); // A real level index is needed for the maid to resolve her owner.
+  try{
+  var server=level.getServer();var resident=new EntityMaid(level);
+  resident.setOwnerUUID(owner.getUUID());resident.moveTo(pos,0,0);
+  check(level.addFreshEntity(resident),"maiden for mastery");
+  var carrier=new ItemStack(NativeContent.SWORD.get());
+  check(PortContractLifecycleTrial.capture(level,resident,owner.getUUID(),"MasteryFixture",carrier),"capture in mastery setup");
+  check(NativeChannelService.convertExternal(server,owner.getUUID(),carrier),"convert fixture carrier");
+  var mastery=com.maidweapon.port.mastery.NativeMasteryData.get(server);
+  check(mastery.read(owner.getUUID()).level()==1&&mastery.read(owner.getUUID()).totalKills()==0,"fresh mastery state");
+  owner.setItemInHand(InteractionHand.MAIN_HAND,carrier);
+  check(NativeChannelService.selected(server,owner.getUUID(),carrier)!=null,"stored mastery fixture");
+  var source=owner.damageSources().playerAttack(owner);
+  var first=killZombie(owner,source);
+  check(mastery.read(owner.getUUID()).level()==2&&mastery.read(owner.getUUID()).totalKills()==1,"stored blade kill did not advance Level 2");
+  net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(first,source));
+  check(mastery.read(owner.getUUID()).totalKills()==1,"duplicate death credited twice");
+  first.discard();
+  check(com.maidweapon.port.companion.NativeCompanionService.manifestRequested(owner,carrier),"work through normal manifestation for mastery");
+  var maid=NativeChannelService.selectedLive(server,owner.getUUID(),carrier);
+  check(maid!=null,"live mastery fixture");
+  killZombie(owner,source).discard();
+  var manifested=mastery.read(owner.getUUID());
+  check(manifested.totalKills()==2,"active contract blade kill did not count");
+  check(manifested.level()==2,"zombie bypassed Tier 2 requirement");
+  owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.TORCH));
+  killZombie(owner,source).discard();
+  check(mastery.read(owner.getUUID()).totalKills()==2,"unrelated torch kill credited mastery");
+  owner.getInventory().setItem(1,carrier);
+  check(maid.level().getPlayerByUUID(maid.getOwnerUUID())==owner,"native maid owner not in the level player index");
+  killZombie(owner,maid.damageSources().mobAttack(maid)).discard();
+  var completed=mastery.read(owner.getUUID());
+  check(completed.totalKills()==3&&completed.level()==2,"maid kill lost after switching to a torch");
+  owner.getInventory().setItem(1,ItemStack.EMPTY);
+  owner.setItemInHand(InteractionHand.MAIN_HAND,carrier);
+  check(com.maidweapon.port.companion.NativeCompanionService.recallRequested(owner,carrier,maid),"restore fixture to stored");
+  var dispatcher=server.getCommands().getDispatcher();
+  var sourceStack=owner.createCommandSourceStack().withSuppressedOutput();
+  check(dispatcher.execute("maidweapon mastery",sourceStack.withPermission(0))==1,"non-op could not view own mastery");
+  try{
+   dispatcher.execute("maidweapon level 10",sourceStack.withPermission(0));
+   throw new IllegalStateException("non-op level change command resolved");
+  }catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected){}
+  check(mastery.read(owner.getUUID()).equals(completed),"level command changed data as non-op");
+  check(dispatcher.execute("maidweapon level 10",sourceStack.withPermission(2))==1
+      &&mastery.read(owner.getUUID()).level()==10&&mastery.read(owner.getUUID()).totalKills()==3,"op level correction replaced progression");
+  check(dispatcher.execute("maidweapon level 2",sourceStack.withPermission(2))==1
+      &&mastery.read(owner.getUUID()).equals(completed),"op level correction could not restore baseline");
+  com.mojang.logging.LogUtils.getLogger().info("NATIVE_MASTERY_COMMAND_PASS: non-op read, no non-op write, op write preserves counters");
+  com.mojang.logging.LogUtils.getLogger().info("NATIVE_MASTERY_COMBAT_PASS: stored and manifested blade, maid kill after switching to torch, tier gate and duplicate/unbound rejection");
+  }finally{
+   owner.getInventory().clearContent();
+   level.removePlayerImmediately(owner,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+  }
+ }
+ private static net.minecraft.world.entity.monster.Zombie killZombie(
+     net.minecraft.server.level.ServerPlayer owner,net.minecraft.world.damagesource.DamageSource source){
+  var level=owner.serverLevel();
+  var zombie=new net.minecraft.world.entity.monster.Zombie(level);
+  zombie.moveTo(owner.blockPosition().offset(2,0,0),0,0);
+  zombie.setNoAi(true);
+  check(level.addFreshEntity(zombie),"mastery zombie spawn");
+  check(zombie.hurt(source,1000)&&zombie.isDeadOrDying(),"mastery zombie death");
+  return zombie;
  }
  private static void check(boolean value,String message){if(!value)throw new IllegalStateException("Formal gameplay fixture: "+message);}
 }

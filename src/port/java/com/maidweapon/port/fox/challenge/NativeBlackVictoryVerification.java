@@ -188,6 +188,9 @@ final class NativeBlackVictoryVerification {
                     "player pickup remains gated");
             owner.setItemInHand(InteractionHand.MAIN_HAND,
                     ItemStack.parse(level.registryAccess(), expected.getCompound("white_carrier")).orElseThrow());
+            com.maidweapon.port.fox.NativeFoxGrowthVerification.held(owner,stranger,owner.getMainHandItem(),true);
+            com.maidweapon.port.network.NativeFoxTooltipVerification.check(owner,stranger,owner.getMainHandItem(),
+                    com.maidweapon.port.network.ContractTooltipSnapshot.Kind.WHITE,true);
             require(NativeBlackFoxEscrow.whiteEligible(owner, owner.getMainHandItem()), "owner can otherwise attempt a new ritual");
             stand.setItem(original.copy());
             require(!escrow.canBegin(owner, stand.getPos(), stand) && !escrow.retry(server, ownerId),

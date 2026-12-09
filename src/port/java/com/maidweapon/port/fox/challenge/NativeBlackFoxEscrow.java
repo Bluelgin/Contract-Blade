@@ -74,6 +74,8 @@ public final class NativeBlackFoxEscrow {
 
     private final Path journal;
     private final Map<UUID, Ticket> records = new LinkedHashMap<>();
+    // Derived only from the validated journal; frequent equipped-weapon queries never scan player history.
+    private final Map<UUID,UUID> victoryOperations = new HashMap<>();
     // The fight is transient. Any committed reservation from a previous process is eligible for recovery.
     private final Set<UUID> active = new HashSet<>();
     private final Map<UUID, UUID> trialEncounters = new HashMap<>();
@@ -145,17 +147,18 @@ public final class NativeBlackFoxEscrow {
         if (home == null || black == null || !isHomeCarrier(blade)) return false;
         var escrow = get(server);
         if (escrow.invalid) return false;
-        for (Ticket ticket : escrow.records.values()) {
-            if (!ticket.returned || ticket.victory == null || !ticket.stand.equals(home) || !ticket.owner.equals(owner)) {
-                continue;
-            }
-            if (ticket.claim != null && !ticket.claim.delivered) return false;
-            var expected = BlackFoxVictoryCapture.reference(owner, home, ticket.operation);
-            var ref = black.reference();
-            return expected.maid().equals(ref.maid()) && expected.owner().equals(ref.owner())
-                    && expected.binding().equals(ref.binding());
-        }
-        return false;
+        var ticket=escrow.records.get(escrow.victoryOperations.get(owner));
+        if(ticket==null||!ticket.returned||!ticket.stand.equals(home)
+                ||ticket.claim!=null&&!ticket.claim.delivered)return false;
+        var expected=BlackFoxVictoryCapture.reference(owner,home,ticket.operation);
+        var ref=black.reference();
+        return expected.maid().equals(ref.maid())&&expected.owner().equals(ref.owner())
+                &&expected.binding().equals(ref.binding());
+    }
+
+    /** Victory belongs to the challenger, survives relogs/death and does not require claiming the sword. */
+    public boolean hasVictory(UUID owner) {
+        return owner != null && !invalid && victoryOperations.containsKey(owner);
     }
 
     private boolean alreadyWon(UUID owner, UUID stand) {
@@ -526,6 +529,7 @@ public final class NativeBlackFoxEscrow {
                     () -> NativeBlackEscrowCrashVerification.boundary(server, stage + "-replace"),
                     () -> NativeBlackEscrowCrashVerification.boundary(server, stage + "-renamed"));
             records.put(updated.operation, updated);
+            if(updated.victory!=null)victoryOperations.put(updated.owner,updated.operation);
             return true;
         } catch (IOException | RuntimeException failure) {
             invalid = true;
@@ -575,6 +579,7 @@ public final class NativeBlackFoxEscrow {
                     || !openAnchors.computeIfAbsent(ticket.dimension, key -> new HashSet<>()).add(ticket.anchor)))) {
                 throw new IllegalArgumentException("Conflicting Black Fox tickets");
             }
+            if(ticket.victory!=null)victoryOperations.put(ticket.owner,ticket.operation);
         }
     }
 

@@ -1,7 +1,6 @@
 package com.maidweapon.port.fox.shrine;
 
-import com.maidweapon.port.ability.progression.ContractAbilityProgressionService;
-import com.maidweapon.port.ability.progression.WhiteFoxBlessingGrowth;
+import com.maidweapon.port.fox.NativeFoxResidency;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,13 +28,14 @@ public final class NativePurifyingEdge {
             ||!(source.getEntity() instanceof ServerPlayer p)||source.getDirectEntity()!=p||!source.is(DamageTypes.PLAYER_ATTACK)
             ||p==target||!p.isAlive()||p.isSpectator()||p.level()!=target.level())return null;
         var stack=p.getMainHandItem();
+        // The shrine SE predates awakening: it must work in the fight that unlocks White Fox's blessing.
+        if(!NativeShrineOffering.originalHome(p,stack)
+            || NativeFoxResidency.authorized(p,stack,NativeShrineOffering.WHITE_ID)==null)return null;
         if(!NativeSlashBladeSupport.hasPurifyingEdge(stack)){
             // Upgrade already acquired native shrine blades, not arbitrary named blade copies.
-            if(!NativeShrineOffering.originalHome(p,stack)||ContractAbilityProgressionService.query(p,stack,WhiteFoxBlessingGrowth.ID).status()!=ContractAbilityProgressionService.Status.READY)return null;
             NativeSlashBladeSupport.ensurePurifyingEdge(stack);p.getInventory().setChanged();
         }
-        return NativeSlashBladeSupport.hasPurifyingEdge(stack)&&NativeSlashBladeSupport.strength(stack)>0
-            &&ContractAbilityProgressionService.query(p,stack,WhiteFoxBlessingGrowth.ID).status()==ContractAbilityProgressionService.Status.READY?p:null;
+        return NativeSlashBladeSupport.hasPurifyingEdge(stack)&&NativeSlashBladeSupport.strength(stack)>0?p:null;
     }
     static double strongest(ServerPlayer p){
         long now=p.getServer().overworld().getGameTime();var sample=STRENGTH.get(p);

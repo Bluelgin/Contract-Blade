@@ -1,8 +1,10 @@
 package com.maidweapon.port.mastery;
 
+import com.maidweapon.port.compat.NativeWeaponProviders;
 import com.maidweapon.port.config.ContractRulesConfig;
 import com.maidweapon.port.config.MaidWeaponConfig;
-import com.maidweapon.port.item.NativeContractSwordItem;
+import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
+import com.maidweapon.port.item.NativeCarriers;
 import com.maidweapon.port.storage.NativeChannelService;
 import com.maidweapon.port.tlm.NativeBaubleCapabilities;
 import java.util.HashMap;
@@ -10,17 +12,17 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
-/** First production slice: ordinary native sword hits only, before vanilla reductions.
- * No extra hurt call, attribute mutation, resonance cost or inferred modded damage.
- * Optional projectile, boss and third-party adapters are deliberately not enabled.
- */
+/** An equipped emblem augments the owner's ordinary, authorized hit once; never emits its own damage. */
 public final class NativeEmblemCombat {
     private static final Map<LivingEntity,Map<UUID,Long>> WINDOWS=new WeakHashMap<>();
 
@@ -31,19 +33,42 @@ public final class NativeEmblemCombat {
         return Double.isFinite(value)?(float)Math.max(0,value):0;
     }
 
+    /** Birth-time eligibility only; the authoritative launcher, ticket and carrier are rechecked at impact. */
+    static boolean ordinaryProjectile(Projectile shot,ItemStack carrier){
+        var ref=NativeChannelService.displayReference(carrier);
+        if(ref==null||!NativeCarriers.formalWeapon(carrier))return false;
+        if(shot instanceof AbstractArrow arrow && (carrier.getItem() instanceof BowItem || carrier.getItem() instanceof CrossbowItem)){
+            // 1.21 supplies the actual firing item's copy; an unrelated offhand/ability shot is not a bow attack.
+            var fired=arrow.getWeaponItem();
+            return fired!=null&&fired.is(carrier.getItem())&&ref.equals(NativeChannelService.displayReference(fired));
+        }
+        var id=BuiltInRegistries.ENTITY_TYPE.getKey(shot.getType());
+        return switch(id.getNamespace()){
+            case "slashblade" -> id.getPath().equals("slash_effect")&&NativeSlashBladeSupport.isBlade(carrier);
+            case "tacz" -> id.getPath().equals("bullet")&&NativeWeaponProviders.classify(carrier)==NativeWeaponProviders.Kind.TACZ;
+            // A compatible TLM Spell or cross-provider catalyst may cast an Iron's/Goety projectile.
+            case "irons_spellbooks","goety" -> NativeWeaponProviders.isMagic(NativeWeaponProviders.classify(carrier));
+            default -> false; // Special attacks, summoned swords and unowned magic do not borrow the held weapon.
+        };
+    }
+
+    private static boolean protectedTarget(LivingEntity target){
+        if(target.isInvulnerable())return true;
+        var namespace=BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getNamespace();
+        // Vanilla bosses retain the original native hurt pipeline. Do not widen modded boss damage
+        // until their 1.21 phase/cap adapters are verified, including providers with untagged bosses.
+        return !namespace.equals("minecraft")&&(target.getType().is(Tags.EntityTypes.BOSSES)
+                ||namespace.equals("maid_weapon")||namespace.equals("cataclysm")
+                ||namespace.equals("goety")||namespace.equals("legendary_monsters"));
+    }
+
     public static void incoming(LivingIncomingDamageEvent event){
-        var source=event.getSource();var target=event.getEntity();
-        if(target.level().isClientSide||event.isCanceled()||!Float.isFinite(event.getAmount())||event.getAmount()<=0
-            ||!source.is(DamageTypes.PLAYER_ATTACK)||!(source.getEntity() instanceof ServerPlayer owner)
-            ||source.getDirectEntity()!=owner||!owner.isAlive()||owner.isSpectator()||owner.getServer()==null
-            ||target==owner||!BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getNamespace().equals("minecraft")
-            ||target.getType()==EntityType.WITHER||target.getType()==EntityType.ENDER_DRAGON)return;
-        var carrier=owner.getMainHandItem();
-        if(!(carrier.getItem() instanceof NativeContractSwordItem))return;
-        var server=owner.getServer();
-        var ref=NativeChannelService.selected(server,owner.getUUID(),carrier);
-        if(ref==null)return;
-        int favorability=NativeBaubleCapabilities.storedEmblemFavorability(server,ref);
+        var target=event.getEntity();
+        if(target.level().isClientSide||event.isCanceled()||!Float.isFinite(event.getAmount())||event.getAmount()<=0||protectedTarget(target))return;
+        var attack=NativeCombatCredits.forEmblem(event.getSource());
+        if(attack==null||attack.owner()==target||attack.live()!=null||!NativeCarriers.formalWeapon(attack.carrier()))return;
+        var owner=attack.owner();var server=owner.getServer();
+        int favorability=NativeBaubleCapabilities.storedEmblemFavorability(server,attack.ref());
         if(favorability<0)return;
         float extra;
         try{
@@ -67,6 +92,7 @@ public final class NativeEmblemCombat {
         window.put(owner.getUUID(),now+ticks);
     }
 
+    static void forget(UUID owner){WINDOWS.values().forEach(window->window.remove(owner));}
     public static void stop(ServerStoppedEvent event){WINDOWS.clear();}
     private NativeEmblemCombat(){}
 }

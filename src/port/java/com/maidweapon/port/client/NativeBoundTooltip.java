@@ -1,5 +1,6 @@
 package com.maidweapon.port.client;
 
+import com.maidweapon.port.network.ContractTooltipSnapshot;
 import com.maidweapon.port.network.NativeContractTooltipNetwork;
 import com.maidweapon.port.network.NativeContractTooltipNetwork.View;
 import com.maidweapon.port.storage.ContractReference;
@@ -28,23 +29,48 @@ final class NativeBoundTooltip {
         if (view.level() > 0) add(lines,"maid_weapon.tooltip.compact.identity",view.level(),name,state);
         else add(lines,"maid_weapon.native.tip.contract.identity",name,state);
         if (!Screen.hasShiftDown()) {
-            add(lines,"maid_weapon.tooltip.simple.bound.lore");
+            add(lines, switch (view.fox().kind()) {
+                case WHITE, TRANSFERRED_WHITE -> "maid_weapon.tooltip.lore.white";
+                case BLACK -> "maid_weapon.tooltip.lore.black";
+                default -> "maid_weapon.tooltip.simple.bound.lore";
+            });
             lines.add(Component.translatable("maid_weapon.tooltip.simple.shift").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
 
+        appendFox(lines, view.fox());
         add(lines,"maid_weapon.tooltip.owner",viewer.getGameProfile().getName());
         if (view.favorability() >= 0) add(lines,"maid_weapon.native.tip.contract.favorability",
             view.favorability(),affection(view.favorability()));
         if (view.max() > 0) add(lines,"maid_weapon.native.tip.contract.resonance",view.current(),view.max());
         else add(lines,"maid_weapon.tooltip.resonance.waiting");
         if (view.level() > 0) {
+            add(lines,"maid_weapon.native.tip.contract.shared_growth");
             add(lines,"maid_weapon.native.tip.contract.kills",view.kills());
             add(lines,"maid_weapon.tooltip.unlocked_tier",tier(view.tier()));
             if (view.dragon() > 0 || view.wither() > 0)
                 add(lines,"maid_weapon.native.tip.contract.boss_kills",view.dragon(),view.wither());
-            add(lines,"maid_weapon.tooltip.next_upgrade",next(view));
+            add(lines,"maid_weapon.tooltip.next_upgrade",view.goal().description(view.level()));
         }
+    }
+
+    static void appendFox(List<Component> lines, ContractTooltipSnapshot fox) {
+        if (fox.kind() == ContractTooltipSnapshot.Kind.ORDINARY) return;
+        if (fox.kind() == ContractTooltipSnapshot.Kind.TRANSFERRED_WHITE) {
+            add(lines, "maid_weapon.fox.tooltip.away");
+            return;
+        }
+        var route = fox.route();
+        if (!route.getBoolean("known")) {
+            add(lines, "maid_weapon.native.tip.contract.route_unavailable");
+            return;
+        }
+        if (fox.kind() == ContractTooltipSnapshot.Kind.WHITE) WhiteFoxTooltipSection.append(lines, route, true);
+        else BlackFoxTooltipSection.append(lines, route, true);
+        FoxTooltipProgress.append(lines, route);
+        if (fox.active())
+            lines.add(Component.translatable("maid_weapon.tooltip.compact.equipped").withStyle(ChatFormatting.DARK_GREEN));
+        else add(lines, "maid_weapon.native.tip.contract.route_inactive");
     }
 
     private static Component affection(int value) {
@@ -65,22 +91,6 @@ final class NativeBoundTooltip {
 
     private static Component tier(int value) {
         return Component.translatable("maid_weapon.tooltip.tier."+ (value==0 ? "none" : value));
-    }
-
-    private static Component next(View view) {
-        String prefix = "maid_weapon.native.tip.contract.upgrade.";
-        if (view.ruleKills() > 0) return Component.translatable(prefix+"configured",
-            view.ruleTier()<0 ? Component.translatable("maid_weapon.tooltip.upgrade.targets") : tier(view.ruleTier()),
-            view.ruleProgress(),view.ruleKills());
-        return switch (view.level()) {
-            case 10 -> Component.translatable("maid_weapon.tooltip.upgrade.max");
-            case 5 -> Component.translatable(prefix+"dragon");
-            case 6 -> Component.translatable(prefix+"wither");
-            case 7 -> Component.translatable(prefix+"each_three");
-            case 8 -> Component.translatable(prefix+"combined",5);
-            case 9 -> Component.translatable(prefix+"combined",10);
-            default -> Component.translatable(prefix+"tier",view.level());
-        };
     }
 
     private static void add(List<Component> lines,String key,Object...args) {

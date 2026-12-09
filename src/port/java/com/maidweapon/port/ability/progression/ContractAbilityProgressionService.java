@@ -12,10 +12,24 @@ public final class ContractAbilityProgressionService {
     public enum Status { UNREGISTERED,DENIED,ENTITLED_WITHOUT_ROUTE,READY }
     public record Result(Status status,int masteryLevel,ContractAbilityFeatureSet capabilities){}
     public static Result query(ServerPlayer p,ItemStack stack,ResourceLocation id){
+        return resolve(p,stack,id,false);
+    }
+    /** An already running formation may retain its original blade in the owner's inventory; not an input/activation check. */
+    public static Result queryCarried(ServerPlayer p,ItemStack stack,ResourceLocation id){
+        return resolve(p,stack,id,true);
+    }
+    private static boolean possessed(ServerPlayer p,ItemStack stack,boolean inventory){
+        if(stack==null||stack.isEmpty())return false;
+        if(p.getMainHandItem()==stack||p.getOffhandItem()==stack)return true;
+        if(inventory)for(int i=0;i<p.getInventory().getContainerSize();i++)
+            if(p.getInventory().getItem(i)==stack)return true;
+        return false;
+    }
+    private static Result resolve(ServerPlayer p,ItemStack stack,ResourceLocation id,boolean inventory){
         var registration=ContractAbilityRegistry.registration(id);
         if(registration==null)return new Result(Status.UNREGISTERED,0,ContractAbilityFeatureSet.EMPTY);
         if(p==null||p.getServer()==null||!p.getServer().isSameThread()||!p.isAlive()||p.isSpectator()
-            ||(p.getMainHandItem()!=stack&&p.getOffhandItem()!=stack))return denied();
+            ||!possessed(p,stack,inventory))return denied();
         try{
             var ref=NativeChannelService.selected(p.getServer(),p.getUUID(),stack);
             if(ref==null){

@@ -32,6 +32,7 @@ final class NativeContractIntakeVerification {
         var level=owner.serverLevel();
         var before=owner.getMainHandItem();
         try {
+            com.maidweapon.port.mastery.NativeSlashMasteryVerification.run(level,ordinary);
             direct(owner,stranger,ordinary);
             table(owner,stranger,ordinary);
             noWhiteArt(owner,stranger,white,threshold);

@@ -100,13 +100,17 @@ public final class NativeBlackFoxSwordArt {
         }
     }
 
-    public static boolean entitled(ServerPlayer owner, ItemStack blade) {
+    /** Checked identity usable by pre-existing fox effects, including the offhand White Fox route. */
+    public static ContractReference resident(ServerPlayer p, ItemStack blade) {
         if (!com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()
-                || !NativeBlackFoxEscrow.isHomeCarrier(blade)
-                || !NativeBlackFoxEscrow.permitsCarrier(owner.getServer(), owner.getUUID(), blade)) return false;
-        var ref = NativeChannelService.selected(owner.getServer(), owner.getUUID(), blade);
-        return ref != null && com.maidweapon.port.storage.NativeContractStore.get(owner.getServer())
-                .originMatches(ref.maid(), Optional.of(BlackFoxVictoryCapture.ID));
+                || !NativeBlackFoxEscrow.isHomeCarrier(blade)) return null;
+        return com.maidweapon.port.fox.NativeFoxResidency.authorized(p,blade,BlackFoxVictoryCapture.ID);
+    }
+
+    public static boolean entitled(ServerPlayer owner, ItemStack blade) {
+        if (resident(owner,blade)==null) return false;
+        var art=BladeStateAccess.of(blade).orElse(null);
+        return art!=null && !art.isSealed() && !art.isBroken() && ID.equals(art.getSlashArtsKey());
     }
 
     static void register(IEventBus bus) {
@@ -168,7 +172,7 @@ public final class NativeBlackFoxSwordArt {
         RELEASES.remove(p);
         if (!BlackFoxChallengeLifecycle.experimental() && !Boolean.getBoolean("contractblade.shrineVerify")) return NONE;
         ItemStack blade = p.getMainHandItem();
-        var ref = NativeChannelService.selected(p.getServer(), p.getUUID(), blade);
+        var ref = resident(p, blade);
         var state = BladeStateAccess.of(blade).orElse(null);
         var core = CORES.get(p);
         if (state == null || state.isBroken() || state.isSealed() || !ID.equals(state.getSlashArtsKey())
@@ -196,8 +200,11 @@ public final class NativeBlackFoxSwordArt {
     }
 
     private static boolean pay(ServerPlayer p, ItemStack blade, SpiritCosts.Action action) {
-        var result = NativeResonanceService.payStored(p.getServer(), p.getUUID(), blade, cost(action),
-                NativeResonanceService.newAttempt());
+        if (resident(p,blade)==null) return false;
+        var live=NativeChannelService.selectedLive(p.getServer(),p.getUUID(),blade);
+        var attempt=NativeResonanceService.newAttempt();
+        var result=live==null ? NativeResonanceService.payStored(p.getServer(),p.getUUID(),blade,cost(action),attempt)
+                : NativeResonanceService.payLive(p.getServer(),p.getUUID(),live,cost(action),attempt);
         return result == Payment.PAID || result == Payment.WAIVED;
     }
 
@@ -213,7 +220,7 @@ public final class NativeBlackFoxSwordArt {
         if (release == null || (release.expected != null) != switching || CORES.get(p) != release.expected
                 || p.level().getGameTime() != release.tick
                 || p.getMainHandItem() != release.blade || !p.isAlive() || p.isSpectator()
-                || !release.ref.equals(NativeChannelService.selected(p.getServer(), p.getUUID(), release.blade))
+                || !release.ref.equals(resident(p, release.blade))
                 || !entitled(p, release.blade)) return;
         var state = BladeStateAccess.of(release.blade).orElse(null);
         int souls = switching ? SWITCH_SOULS : SOULS;
@@ -254,13 +261,29 @@ public final class NativeBlackFoxSwordArt {
         for (int slot = 0; slot < p.getInventory().getContainerSize(); slot++) {
             ItemStack item = p.getInventory().getItem(slot);
             if (!NativeBlackFoxEscrow.isHomeCarrier(item)) continue;
-            var ref = NativeChannelService.selected(p.getServer(), p.getUUID(), item);
+            var ref = resident(p, item);
             var state = BladeStateAccess.of(item).orElse(null);
             if (ref != null && ref.maid().equals(core.ref.maid()) && ref.binding().equals(core.ref.binding())
                     && entitled(p, item) && state != null && !state.isBroken() && !state.isSealed()
                     && ID.equals(state.getSlashArtsKey())) return item;
         }
         return ItemStack.EMPTY;
+    }
+
+    /** Actual owner's inventory blade, never the temporary native actor's copied equipment. */
+    public record MasterySource(ServerPlayer owner, ItemStack blade) {}
+    public static boolean formationSource(Entity entity) {
+        return entity!=null && (SHOTS.containsKey(entity) || entity.getTags().contains(SHOT_TAG)
+                || BlackFoxSwordActorEntity.actorOf(entity)!=null);
+    }
+    public static MasterySource masterySource(Entity entity) {
+        if(entity==null) return null;
+        var shot=SHOTS.get(entity);
+        var actor=BlackFoxSwordActorEntity.actorOf(entity);
+        var core=shot!=null ? shot.formation() : actor!=null ? actor.formation() : null;
+        if(core==null || CORES.get(core.owner)!=core || entity.level()!=core.level || entity.isRemoved()) return null;
+        var original=original(core);
+        return original.isEmpty() ? null : new MasterySource(core.owner,original);
     }
 
     static boolean hostile(ServerPlayer player, LivingEntity target) {
@@ -282,8 +305,7 @@ public final class NativeBlackFoxSwordArt {
     static void refreshWeapon(ServerPlayer p) {
         double bonus = 0;
         var blade = p.getMainHandItem();
-        if ((BlackFoxChallengeLifecycle.experimental() || Boolean.getBoolean("contractblade.shrineVerify"))
-                && p.isAlive() && !p.isSpectator() && NativeBlackFoxEscrow.isHomeCarrier(blade)) {
+        if (p.isAlive() && !p.isSpectator() && NativeBlackFoxEscrow.isHomeCarrier(blade)) {
             var art = BladeStateAccess.of(blade).orElse(null);
             if (art != null && !art.isBroken() && !art.isSealed() && ID.equals(art.getSlashArtsKey())) {
                 var profile = BlackFoxSwordCoreGrowth.ready(ContractAbilityProgressionService.query(p,blade,ID));
@@ -310,6 +332,17 @@ public final class NativeBlackFoxSwordArt {
         }
         if (core.lastTick == now) return;
         core.lastTick = now;
+        if (age % 20 == 0) {
+            // Forge refreshes running Cores when the owner levels, or a datapack changes the route.
+            // Timers, cost receipts and projectile budgets are not restarted.
+            var updated=BlackFoxSwordCoreGrowth.ready(ContractAbilityProgressionService.queryCarried(p,blade,ID));
+            if(updated==null){clear(p);return;}
+            if(core.combo&&!updated.has(BlackFoxSwordCoreGrowth.COMBO)){
+                clearAttacks(core);core.combo=false;
+            }
+            if(!updated.has(BlackFoxSwordCoreGrowth.SYNC))core.syncUntil=-1;
+            core.profile=updated;
+        }
         core.reactions.tick(now, core.profile);
         for (var entity : List.copyOf(core.shots)) {
             var shot = SHOTS.get(entity);
@@ -600,6 +633,9 @@ public final class NativeBlackFoxSwordArt {
 
     static int shots(ServerPlayer p) { var core = CORES.get(p); return core == null ? 0 : core.shots.size(); }
     static boolean active(ServerPlayer p) { return CORES.containsKey(p); }
+    static boolean activeFeature(ServerPlayer p, ResourceLocation feature) {
+        var core=CORES.get(p);return core!=null && core.profile.has(feature);
+    }
     static void clear(ServerPlayer p) {
         RELEASES.remove(p);
         var core = CORES.remove(p);

@@ -17,7 +17,9 @@ public final class NativeGrowthBootstrap {
     public static void register(){
         // White Fox requires the server-owned original-home ledger. Black Fox requires a settled victory receipt; red remains denied.
         // Datapacks cannot turn growth definitions into authorization.
-        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")||com.maidweapon.port.fox.shrine.NativeShrineOffering.originalHome(p,s)),WhiteFoxBlessingGrowth.FEATURES,
+        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")
+                || com.maidweapon.port.fox.shrine.NativeShrineOffering.originalHome(p,s)
+                && com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow.get(p.getServer()).hasVictory(p.getUUID())),WhiteFoxBlessingGrowth.FEATURES,
             WhiteFoxBlessingGrowth.PARAMETERS,WhiteFoxBlessingGrowth.fallback());
         ContractAbilityRegistry.register(BlackFoxSwordCoreGrowth.ABILITY,(p,s)->com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()&&com.maidweapon.port.fox.challenge.NativeBlackFoxSwordArt.entitled(p,s),BlackFoxSwordCoreGrowth.FEATURES,
             BlackFoxSwordCoreGrowth.PARAMETERS,BlackFoxSwordCoreGrowth.fallback());

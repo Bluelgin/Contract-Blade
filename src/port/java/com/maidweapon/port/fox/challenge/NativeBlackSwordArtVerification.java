@@ -3,6 +3,8 @@ package com.maidweapon.port.fox.challenge;
 import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.maidweapon.port.config.NativeRules;
+import com.maidweapon.port.network.ContractTooltipSnapshot.Kind;
+import com.maidweapon.port.network.NativeFoxTooltipVerification;
 import com.maidweapon.port.domain.resonance.SpiritCosts;
 import com.mojang.logging.LogUtils;
 import java.util.IdentityHashMap;
@@ -28,6 +30,7 @@ final class NativeBlackSwordArtVerification {
         final ServerPlayer owner;
         final Husk target;
         final ItemStack blade;
+        final ItemStack white;
         final float health;
         final net.minecraft.world.phys.Vec3 targetPos, bystanderPos;
         final long expires;
@@ -38,8 +41,8 @@ final class NativeBlackSwordArtVerification {
         Husk bystander;
         final java.util.Set<String> stages = new java.util.HashSet<>();
         long comboExpires;
-        Trial(ServerPlayer owner, Husk target, ItemStack blade, long expires, int paid) {
-            this.owner = owner; this.target = target; this.blade = blade;
+        Trial(ServerPlayer owner, Husk target, ItemStack blade, ItemStack white, long expires, int paid) {
+            this.owner = owner; this.target = target; this.blade = blade; this.white = white;
             this.health = target.getHealth(); this.expires = expires; this.paid = paid;
             targetPos = target.position();
             bystanderPos = targetPos.add(0,0,1.5);
@@ -54,12 +57,13 @@ final class NativeBlackSwordArtVerification {
         final ServerPlayer owner;
         final Husk target;
         final ItemStack blade;
+        final ItemStack white;
         final long expires;
         final net.minecraft.world.phys.Vec3 position;
         final java.util.Set<Float> rotations = new java.util.HashSet<>();
         boolean nativeDriveHit, wavePair;
         GrowthTrial(Trial earlier) {
-            owner=earlier.owner; target=earlier.target; blade=earlier.blade;
+            owner=earlier.owner; target=earlier.target; blade=earlier.blade; white=earlier.white;
             expires=owner.level().getGameTime()+110; position=target.position();
         }
     }
@@ -69,12 +73,14 @@ final class NativeBlackSwordArtVerification {
         require(Boolean.getBoolean("contractblade.shrineVerify"), "sword-art fixture is isolated");
         var server = owner.getServer();
         if (TRIALS.containsKey(server)) return;
+        ItemStack white=owner.getMainHandItem().copy();
         ItemStack blade = original.copy();
         var access = BladeStateAccess.of(blade).orElseThrow();
         access.setSlashArtsKey(BlackFoxSwordCoreGrowth.ABILITY);
         access.setProudSoulCount(100);
         access.setComboSeq(NONE);
         owner.setItemInHand(InteractionHand.MAIN_HAND, blade);
+        NativeFoxTooltipVerification.check(owner,foreign,blade,Kind.BLACK,true);
         var forged = blade.copy();
         foreign.setItemInHand(InteractionHand.MAIN_HAND, forged);
         NativeBlackFoxSwordArt.refreshWeapon(foreign);
@@ -104,7 +110,7 @@ final class NativeBlackSwordArtVerification {
         require(NONE.equals(access.doChargeAction(owner,60)) && access.getProudSoulCount() == 80
                 && paid == NativeResonanceService.currentStored(server,owner.getUUID(),blade),
                 "same-tick release cannot double-pay or replace the core");
-        TRIALS.put(server,new Trial(owner,victim,blade,level.getGameTime()+95,paid));
+        TRIALS.put(server,new Trial(owner,victim,blade,white,level.getGameTime()+95,paid));
     }
 
     static void tick(ServerTickEvent.Post event) {
@@ -143,6 +149,11 @@ final class NativeBlackSwordArtVerification {
             for (int i=0; i<12 && mastery.read(p.getUUID()).level()<5; i++)
                 mastery.credit(p.getUUID(),5,"minecraft:ender_dragon");
             require(mastery.read(p.getUUID()).level()==5,"fixture has Lv5 Combo B");
+            // Do not switch first: the already-active formation must observe a level-up on its own.
+            if (!NativeBlackFoxSwordArt.activeFeature(p,BlackFoxSwordCoreGrowth.COMBO)) {
+                require(p.level().getGameTime()<trial.expires,"summoned core did not follow owner mastery");
+                return;
+            }
             var state = BladeStateAccess.of(trial.blade).orElseThrow();
             state.setComboSeq(NONE);
             int before = NativeResonanceService.currentStored(p.getServer(),p.getUUID(),trial.blade);
@@ -269,6 +280,7 @@ final class NativeBlackSwordArtVerification {
             require(!NativeBlackFoxSwordArt.active(trial.owner) && NativeBlackFoxSwordArt.liveShots(trial.owner).isEmpty()
                     && attackModifier(trial.owner)==null,"sheathed original retires all variants and clears held bonus");
             GROWTH.remove(server);
+            com.maidweapon.port.fox.NativeFoxGrowthVerification.dualAndOath(trial.owner,trial.blade,trial.white);
             LogUtils.getLogger().info("NATIVE_BLACK_SWORD_GROWTH_PASS: native horizontal, vertical and both WaveEdge drives; real scoped Drive hit and cleanup");
         } else if (trial.owner.level().getGameTime()>=trial.expires) {
             trial.target.discard();

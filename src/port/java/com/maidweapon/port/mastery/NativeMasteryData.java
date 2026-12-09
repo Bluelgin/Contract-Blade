@@ -44,9 +44,19 @@ public final class NativeMasteryData extends SavedData {
     public MasteryProgress credit(UUID owner,int tier,String id){
         var before=read(owner);
         var p=before.credit(tier,id,com.maidweapon.port.config.NativeRules.masteryRule(before.level()+1));
+        write(owner,p);
+        return p;
+    }
+    /** Permission is enforced by NativeMasteryCommands; never accepts data from a held item or packet. */
+    void setLevel(UUID owner,int level){
+        var old=read(owner);
+        var next=new MasteryProgress(level,old.totalKills(),old.unlockedTier(),old.dragonKills(),old.witherKills(),old.progress());
+        write(owner,next);
+    }
+    private void write(UUID owner,MasteryProgress p){
         var t=new CompoundTag();t.putInt("level",p.level());t.putInt("kills",p.totalKills());t.putInt("tier",p.unlockedTier());
         t.putInt("dragon",p.dragonKills());t.putInt("wither",p.witherKills());
         t.putIntArray("progress",p.progress().stream().mapToInt(Integer::intValue).toArray());
-        players.put(owner.toString(),t);setDirty();return p;
+        players.put(owner.toString(),t);setDirty();
     }
 }

@@ -99,6 +99,9 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.recovery.NativeCheckpointService::stop);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, com.maidweapon.port.mastery.NativeEmblemCombat::incoming);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.mastery.NativeEmblemCombat::stop);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NativeCombatCredits::joined);
+        NeoForge.EVENT_BUS.addListener(NativeCombatCredits::logout);
+        NeoForge.EVENT_BUS.addListener(NativeCombatCredits::stop);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NativeCombatCredits::damaged);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NativeCombatCredits::death);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::commands);
@@ -117,6 +120,7 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::toss);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::place);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::breakBlock);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.mastery.NativeMasteryCommands::register);
         NeoForge.EVENT_BUS.addListener(NativeTlmRoundTripCommand::register);
         LOG.warn("Contract Blade native development build loaded; gameplay migration is incomplete. Do not upgrade existing worlds.");
     }

@@ -1,5 +1,25 @@
 [
   {
+    "sourcePackage": "com.maidweapon.forge.client.tooltip",
+    "targetPackage": "com.maidweapon.port.client",
+    "files": [
+      "ContractTooltipFormat.java",
+      "FoxTooltipProgress.java",
+      "SimpleTooltipPresentation.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.client.tooltip",
+    "targetPackage": "com.maidweapon.port.client",
+    "importLines": {
+      "import com.maidweapon.forge.system.mastery.ContractTooltipSnapshot;": "import com.maidweapon.port.network.ContractTooltipSnapshot;"
+    },
+    "files": [
+      "BlackFoxTooltipSection.java",
+      "WhiteFoxTooltipSection.java"
+    ]
+  },
+  {
     "sourcePackage": "com.maidweapon.forge.api.ability",
     "targetPackage": "com.maidweapon.port.ability.progression",
     "files": [

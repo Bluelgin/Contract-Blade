@@ -238,6 +238,7 @@ if CRASH:
             markers.add("NATIVE_BLACK_SWORD_ART_PASS")
             markers.add("NATIVE_BLACK_PLAYER_COMBO_PASS")
             markers.add("NATIVE_BLACK_SWORD_GROWTH_PASS")
+            markers.add("NATIVE_FOX_MASTERY_DUAL_AND_OATH_PASS")
         if stage in ("unknown-marker", "returned-marker-rollback"):
             markers.add("NATIVE_BLACK_ESCROW_QUARANTINE_PASS " + stage)
         boot_and_verify("contractportverifyshrinerestart", markers)
@@ -275,7 +276,7 @@ if WEAPON_MODS:
 
 configure_world(WORLD)
 if SHRINE:
-    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_CONTRACT_INTAKE_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_WHITE_FOX_HELD_GROWTH_PASS", "NATIVE_PURIFYING_EDGE_PASS", "NATIVE_BLACK_ARENA_PASS", "NATIVE_BLACK_COMBO_PASS", "NATIVE_BLACK_BOSS_PASS", "NATIVE_BLACK_SHADOW_PASS", "NATIVE_BLACK_ESCROW_PREPARED"})
+    boot_and_verify("contractportverifyshrine", {"NATIVE_SHRINE_PASS", "NATIVE_CONTRACT_INTAKE_PASS", "NATIVE_MASTERY_SLASH_PASS", "NATIVE_WHITE_FOX_TRANSFER_PASS", "NATIVE_WHITE_FOX_HELD_GROWTH_PASS", "NATIVE_PURIFYING_EDGE_PASS", "NATIVE_BLACK_ARENA_PASS", "NATIVE_BLACK_COMBO_PASS", "NATIVE_BLACK_BOSS_PASS", "NATIVE_BLACK_SHADOW_PASS", "NATIVE_BLACK_ESCROW_PREPARED"})
     boot_and_verify("contractportverifyshrinerestart", {"NATIVE_BLACK_ESCROW_RESTART_PASS"})
     boot_and_verify("contractportverifyshrinerestart", {"NATIVE_BLACK_ESCROW_SETTLED_PASS"})
     sys.exit(0)
@@ -287,8 +288,8 @@ boot_and_verify("contractportverify", {
     "PORT_NATIVE_ULTIMATE_BAUBLES_PASS",
     "PORT_NATIVE_PLAYER_CARRIER_PASS", "NATIVE_FORMAL_ALTAR_PASS", "NATIVE_ALTAR_DROP_PASS", "NATIVE_LETHAL_RECALL_PASS", "NATIVE_CONFIGURATION_PASS", "NATIVE_PROJECTION_PASS", "NATIVE_GUARD_PASS",
     "NATIVE_EMBLEM_PASS", "NATIVE_MANKA_PASS", "NATIVE_INTERIOR_PASS", "NATIVE_SHRINE_NO_SLASHBLADE_PASS",
-    "PORT_NATIVE_RESTART_FIXTURE_PREPARED",
+    "PORT_NATIVE_RESTART_FIXTURE_PREPARED", "NATIVE_MASTERY_COMBAT_PASS", "NATIVE_MASTERY_COMMAND_PASS",
 })
-boot_and_verify("contractportverifyrestart", {"PORT_NATIVE_RESTART_PASS"})
+boot_and_verify("contractportverifyrestart", {"PORT_NATIVE_RESTART_PASS", "NATIVE_MASTERY_RESTART_PASS"})
 boot_and_verify("contractportverifyweapons", {"NATIVE_WEAPON_ATTRIBUTES_PASS"})
 print("PORT_NATIVE_ROUNDTRIP_READY: native transfer, channels, baubles and actual clean restart verified", flush=True)

@@ -25,16 +25,16 @@ Forge 列表示正式源码的实际实现，不代表本轮已经重新验证�
 | 随行/战斗协同/工作与任务路由 | `ContractCompanionService`, `ContractCombatTaskRouter`, `MaidCareTaskSystem` | **部分**；原 `]`/`O` 按键、手动随行、32 格召回、原特效/问候、TLM 驻留/名额、自存载体救回和非驻留退出回收已接入；保留原任务/作息，不启用现行正式版已关闭的自动工作策略；Attack 手动选择跨归刃保留、真实女仆近战及自存载体救回已有实机；遗失和全任务交接未完 |
 | 安全喂食/护主/安全回收 | companion、`ContractGuardPolicy`、TLM 饰品权限 | **部分**；正式护主结/配方、真实伤害 Pre/Post 与下一 Tick 扣血确认、用户配置/饰品权限、冷却和安全定时归刃已有原生实际执行回归；TLM 真实进食继续，归刃恢复借用副手；全部护主/工作/可选联动仍待验收 |
 | 独立共鸣池/重复支付防护 | `system/resonance/ResonanceService`, `ResonancePoolSavedData` | **部分**；`NativeResonanceService`、独立 SavedData 与 attempt 收据已有原生支付/恢复与重启夹具；全部正式技能与自定义配置未完 |
-| 共鸣恢复/战斗状态/击杀协同 | `ResonanceRecoveryEvents`, activity tracker | **部分**；原生 recovery tick 与直接攻击 credit；远程/第三方归因不完整 |
+| 共鸣恢复/战斗状态/击杀协同 | `ResonanceRecoveryEvents`, activity tracker | **部分**；原生恢复、显现/归刃击杀及原生拔刀剑弹射物的发射证据；多数其他远程/第三方归因仍需专用入口 |
 | 初醒/流转/无尽灵脉 | `ResonanceProgressService`, 升级物品 | **部分**；正式原 ID、原动态图标/配方已接入，使用用户配置倍率；仍需完整三阶段实机成长验收 |
 | 无尽契约饰品与槽权限 | `ContractBaubleEffects`、TLM 原生槽注册 | **部分**；正式 `endless_contract`/`oath_ring` 已绑定真实 TLM 权限；原生配置和槽判定已有夹具；三种投影前置已接入；全部祭坛合成及可选投影适配仍缺，不能宣称正常获得闭环 |
 | 配置数值兼容 | `MaidWeaponConfig`, `ContractRulesConfig`、各专用 config | **部分**；三份原版声明配置已适配 NeoForge；共鸣上限/单位/恢复、击杀奖励/成长定制、oath 燃烧/反噬与快照限制使用加载值，原生自定义配置夹具通过；其余配置及调用方仍缺 |
-| 成长等级/技能数据重载 | `ContractMasteryData`, ability registry/reload | **部分**；`NativeMasteryData`, typed progression、bounded JSON reload；三份共享成长数据不等于三套技能执行器 |
-| 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；开发 oath/endless 饰品；正式护主结已接入并验证核心执行；同契之证正式 ID、祭坛配方转换、原生饰品权限与普通契约剑近战增伤已接线；按原版成长/好感配置、归刃票据及同目标窗口计算，不消耗共鸣；本增量新增单测/原生受击回归在 bace48b CI 46155476252 已通过；远程、可选联动及 Boss 适配仍缺 |
+| 成长等级/技能数据重载 | `ContractMasteryData`, ability registry/reload | **部分**；保留 1.20.1 等级、怪物 Tier、Boss 计数及自定义升级规则；补显现态归因、升阶提示、`/maidweapon mastery` 与操作员 `/maidweapon level`。白狐和黑狐路线说明来自服务端成长定义；不自动转换 1.20.1 世界，也未接入赤月执行器。 |
+| 同契之证/护主结/并契之环 | mastery/support baubles 与 `OathService` | **部分**；同契之证用归刃女仆真实饰品栏与等级/好感计算，无共鸣费用；接入有凭据的普通兼容武器和原版弓弩箭矢，保持同目标结算窗口。联动弹射物及 Boss 各自的数值、阶段保护需按实际可选模组继续验证。 |
 | O 键完全显现/燃烧/休整/反噬 | `system/oath` 与客户端按键/同步 | **部分**；`NativeOathService`, `NativeOathData`, O 键 payload 存在；默认 O 激活/燃烧/再次 O 结束、期间 ] 不召回已真实客户端执行；完整演出、剑灵联动、多女仆与耗尽反噬实机仍缺 |
-| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与祭坛、原居逻辑 | **核心未验证**；原神社模板/生成、520 击杀、蛋糕供奉、空手取刀、唯一 grant 与白狐原居能力已接线；新增可选 SlashBlade 原生回归待 CI；已追加缔结台白狐专用魂符迁居及配方材料保护（待新 CI），剧情、SE、黑狐协同仍缺 |
+| 白狐获得/觉醒/驻留/黑狐协同 | `system/fox` 与神社、原居、黑狐胜利凭据 | 蛋糕与所需击杀数用于领刀，净化 SE 不需要通关；原居的成长祝福只在原主击败黑狐后觉醒。Lv7 下黑主白副的有效攻击可触发共鸣，用白狐共鸣池结算。受伤害上限保护的未知联动仍不附加刃伤。 |
 | 白狐守护/净化/治疗/护盾/机动 | `WhiteFoxBlessingService` 与成长数据 | **部分**；`fox/NativeWhiteFoxService` 有真实执行；仍缺完整演出、原生验收与阶段区别核对 |
-| 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`, blessing service | **部分**；独立原生冷却 SavedData、免死执行存在；伤害吸收顺序与专用客户端效果需验收 |
+| 白狐誓约/免死/冷却 | `WhiteFoxBlessingCooldownData`、blessing service | Lv10 免死先按血量与旧吸收结算，共鸣仅支付额外净化、盾与保护，不是保命门槛。新的白狐盾在同次伤害扣完旧盾后安装，即使玩家原本只有 1 点生命。终端/客户端演出另验。 |
 | 黑狐召唤/维持/模式/SA | black fox、sealed sword core 服务 | **未移植**执行器；`BlackFoxSwordCoreGrowth` 仅描述能力 |
 | 黑狐挑战/Boss/场景 | black fox boss/arena/challenge 与对应资源 | **专服夹具已验证**；独立竞技场、Boss 与封印、终局核心和 DEFEATED 已接线。正式神社梦境入口、胜负结算和玩家客户端待验收。 |
 | 赤月觉醒/绯月之庭/血月暴走/残月·不归 | `system/akatsuki/AkatsukiDomainService` 等 | **主动延期（Deferred）**；当前未移植执行器；`AkatsukiDomainGrowth` 仅成长资料 |

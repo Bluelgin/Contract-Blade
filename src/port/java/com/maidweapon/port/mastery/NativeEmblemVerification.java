@@ -8,6 +8,13 @@ import com.maidweapon.port.content.NativeContent;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.maidweapon.port.storage.NativeChannelService;
 import com.maidweapon.port.tlm.NativeBaubleCapabilities;
+import com.maidweapon.port.tlm.NativeSoulSlabService;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -56,13 +63,14 @@ public final class NativeEmblemVerification {
             float expected=(float)(2+2*(MaidWeaponConfig.FAV_BASE_MULTIPLIER.get()+MaidWeaponConfig.FAV_SLOPE_MULTIPLIER.get()));
             checkHit(owner,target,expected,"stored emblem hit");
             checkHit(owner,target,2,"same-target shared window");
+            verifyOrdinaryWeapons(owner,carrier,expected);
             check(NativeResonanceService.currentStored(server,owner.getUUID(),carrier)==balance,"emblem consumed resonance");
             check(NativeCompanionService.manifestRequested(owner,carrier),"restore original live state");
             maid=NativeChannelService.selectedLive(server,owner.getUUID(),carrier);
             check(maid!=null,"restore live maid");
             maid.setFavorability(favorability);
             for(int i=0;i<original.size();i++)maid.getMaidBauble().setStackInSlot(i,original.get(i));
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_EMBLEM_PASS: real TLM slot, stored-only bonus, actual native hit, shared target window, no resonance cost");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_EMBLEM_PASS: real TLM slot, stored-only bonus, diamond sword, original bow after swapping slots, rejected unrelated and rebound arrows, shared window and no resonance cost");
             return maid;
         }finally{
             damageConfig.set(originalOverride);
@@ -70,11 +78,63 @@ public final class NativeEmblemVerification {
             target.discard();
         }
     }
+    /** Rebind through the same soul-slab transfer used by the workbench, not by copying contract tags. */
+    private static void rebind(ServerPlayer owner,ItemStack from,ItemStack to){
+        var slab=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("touhou_little_maid:smart_slab_empty")));
+        var sealed=NativeSoulSlabService.extract(owner,from,slab);
+        check(!sealed.isEmpty()&&NativeSoulSlabService.importInto(owner,to,sealed),"transfer to "+to.getItem());
+        owner.setItemInHand(InteractionHand.MAIN_HAND,to);
+    }
+    private static Zombie target(ServerPlayer owner){
+        var mob=new Zombie(owner.serverLevel());
+        mob.moveTo(owner.blockPosition().offset(3,0,0),0,0);
+        mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        mob.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(0);
+        check(owner.serverLevel().addFreshEntity(mob),"target publication");
+        return mob;
+    }
+    private static Arrow publish(ServerPlayer owner,ItemStack fired){
+        var arrow=new Arrow(owner.serverLevel(),owner,new ItemStack(Items.ARROW),fired);
+        check(owner.serverLevel().addFreshEntity(arrow),"arrow publication");
+        return arrow;
+    }
+    private static void verifyOrdinaryWeapons(ServerPlayer owner,ItemStack original,float expected){
+        var inventory=owner.getInventory();int selected=inventory.selected;
+        var sword=new ItemStack(Items.DIAMOND_SWORD);var bow=new ItemStack(Items.BOW);
+        var melee=target(owner);var ranged=target(owner);
+        var shots=new ArrayList<Arrow>();
+        try{
+            rebind(owner,original,sword);
+            checkHit(owner,melee,expected,"workbench diamond sword");
+            rebind(owner,sword,bow);
+            var unrelated=publish(owner,new ItemStack(Items.BOW));shots.add(unrelated);
+            var rebound=publish(owner,bow);shots.add(rebound);
+            var valid=publish(owner,bow);shots.add(valid);
+            // A different launcher, a changed owner, or a removed original stack cannot grant the bonus.
+            checkHit(owner.damageSources().arrow(unrelated,owner),ranged,2,"unrelated launcher");
+            rebound.setOwner(melee);
+            checkHit(owner.damageSources().arrow(rebound,owner),ranged,2,"rebound arrow");
+            inventory.setItem(selected,ItemStack.EMPTY);
+            checkHit(owner.damageSources().arrow(valid,owner),ranged,2,"missing actual launcher");
+            inventory.setItem(selected,bow);
+            inventory.selected=(selected+1)%9;
+            checkHit(owner.damageSources().arrow(valid,owner),ranged,expected,"original carried bow after switching hands");
+            checkHit(owner.damageSources().arrow(valid,owner),ranged,2,"shared projectile hit window");
+            inventory.selected=selected;
+            rebind(owner,bow,original);
+        }finally{
+            inventory.selected=selected;
+            shots.forEach(Arrow::discard);melee.discard();ranged.discard();
+        }
+    }
     private static void checkHit(ServerPlayer owner,Zombie target,float expected,String label){
+        checkHit(owner.damageSources().playerAttack(owner),target,expected,label);
+    }
+    private static void checkHit(DamageSource source,Zombie target,float expected,String label){
         target.setHealth(target.getMaxHealth());
         target.invulnerableTime=0;
         float before=target.getHealth();
-        check(target.hurt(owner.damageSources().playerAttack(owner),2),label+" did not hurt");
+        check(target.hurt(source,2),label+" did not hurt");
         check(Math.abs(before-target.getHealth()-expected)<0.001f,label+" expected "+expected+" got "+(before-target.getHealth()));
     }
     private static void check(boolean result,String reason){if(!result)throw new IllegalStateException("Native emblem fixture: "+reason);}

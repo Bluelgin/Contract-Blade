@@ -39,7 +39,7 @@ public final class NativeBlackCombatScope implements AutoCloseable {
     }
     static NativeBlackCombatScope forActor(Mob actor){return ACTORS.get(actor);}
     static NativeBlackCombatScope forSource(Entity source){return source==null?null:of(source);}
-    static Entity currentProjectile(){return ACTIVE_PROJECTILE.get();}
+    public static Entity currentProjectile(){return ACTIVE_PROJECTILE.get();}
     public static AutoCloseable traceProjectile(Entity source){
         Entity previous=ACTIVE_PROJECTILE.get();ACTIVE_PROJECTILE.set(source);
         return ()->{if(previous==null)ACTIVE_PROJECTILE.remove();else ACTIVE_PROJECTILE.set(previous);};

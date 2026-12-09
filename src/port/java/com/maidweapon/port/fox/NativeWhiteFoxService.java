@@ -6,6 +6,10 @@ import com.maidweapon.port.domain.resonance.ResonanceRules;
 import com.maidweapon.port.domain.resonance.SpiritCosts;
 import com.maidweapon.port.resonance.NativeResonanceService;
 import com.maidweapon.port.storage.NativeChannelService;
+import com.maidweapon.port.mastery.NativeCombatCredits;
+import com.maidweapon.port.fox.challenge.NativeBlackFoxSwordArt;
+import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
+import net.minecraft.world.damagesource.DamageSource;
 import com.maidweapon.port.tlm.NativeBaubleCapabilities;
 import com.maidweapon.port.oath.NativeOathService;
 import java.util.*;
@@ -27,7 +31,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import static com.maidweapon.port.fox.WhiteFoxGuardRuntime.Action.*;
 
 /** White fox support mechanics for the authorized shrine home or isolated DEV origin.
- * The ability query checks the original home and native world ledger; optional paired Black Fox effects remain pending.
+ * The ability query checks the original home and durable Black Fox victory; validated hits drive the paired route.
  */
 public final class NativeWhiteFoxService {
     private static final ResourceLocation HEALTH=ResourceLocation.parse("maid_weapon:white_fox_health");
@@ -35,6 +39,27 @@ public final class NativeWhiteFoxService {
     private static final ResourceLocation MOVE=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","white_guard");
     private static final Map<ServerPlayer,WhiteFoxGuardRuntime> RUNTIME=new WeakHashMap<>();
     private record Shield(MobEffectInstance effect,int duration){}
+    /** Each Pre/Post pair owns exactly its own next-hit shield; nested damage cannot claim its parent's grant. */
+    private static final class HitFrame {
+        final DamageSource source;
+        long oathTicks;
+        HitFrame(DamageSource source){this.source=source;}
+    }
+    private static final Map<ServerPlayer,Deque<HitFrame>> FRAMES=new WeakHashMap<>();
+    private static HitFrame enter(ServerPlayer player,DamageSource source){
+        var frame=new HitFrame(source);
+        FRAMES.computeIfAbsent(player,k->new ArrayDeque<>()).push(frame);
+        return frame;
+    }
+    private static void settleShield(ServerPlayer player,DamageSource source){
+        var stack=FRAMES.get(player);
+        if(stack==null||stack.isEmpty()||stack.peek().source!=source)return;
+        var frame=stack.pop();
+        if(stack.isEmpty())FRAMES.remove(player);
+        if(frame.oathTicks>0 && player.isAlive()){
+            clearShield(player);shield(player,frame.oathTicks);
+        }
+    }
     private static final Map<ServerPlayer,Shield> SHIELDS=new WeakHashMap<>();
     private static final Map<ServerPlayer,Map<Holder<MobEffect>,MobEffectInstance>> PASSIVE=new WeakHashMap<>();
     private static final List<Holder<MobEffect>> DISPEL=List.of(MobEffects.POISON,MobEffects.WITHER,
@@ -137,44 +162,52 @@ public final class NativeWhiteFoxService {
             &&charge(p,c,SpiritCosts.Action.WHITE_CLEANSE)&&cleanse(p))cue(p);
         crisis(p,c,p.getHealth());
     }
-    private static ServerPlayer directAttacker(LivingEntity target,net.minecraft.world.damagesource.DamageSource source){
-        if(!(source.getEntity() instanceof ServerPlayer p)||source.getDirectEntity()!=p||!p.isAlive()
-            ||p==target||p.level()!=target.level()||p.isAlliedTo(target)||target.isAlliedTo(p)
-            ||target instanceof TamableAnimal t&&p.getUUID().equals(t.getOwnerUUID()))return null;
-        return p;
+    private record Strike(ServerPlayer owner,Context blessing,WhiteFoxGuardRuntime.HitMode mode){}
+    private static Strike strike(LivingEntity target,DamageSource source){
+        var attack=NativeCombatCredits.resolveHit(source);
+        if(attack==null)return null;
+        var p=attack.owner();
+        if(p==target||!p.isAlive()||p.isSpectator()||p.level()!=target.level()||p.isAlliedTo(target)
+            ||target.isAlliedTo(p)||target instanceof TamableAnimal t&&p.getUUID().equals(t.getOwnerUUID()))return null;
+        var main=p.getMainHandItem();
+        var current=NativeChannelService.displayReference(main);
+        if(current==null||!current.equals(attack.ref()))return null;
+        var white=hand(p,main);
+        if(white!=null)return new Strike(p,white,WhiteFoxGuardRuntime.HitMode.WHITE);
+        var off=hand(p,p.getOffhandItem());
+        if(off==null||!off.profile().has("blessing_resonance")||!NativeSlashBladeSupport.loaded()
+            ||NativeBlackFoxSwordArt.resident(p,main)==null)return null;
+        return new Strike(p,off,WhiteFoxGuardRuntime.HitMode.RESONANCE);
     }
     public static void beforeDamage(LivingDamageEvent.Pre e){
-        if(e.getEntity().level().isClientSide||!(e.getNewDamage()>0)||!Float.isFinite(e.getNewDamage()))return;
-        var attacker=directAttacker(e.getEntity(),e.getSource());
-        if(attacker!=null){
-            var c=hand(attacker,attacker.getMainHandItem());
-            // Never amplify unknown mod caps in the probe.
-            if(c!=null&&c.profile().has("blessing_edge")&&net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
-                .getKey(e.getEntity().getType()).getNamespace().equals("minecraft")
-                &&state(attacker).consume(EDGE,now(attacker),c.profile().ticks("edge_cooldown"))){
-                e.setNewDamage((float)Math.min(Float.MAX_VALUE,e.getNewDamage()+c.profile().number("edge_damage")));cue(attacker);
-            }
+        if(e.getEntity().level().isClientSide)return;
+        var p=e.getEntity() instanceof ServerPlayer player?player:null;
+        var c=p!=null&&p.isAlive()&&!e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)?context(p):null;
+        // Track even a nested, unqualified hit if an outer hit is waiting on this player.
+        var frame=p!=null&&(c!=null||FRAMES.containsKey(p))?enter(p,e.getSource()):null;
+        if(!(e.getNewDamage()>0)||!Float.isFinite(e.getNewDamage()))return;
+        var hit=strike(e.getEntity(),e.getSource());
+        if(hit!=null&&hit.blessing.profile().has("blessing_edge")
+            &&net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getEntity().getType()).getNamespace().equals("minecraft")){
+            // As on Forge, an absorbed hit must not use the edge's cooldown or bypass the old shield.
+            var f=hit.blessing.profile();
+            e.getContainer().addModifier(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ABSORPTION,
+                (container,absorption)->{
+                    float old=container.getNewDamage();
+                    if(Float.isFinite(absorption)&&absorption>=0&&old>absorption
+                        &&state(hit.owner).consume(EDGE,now(hit.owner),f.ticks("edge_cooldown"))){
+                        var key=hit.mode==WhiteFoxGuardRuntime.HitMode.WHITE?"edge_damage":"resonance_damage";
+                        container.setNewDamage((float)Math.min(Float.MAX_VALUE,old+f.number(key)));cue(hit.owner);
+                    }
+                    return absorption;
+                });
         }
-        if(!(e.getEntity() instanceof ServerPlayer p)||!p.isAlive()||e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))return;
-        var c=context(p);if(c==null)return;
-        // Pre is BEFORE absorption in NeoForge 1.21.1. Run the old final-health
-        // defense at the absorption boundary, after other reduction callbacks.
-        // Keep absorption consumption separate from our reduction; never set health.
+        if(c==null)return;
         e.getContainer().addModifier(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ABSORPTION,
-            (container, absorption)->WhiteFoxDamageBoundary.afterAbsorption(container,absorption,damage->{
-                var previousShield=p.getEffect(MobEffects.ABSORPTION);
-                float defended=defend(p,c,(float)damage);
-                // Vanilla consumes the already determined absorption AFTER this
-                // callback. A replacement oath shield belongs to the next hit;
-                // compensate only our newly installed effect for that pending
-                // consumption, so the old shield's cost is not charged twice.
-                var nextShield=p.getEffect(MobEffects.ABSORPTION);
-                if(nextShield!=null&&nextShield!=previousShield&&absorption>0)
-                    p.setAbsorptionAmount(p.getAbsorptionAmount()+absorption);
-                return defended;
-            }));
+            (container, absorption)->WhiteFoxDamageBoundary.afterAbsorption(container,absorption,
+                damage->defend(p,c,(float)damage,frame)));
     }
-    private static float defend(ServerPlayer p,Context c,float amount){
+    private static float defend(ServerPlayer p,Context c,float amount,HitFrame frame){
         var f=c.profile();var state=state(p);
         if(f.has("blessing_guard")&&state.consume(GUARD,now(p),f.ticks("guard_cooldown"))){
             amount=f.guardedDamage(amount);cue(p);
@@ -187,7 +220,8 @@ public final class NativeWhiteFoxService {
                 ||!WhiteFoxBlessingCooldownData.get(p.getServer()).consume(p.getUUID(),now(p),f.ticks("oath_cooldown")))return amount;
             amount=Math.max(0,p.getHealth()-1);
             if(charge(p,c,SpiritCosts.Action.WHITE_OATH)){
-                cleanse(p);clearShield(p);shield(p,f.ticks("oath_shield_ticks"));state.protect(now(p),f.ticks("protection_ticks"));
+                // Applying now would charge the old absorption debit against the just-created, capped shield.
+                cleanse(p);frame.oathTicks=f.ticks("oath_shield_ticks");state.protect(now(p),f.ticks("protection_ticks"));
             }
             p.getServer().overworld().getDataStorage().save();cue(p);
             p.displayClientMessage(Component.translatable("maid_weapon.native.white.rescue"),true);
@@ -195,9 +229,11 @@ public final class NativeWhiteFoxService {
         return amount;
     }
     public static void afterDamage(LivingDamageEvent.Post e){
-        if(e.getEntity().level().isClientSide||!(e.getNewDamage()>0)||!Float.isFinite(e.getNewDamage()))return;
-        var p=directAttacker(e.getEntity(),e.getSource());if(p==null)return;
-        var c=hand(p,p.getMainHandItem());if(c==null)return;var f=c.profile();
+        if(e.getEntity().level().isClientSide)return;
+        if(e.getEntity() instanceof ServerPlayer defender)settleShield(defender,e.getSource());
+        if(!(e.getNewDamage()>0)||!Float.isFinite(e.getNewDamage()))return;
+        var hit=strike(e.getEntity(),e.getSource());if(hit==null)return;
+        var p=hit.owner();var c=hit.blessing();var f=c.profile();
         if(f.has("blessing_heal")&&state(p).hit(now(p),(int)f.number("heal_hits"),f.ticks("heal_interval"),p.getHealth()<p.getMaxHealth())
             &&charge(p,c,SpiritCosts.Action.WHITE_HEAL)){
             p.heal((float)f.number("heal_amount"));cue(p);
@@ -209,7 +245,7 @@ public final class NativeWhiteFoxService {
                 });
         }
     }
-    private static void cleanup(ServerPlayer p){refresh(p,null);RUNTIME.remove(p);}
+    private static void cleanup(ServerPlayer p){refresh(p,null);RUNTIME.remove(p);FRAMES.remove(p);}
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)cleanup(p);}
     public static void death(LivingDeathEvent e){if(e.getEntity() instanceof ServerPlayer p&&!e.isCanceled())cleanup(p);}
     public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)cleanup(p);}

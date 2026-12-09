@@ -43,13 +43,12 @@ public final class NativeContractTooltipNetwork {
     /** level=0 means mastery is unavailable; max=0 means resonance is unavailable. */
     public record View(UUID ticket,String name,boolean away,int favorability,int current,int max,
                        int level,int kills,int tier,int dragon,int wither,
-                       int ruleTier,int ruleKills,int ruleProgress) implements CustomPacketPayload {
+                       NativeMasteryGoal goal,ContractTooltipSnapshot fox) implements CustomPacketPayload {
         public static final Type<View> TYPE = typeOf("contract_tooltip_view");
         public View {
-            if(ticket==null||name.length()>NAME_LIMIT||favorability< -1||favorability>384
+            if(ticket==null||goal==null||fox==null||name.length()>NAME_LIMIT||favorability< -1||favorability>384
                 ||current<0||max<0||max>1_000_000||current>max||level<0||level>10||kills<0
-                ||tier<0||tier>5||dragon<0||wither<0||ruleTier< -1||ruleTier>5
-                ||ruleKills<0||ruleKills>1_000_000||ruleProgress<0||ruleProgress>1_000_000)
+                ||tier<0||tier>5||dragon<0||wither<0)
                 throw new IllegalArgumentException("Invalid contract tooltip");
         }
         public static final StreamCodec<ByteBuf,View> CODEC=StreamCodec.of((b,v)->{
@@ -57,12 +56,14 @@ public final class NativeContractTooltipNetwork {
             new FriendlyByteBuf(b).writeUtf(v.name,NAME_LIMIT);
             b.writeBoolean(v.away);
             for(int n:new int[]{v.favorability,v.current,v.max,v.level,v.kills,v.tier,v.dragon,
-                v.wither,v.ruleTier,v.ruleKills,v.ruleProgress}) net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(b,n);
+                v.wither}) net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(b,n);
+            NativeMasteryGoal.write(b,v.goal);
+            ContractTooltipSnapshot.write(b,v.fox);
         }, b->new View(readUuid(b),new FriendlyByteBuf(b).readUtf(NAME_LIMIT),b.readBoolean(),
             net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),
             net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),
-            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),
-            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b)));
+            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(b),
+            NativeMasteryGoal.read(b),ContractTooltipSnapshot.read(b)));
         @Override public Type<View> type(){return TYPE;}
     }
 
@@ -73,7 +74,7 @@ public final class NativeContractTooltipNetwork {
     private static UUID readUuid(ByteBuf b){return new UUID(b.readLong(),b.readLong());}
 
     public static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("1");
+        var registrar=event.registrar("2");
         registrar.playToServer(Request.TYPE,Request.CODEC,NativeContractTooltipNetwork::request);
         registrar.playToClient(View.TYPE,View.CODEC,NativeContractTooltipNetwork::receive);
     }
@@ -124,12 +125,11 @@ public final class NativeContractTooltipNetwork {
                 live!=null?NativeResonanceService.currentLive(server,owner,live):-1;
             int max=current<0?0:NativeRules.resonance().maximum();
             var mastery=readMastery(p);
-            var rule=mastery==null?null:NativeRules.masteryRule(mastery.level()+1);
             return new View(ref.ticket(),plainName(name),away,favorability,Math.clamp(current,0,max),max,
                 mastery==null?0:mastery.level(),mastery==null?0:mastery.totalKills(),mastery==null?0:mastery.unlockedTier(),
                 mastery==null?0:mastery.dragonKills(),mastery==null?0:mastery.witherKills(),
-                rule==null||rule.entityMode()?-1:rule.tier(),rule==null?0:rule.kills(),
-                rule==null?0:mastery.progress().get(mastery.level()+1));
+                NativeMasteryGoal.forPlayer(mastery),
+                ContractTooltipSnapshot.describe(p,stack,mastery==null?0:mastery.level(),sealed||live!=null));
         }catch(RuntimeException invalid){return null;}
     }
 

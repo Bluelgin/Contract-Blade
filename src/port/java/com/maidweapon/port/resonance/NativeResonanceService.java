@@ -82,17 +82,19 @@ public final class NativeResonanceService {
         try{return pay(server,live(server,owner,maid),cost,attempt,false);}
         catch(RuntimeException rejected){return Payment.UNAUTHORIZED;}
     }
+    /** Burning disables recovery on the pool, not only on one particular recovery item or tick. */
+    private static int recover(MinecraftServer server, Identity i, int amount) {
+        if(i==null || amount<0 || com.maidweapon.port.oath.NativeOathService.burning(server,i.owner,i.maid,i.binding)) return -1;
+        return NativeResonanceSavedData.get(server).recover(i.maid,i.owner,i.binding,
+                com.maidweapon.port.config.NativeRules.resonance(),amount);
+    }
     public static int recoverStored(MinecraftServer server,UUID owner,ItemStack stack,int amount) {
-        try {
-            Identity i=stored(server,owner,stack);
-            return i==null || amount<0 || com.maidweapon.port.oath.NativeOathService.burning(server,i.owner,i.maid,i.binding) ? -1 : NativeResonanceSavedData.get(server).recover(i.maid,i.owner,i.binding,com.maidweapon.port.config.NativeRules.resonance(),amount);
-        } catch(RuntimeException rejected){return -1;}
+        try { return recover(server,stored(server,owner,stack),amount); }
+        catch(RuntimeException rejected){return -1;}
     }
     public static int recoverLive(MinecraftServer server,UUID owner,EntityMaid maid,int amount) {
-        try {
-            Identity i=live(server,owner,maid);
-            return i==null || amount<0 ? -1 : NativeResonanceSavedData.get(server).recover(i.maid,i.owner,i.binding,com.maidweapon.port.config.NativeRules.resonance(),amount);
-        }catch(RuntimeException rejected){return -1;}
+        try { return recover(server,live(server,owner,maid),amount); }
+        catch(RuntimeException rejected){return -1;}
     }
     private NativeResonanceService(){}
 }

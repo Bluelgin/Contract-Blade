@@ -73,7 +73,7 @@ public final class NativeShrineVerification {
             check(NativeChannelService.selected(level.getServer(),p.getUUID(),blade)!=null,"missing stored native authority");
             check(NativeChannelService.selected(level.getServer(),stranger.getUUID(),blade)==null,"foreign authority");
             check(ContractAbilityProgressionService.query(p,blade,WhiteFoxBlessingGrowth.ID).status()
-                ==ContractAbilityProgressionService.Status.READY,"white blessing origin not connected");
+                ==ContractAbilityProgressionService.Status.DENIED,"an original home alone must not award the Black Fox victory blessing");
             // Move to an unobstructed position; the shrine stand itself is inside authored geometry.
             p.moveTo(origin.getX()+8.5,origin.getY()+19,origin.getZ()+8.5,0,0);
             level.getChunkAt(p.blockPosition());

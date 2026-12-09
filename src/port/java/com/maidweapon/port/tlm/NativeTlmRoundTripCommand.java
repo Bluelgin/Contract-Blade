@@ -430,6 +430,9 @@ public final class NativeTlmRoundTripCommand {
             require(observed!=null&&observed==level.getEntity(liveRef.maid()),"Actual saved LIVE entity failed evidence reauthorization");
             require(PortContractLifecycleTrial.capture(level,observed,OWNER,"ProbeOwner",liveCarrier),"Reauthorized LIVE entity recall");
             require(NativeChannelService.selectedLive(server,OWNER,forged)==null,"Stale live carrier revived after recall");
+            var mastery=com.maidweapon.port.mastery.NativeMasteryData.get(server).read(NativeGameplayVerification.MASTERY_OWNER);
+            require(mastery.level()==2&&mastery.totalKills()==3&&mastery.unlockedTier()==1,"Restart lost mastery progress or tier");
+            LOGGER.info("NATIVE_MASTERY_RESTART_PASS: real combat mastery, total and tier across two server launches");
             java.nio.file.Files.delete(path);
             LOGGER.info("PORT_NATIVE_RESTART_PASS: actual second boot, item and ledger reload, native inventory and pool, recall and stale ticket; saved LIVE entity reauthorization with exact journal/ledger/attachment/lease evidence");
             return 1;
