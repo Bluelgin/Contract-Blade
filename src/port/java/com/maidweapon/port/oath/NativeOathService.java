@@ -1,7 +1,15 @@
 package com.maidweapon.port.oath;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.maidweapon.port.companion.NativeCompanionService;
+import com.maidweapon.port.interior.NativeInteriorService;
+import com.maidweapon.port.item.NativeCarriers;
+import com.maidweapon.port.config.NativeRules;
+import com.maidweapon.port.config.OathConfig;
 import com.maidweapon.port.domain.oath.OathRules;
+import com.maidweapon.port.fox.challenge.NativeBlackCombatScope;
+import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
+import com.maidweapon.port.mastery.NativeCombatCredits;
 import com.maidweapon.port.domain.resonance.ResonanceRules;
 import com.maidweapon.port.domain.resonance.ResonanceRules.Payment;
 import com.maidweapon.port.network.PortStatusNetwork;
@@ -13,11 +21,18 @@ import com.maidweapon.port.tlm.PortContractLifecycleTrial;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -28,7 +43,10 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
  * The native journal still governs recovery of any interrupted live maid.
  */
 public final class NativeOathService {
-    private record Session(ContractReference ref,EntityMaid maid){}
+    private record Session(ContractReference ref,EntityMaid maid,OathCooperation cooperation){}
+    private record Actor(ServerPlayer owner,EntityMaid maid){
+        boolean isMaid(){return maid!=null;}
+    }
     private static final Map<ServerPlayer,Session> ACTIVE=new WeakHashMap<>();
     private static boolean ring(EntityMaid maid){
         return com.maidweapon.port.tlm.NativeBaubleCapabilities.live(maid)==com.maidweapon.port.tlm.NativeBaubleCapabilities.Ultimate.OATH;
@@ -52,11 +70,16 @@ public final class NativeOathService {
         var p=server.getPlayerList().getPlayer(owner);var s=p==null?null:ACTIVE.get(p);
         return s!=null&&s.ref().maid().equals(maid)&&s.ref().binding().equals(binding);
     }
-    private static boolean empowered(EntityMaid maid){
+    private static ServerPlayer owner(EntityMaid maid){
         var server=maid.getServer();var owner=maid.getOwnerUUID();
-        if(server==null||owner==null)return false;
-        var p=server.getPlayerList().getPlayer(owner);var s=p==null?null:ACTIVE.get(p);
-        return s!=null&&s.maid()==maid&&valid(p,s);
+        if(server==null||owner==null)return null;
+        return maid.level().getPlayerByUUID(owner) instanceof ServerPlayer local
+            ? local : server.getPlayerList().getPlayer(owner);
+    }
+    private static Session activeSession(ServerPlayer owner,EntityMaid maid){
+        if(owner==null)return null;
+        var s=ACTIVE.get(owner);
+        return s!=null&&(maid==null||s.maid()==maid)&&valid(owner,s)?s:null;
     }
     public static boolean active(ServerPlayer p){
         var s=ACTIVE.get(p);return s!=null&&valid(p,s);
@@ -71,38 +94,42 @@ public final class NativeOathService {
         try { PortStatusNetwork.publishOath(p,burning,current); }
         catch(RuntimeException ignored){ /* Presentation cannot interrupt the contract. */ }
     }
-    /** Trusted input: resolve actual held stack; never accept owner or cost from packet. */
+    /** Trusted input: either summon from the actual held blade or use the sole following maid. */
     public static boolean toggle(ServerPlayer p){
         if(p.getServer()==null||!p.getServer().isSameThread()||!p.isAlive()||p.isSpectator())return false;
         if(ACTIVE.containsKey(p)){end(p,false);return true;}
-        if(p.containerMenu!=p.inventoryMenu||com.maidweapon.port.interior.NativeInteriorService.recovering(p))return false;
+        if(p.containerMenu!=p.inventoryMenu||NativeInteriorService.inside(p)||NativeInteriorService.recovering(p))return false;
         var server=p.getServer();var held=p.getMainHandItem();
-        var ref=NativeChannelService.displayReference(held);
-        if(ref==null)return false;
         try{
             var data=NativeOathData.get(server);
-            if(data.resting(p.getUUID(),ref.maid()))return false;
-            var live=NativeChannelService.selectedLive(server,p.getUUID(),held);
-            var stored=NativeChannelService.selected(server,p.getUUID(),held);
-            if(live==null&&stored==null)return false;
-            // Exactly one selected live companion; dormant channels do not count.
-            var seen=new java.util.HashSet<UUID>();
+            var stored=NativeCarriers.formalWeapon(held)?NativeChannelService.selected(server,p.getUUID(),held):null;
+            // A stored ring on the held blade represents a distinct companion, never a way to
+            // activate a second coexistence while another selected contract is following.
+            boolean summon=stored!=null&&com.maidweapon.port.tlm.NativeBaubleCapabilities.stored(server,stored)
+                ==com.maidweapon.port.tlm.NativeBaubleCapabilities.Ultimate.OATH;
+            ContractReference ref=summon?stored:null;
+            EntityMaid live=null;
             for(int i=0;i<p.getInventory().getContainerSize();i++){
-                for(var entry:NativeChannelService.recoveryEntries(server,p.getUUID(),p.getInventory().getItem(i))){
-                    if(entry.live()!=null&&seen.add(entry.reference().maid())&&!entry.reference().maid().equals(ref.maid()))return false;
-                }
+                var stack=p.getInventory().getItem(i);
+                if(!NativeCarriers.formalWeapon(stack))continue;
+                var follower=NativeChannelService.selectedLive(server,p.getUUID(),stack);
+                if(follower==null||NativeCompanionService.resident(follower))continue;
+                if(ref!=null)return false;
+                ref=NativeChannelService.displayReference(stack);
+                live=follower;
             }
-            if(live==null){
+            if(ref==null||data.resting(p.getUUID(),ref.maid()))return false;
+            if(summon){
                 if(NativeResonanceService.currentStored(server,p.getUUID(),held)<=0)return false;
-                if(com.maidweapon.port.tlm.NativeBaubleCapabilities.stored(server,stored)!=com.maidweapon.port.tlm.NativeBaubleCapabilities.Ultimate.OATH)return false;
                 if(!held.has(com.maidweapon.port.init.PortDataTypes.CONTRACT_CHANNELS.get())
                     &&!NativeChannelService.convertExternal(server,p.getUUID(),held))return false;
                 live=PortContractLifecycleTrial.manifest(p.serverLevel(),p.blockPosition().relative(p.getDirection()),p.getUUID(),held);
                 if(live==null)return false;
+                ref=NativeChannelService.displayReference(held);
             }
-            ref=NativeChannelService.displayReference(held);
-            if(ref==null||live.level()!=p.level()||!ring(live)||NativeResonanceService.currentLive(server,p.getUUID(),live)<=0)return false;
-            ACTIVE.put(p,new Session(ref,live));
+            if(ref==null||live==null||live.level()!=p.level()||!ring(live)
+                    ||NativeResonanceService.currentLive(server,p.getUUID(),live)<=0)return false;
+            ACTIVE.put(p,new Session(ref,live,new OathCooperation()));
             publishVisual(p,true,visualBalance(p));
             p.displayClientMessage(Component.translatable("maid_weapon.native.oath.started"),true);return true;
         }catch(Exception rejected){return false;}
@@ -142,24 +169,82 @@ public final class NativeOathService {
         }
     }
     public static void stop(ServerStoppingEvent e){for(var p:e.getServer().getPlayerList().getPlayers())end(p,false);}
-    public static void damage(LivingIncomingDamageEvent e){
-        if(e.getEntity().level().isClientSide||e.isCanceled()||!(e.getAmount()>0)||!Float.isFinite(e.getAmount()))return;
-        if(e.getEntity() instanceof EntityMaid maid&&empowered(maid)){e.setCanceled(true);return;}
-        try {
-        double multiplier=1;
-        var source=e.getSource();var actor=source.getEntity();
-        boolean direct=actor!=null&&actor==source.getDirectEntity();
-        if(direct&&actor instanceof ServerPlayer p){
-            if(active(p))multiplier*=1+com.maidweapon.port.config.NativeRules.oath(com.maidweapon.port.config.OathConfig.PLAYER_DAMAGE,OathRules.PLAYER_DAMAGE);
-            multiplier*=(1-Math.min(.5,NativeOathData.get(p.getServer()).penalty(p.getUUID())*com.maidweapon.port.config.NativeRules.oath(com.maidweapon.port.config.OathConfig.BACKLASH_OUT,OathRules.BACKLASH_OUT)));
-        }else if(direct&&actor instanceof EntityMaid maid&&empowered(maid))multiplier*=1+com.maidweapon.port.config.NativeRules.oath(com.maidweapon.port.config.OathConfig.MAID_DAMAGE,OathRules.MAID_DAMAGE);
-        if(e.getEntity() instanceof ServerPlayer p){
-            if(active(p))multiplier*=1-com.maidweapon.port.config.NativeRules.oath(com.maidweapon.port.config.OathConfig.PLAYER_DEFENSE,OathRules.PLAYER_DEFENSE);
-            multiplier*=(1+Math.min(.5,NativeOathData.get(p.getServer()).penalty(p.getUUID())*com.maidweapon.port.config.NativeRules.oath(com.maidweapon.port.config.OathConfig.BACKLASH_IN,OathRules.BACKLASH_IN)));
+    private static Actor actor(DamageSource source,LivingEntity target){
+        Entity caused=source.getEntity(), direct=source.getDirectEntity();
+        // SlashBlade area hits may set both DamageSource arguments to the owner.
+        // A scoped proxy is never accepted as a fresh direct swing without launch proof.
+        if(NativeSlashBladeSupport.loaded()&&NativeBlackCombatScope.currentProjectile()!=null){
+            var hit=NativeCombatCredits.resolveHit(source);
+            if(hit==null)return null;
+            caused=caused instanceof EntityMaid?caused:hit.owner();
+        }else if(direct instanceof Projectile shot){
+            if(shot.level()!=target.level()||shot.getOwner()==null||shot.getOwner()!=caused)return null;
+        }else if(caused!=direct){
+            var hit=NativeCombatCredits.resolveHit(source);
+            if(hit==null)return null;
+            caused=hit.owner();
         }
-        // Unknown mod target caps are not safe to amplify. Vanilla-only positive bonus for this probe.
-        if(multiplier>1&&!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getEntity().getType()).getNamespace().equals("minecraft"))multiplier=1;
-        e.setAmount((float)Math.min(Float.MAX_VALUE,e.getAmount()*multiplier));
+        if(caused==null||caused.level()!=target.level())return null;
+        EntityMaid maid=caused instanceof EntityMaid m?m:null;
+        ServerPlayer player=caused instanceof ServerPlayer p?p:maid==null?null:owner(maid);
+        if(player==null||player.level()!=target.level()||player.getServer()==null
+                ||!player.getServer().isSameThread()||!player.isAlive()||player.isSpectator())return null;
+        return new Actor(player,maid);
+    }
+
+    private static boolean nativeTarget(LivingEntity target){
+        return BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getNamespace().equals("minecraft");
+    }
+    private static boolean cooperationTarget(Actor actor,LivingEntity target){
+        return nativeTarget(target)&&target instanceof Enemy&&!target.isAlliedTo(actor.owner());
+    }
+    /** Only real, positive damage can set up the opposite attacker's same-target bonus. */
+    public static void damaged(LivingDamageEvent.Post e){
+        var target=e.getEntity();
+        if(target.level().isClientSide||!(e.getNewDamage()>0)||!Float.isFinite(e.getNewDamage())
+                ||!nativeTarget(target)||!(target instanceof Enemy))return;
+        try{
+            var actor=actor(e.getSource(),target);
+            if(actor==null||!cooperationTarget(actor,target))return;
+            var s=activeSession(actor.owner(),actor.maid());
+            if(s!=null)s.cooperation().record(target,actor.isMaid(),target.level().getGameTime());
+        }catch(RuntimeException rejected){ /* Unreadable authority cannot create hit proof. */ }
+    }
+
+    public static void damage(LivingIncomingDamageEvent e){
+        var target=e.getEntity();
+        if(target.level().isClientSide||e.isCanceled()||!(e.getAmount()>0)||!Float.isFinite(e.getAmount()))return;
+        try{
+            if(target instanceof EntityMaid maid&&activeSession(owner(maid),maid)!=null){
+                e.setCanceled(true);return;
+            }
+            double multiplier=1;
+            var actor=actor(e.getSource(),target);
+            if(actor!=null){
+                var s=activeSession(actor.owner(),actor.maid());
+                if(s!=null&&nativeTarget(target)){
+                    multiplier*=1+(actor.isMaid()?NativeRules.oath(OathConfig.MAID_DAMAGE,OathRules.MAID_DAMAGE)
+                        :NativeRules.oath(OathConfig.PLAYER_DAMAGE,OathRules.PLAYER_DAMAGE));
+                    double bonus=NativeRules.oath(OathConfig.COOP_DAMAGE,.15);
+                    int interval=OathConfig.SPEC.isLoaded()?OathConfig.COOP_INTERVAL.get():20;
+                    if(bonus>0&&cooperationTarget(actor,target)&&s.cooperation().boosted(
+                            target,actor.isMaid(),target.level().getGameTime(),interval))
+                        multiplier*=1+bonus;
+                }
+                if(!actor.isMaid()){
+                    var p=actor.owner();
+                    multiplier*=1-Math.min(.5,NativeOathData.get(p.getServer()).penalty(p.getUUID())
+                        *NativeRules.oath(OathConfig.BACKLASH_OUT,OathRules.BACKLASH_OUT));
+                }
+            }
+            if(target instanceof ServerPlayer p){
+                if(active(p))multiplier*=1-NativeRules.oath(OathConfig.PLAYER_DEFENSE,OathRules.PLAYER_DEFENSE);
+                multiplier*=1+Math.min(.5,NativeOathData.get(p.getServer()).penalty(p.getUUID())
+                    *NativeRules.oath(OathConfig.BACKLASH_IN,OathRules.BACKLASH_IN));
+            }
+            // Unknown mod target caps are not safe to amplify.
+            if(multiplier>1&&!nativeTarget(target))multiplier=1;
+            e.setAmount((float)Math.min(Float.MAX_VALUE,e.getAmount()*multiplier));
         }catch(RuntimeException rejected){ /* Unknown data must not grant an effect. */ }
     }
     private NativeOathService(){}
