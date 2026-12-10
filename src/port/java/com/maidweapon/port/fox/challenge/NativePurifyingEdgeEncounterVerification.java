@@ -62,6 +62,7 @@ public final class NativePurifyingEdgeEncounterVerification {
             owner.setItemInHand(InteractionHand.MAIN_HAND,donor);
             unstamped=shoot(owner);
             owner.setItemInHand(InteractionHand.MAIN_HAND,blade);
+            NativeCombatCredits.joined(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(unstamped,level));
             lose(boss,owner.damageSources().indirectMagic(unstamped,owner),BASE);
 
             lose(boss,ownerHit,BASE+supplement+boss.getMaxHealth()*.01f);

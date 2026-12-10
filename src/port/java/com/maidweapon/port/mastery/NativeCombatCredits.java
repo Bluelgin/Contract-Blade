@@ -40,6 +40,7 @@ public final class NativeCombatCredits {
     private enum Purpose { MASTERY, EMBLEM, NATIVE_BLADE }
     private record Launch(Attack attack, Entity shooter, boolean mastery, boolean emblem, boolean nativeBlade) {}
     private static final Map<Projectile,Launch> LAUNCHES=new WeakHashMap<>();
+    private static final Set<Projectile> OBSERVED_NATIVE_BIRTHS=Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<LivingEntity,Attack> HITS=new WeakHashMap<>();
     private static final Set<LivingEntity> SETTLED=Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<ServerPlayer,Map<UUID,Long>> COMBAT=new WeakHashMap<>();
@@ -122,10 +123,13 @@ public final class NativeCombatCredits {
 
     public static void joined(EntityJoinLevelEvent event) {
         if(event.getLevel().isClientSide() || event.loadedFromDisk() || event.isCanceled()
-                || !(event.getEntity() instanceof Projectile shot) || shot.getOwner()==null) return;
-        Entity shooter=shot.getOwner();
+                || !(event.getEntity() instanceof Projectile shot)) return;
         boolean slash=BuiltInRegistries.ENTITY_TYPE.getKey(shot.getType()).getNamespace().equals("slashblade")
             && NativeSlashBladeSupport.loaded();
+        // Remember even unqualified births: a later join cannot attach new SE provenance.
+        boolean nativeBirth=slash && OBSERVED_NATIVE_BIRTHS.add(shot);
+        Entity shooter=shot.getOwner();
+        if(shooter==null) return;
         // Ignore unrelated projectiles before consulting contract state. Only the identified native shooter is evidence.
         boolean formation=slash && BladeOrigins.formation(shot);
         boolean ordinary=shooter instanceof ServerPlayer p && !formation
@@ -136,7 +140,7 @@ public final class NativeCombatCredits {
         boolean mastery=slash && NativeSlashBladeSupport.isBlade(a.carrier());
         if(!mastery && !ordinary) return;
         // A duplicate event cannot substitute the carrier after launch.
-        boolean nativeBlade=mastery && (shooter instanceof ServerPlayer
+        boolean nativeBlade=nativeBirth && mastery && (shooter instanceof ServerPlayer
                 || shooter instanceof EntityMaid maid && NativeSlashBladeProjection.matches(a.owner(),maid,a.carrier()));
         remember(shot,new Launch(a,shooter,mastery,ordinary,nativeBlade));
     }
