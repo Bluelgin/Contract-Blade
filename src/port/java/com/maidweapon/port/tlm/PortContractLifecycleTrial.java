@@ -24,6 +24,18 @@ public final class PortContractLifecycleTrial {
 
     public static boolean capture(ServerLevel level, EntityMaid live, UUID owner,
                                   String ownerName, ItemStack carrier) {
+        return capture(level, live, owner, ownerName, carrier, false, () -> true);
+    }
+
+    static boolean recaptureReleasedToSlab(ServerLevel level, EntityMaid live, UUID owner,
+                                           String ownerName, ItemStack preparedSlab,
+                                           java.util.function.BooleanSupplier sourcePresent) {
+        return capture(level, live, owner, ownerName, preparedSlab, true, sourcePresent);
+    }
+
+    private static boolean capture(ServerLevel level, EntityMaid live, UUID owner, String ownerName,
+                                   ItemStack carrier, boolean releasedSlab,
+                                   java.util.function.BooleanSupplier sourcePresent) {
         if (level == null || live == null || owner == null || !level.getServer().isSameThread()) return false;
         ContractReference ref = null;
         UUID stagedBinding = null;
@@ -32,15 +44,17 @@ public final class PortContractLifecycleTrial {
         ContractChannels priorChannels = carrier == null ? null : carrier.get(PortDataTypes.CONTRACT_CHANNELS.get());
         ContractChannels writtenChannels = null;
         try {
-            if (live.level() != level || live.isRemoved() || !live.isAlive()
+            if (!sourcePresent.getAsBoolean() || live.level() != level || live.isRemoved() || !live.isAlive()
                     || level.getEntity(live.getUUID()) != live || !owner.equals(live.getOwnerUUID())
-                    || !validCarrier(carrier) || carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())
+                    || !validCaptureCarrier(carrier, releasedSlab) || carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())
                     || ContractStackDataAccess.hasOwnedData(carrier)) return false;
             store = NativeContractStore.get(level.getServer());
             UUID maid = live.getUUID();
             var journal = NativeTransferJournal.get(level.getServer());
-            if (!journal.permits(maid)) return false;
+            if (!journal.permits(maid) && (!releasedSlab
+                    || !com.maidweapon.port.recovery.NativeLiveReconciliation.acknowledgeReleasedSlab(level.getServer(),live))) return false;
             var v = store.inspect(maid);
+            if (releasedSlab && (v == null || priorChannels != null)) return false;
             if (priorChannels != null) {
                 if (NativeChannelService.recall(level.getServer(),owner,carrier,maid)==null) return false;
             } else if (store.hasLiveLease(maid)||(v!=null&&!store.originMatches(maid,java.util.Optional.empty()))) return false;
@@ -61,8 +75,8 @@ public final class PortContractLifecycleTrial {
             if (!com.maidweapon.port.projection.NativeProjectionService.clear(live)) return false;
             // Events receive a staged copy; foreign carrier modifications are not committed by this probe.
             CompoundTag snapshot = TlmNativeTransformBridge.captureSnapshot(live, carrier.copy());
-            if (live.isRemoved() || level.getEntity(maid) != live || !owner.equals(live.getOwnerUUID())
-                    || !validCarrier(carrier)
+            if (!sourcePresent.getAsBoolean() || live.isRemoved() || level.getEntity(maid) != live || !owner.equals(live.getOwnerUUID())
+                    || !validCaptureCarrier(carrier, releasedSlab)
                     || carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())
                     || ContractStackDataAccess.hasOwnedData(carrier)
                     || !live.hasData(PortDataTypes.MAID_BINDING)
@@ -166,7 +180,8 @@ public final class PortContractLifecycleTrial {
                     || !owner.equals(candidate.getOwnerUUID()) || !candidate.hasData(PortDataTypes.MAID_BINDING)
                     || !ref.binding().equals(candidate.getData(PortDataTypes.MAID_BINDING)))
                 throw new IllegalStateException("World publication rejected");
-            store.completeManifest(ref, op, channels!=null);
+            if (channels==null && NativeSoulSlabService.filled(carrier)) store.completeSoulSlabRelease(ref, op);
+            else store.completeManifest(ref, op, channels!=null);
             if (channels==null) carrier.remove(PortDataTypes.CONTRACT_REFERENCE.get());
             return candidate;
         } catch (Exception failure) {
@@ -184,6 +199,12 @@ public final class PortContractLifecycleTrial {
             }
             return null;
         }
+    }
+
+    private static boolean validCaptureCarrier(ItemStack stack, boolean releasedSlab) {
+        return releasedSlab ? NativeSoulSlabService.filled(stack)
+            && !stack.has(PortDataTypes.CONTRACT_CHANNELS.get())
+            && !com.maidweapon.port.projection.NativeProjection.isCopy(stack) : validCarrier(stack);
     }
 
     private static boolean validCarrier(ItemStack stack) {

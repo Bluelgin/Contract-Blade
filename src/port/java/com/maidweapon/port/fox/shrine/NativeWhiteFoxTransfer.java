@@ -73,8 +73,8 @@ public final class NativeWhiteFoxTransfer {
                 new ContractChannels(channels.external(),remaining,channels.external().isPresent()?Optional.empty():Optional.of(remaining.getFirst().id()));
             var output=new ItemStack(NativeContent.WHITE_FOX_SEAL.get());
             var snapshot=store.readStored(ref);var op=UUID.randomUUID();
-            var moved=store.beginWhiteFoxTransfer(ref,op);
-            NativeTransferJournal.get(server).writeIntent(moved,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+            var moved=store.beginWhiteFoxTransfer(ref,op,nextRef ->
+                NativeTransferJournal.get(server).writeIntent(nextRef,op,NativeTransferJournal.Kind.CAPTURE,snapshot));
             output.set(PortDataTypes.CONTRACT_REFERENCE.get(),moved);
             store.completeCapture(moved,op);
             if(next==null)weapon.remove(PortDataTypes.CONTRACT_CHANNELS.get());else weapon.set(PortDataTypes.CONTRACT_CHANNELS.get(),next);
@@ -87,8 +87,8 @@ public final class NativeWhiteFoxTransfer {
         try{
             var server=p.getServer();var store=NativeContractStore.get(server);
             var ref=sealReference(seal);var snapshot=store.readStored(ref);var op=UUID.randomUUID();
-            var moved=store.beginWhiteFoxTransfer(ref,op);
-            NativeTransferJournal.get(server).writeIntent(moved,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+            var moved=store.beginWhiteFoxTransfer(ref,op,nextRef ->
+                NativeTransferJournal.get(server).writeIntent(nextRef,op,NativeTransferJournal.Kind.CAPTURE,snapshot));
             var next=new ContractChannels(Optional.empty(),List.of(new ContractChannels.Intrinsic(NativeShrineOffering.WHITE_ID,moved)),Optional.of(NativeShrineOffering.WHITE_ID));
             store.completeCapture(moved,op);
             weapon.set(PortDataTypes.CONTRACT_CHANNELS.get(),next);seal.shrink(1);

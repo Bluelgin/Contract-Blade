@@ -72,6 +72,9 @@ public final class NativeContractStore extends SavedData {
             throw new IllegalStateException("Corrupt contract transition");
         if (e.contains("live_ticket") && (!e.hasUUID("live_ticket") || (phase != Phase.LIVE && phase != Phase.CAPTURING)))
             throw new IllegalStateException("Invalid live carrier lease");
+        if (e.contains("released_ticket") && (!e.hasUUID("released_ticket")
+                || e.contains("live_ticket") || (phase != Phase.LIVE && phase != Phase.CAPTURING)))
+            throw new IllegalStateException("Invalid released soul slab receipt");
         return new View(maid, e.getUUID("owner"), e.getUUID("binding"), phase, ticket, operation);
     }
     /** Only the retained selected carrier may recall this published entity. */
@@ -88,6 +91,12 @@ public final class NativeContractStore extends SavedData {
         var view=inspect(maid);
         return view!=null&&view.phase()==Phase.LIVE&&entry(maid).hasUUID("live_ticket")
             ?new ContractReference(maid,view.owner(),view.binding(),entry(maid).getUUID("live_ticket")):null;
+    }
+    public ContractReference releasedSlabReceipt(UUID maid) {
+        var view = inspect(maid);
+        return view != null && view.phase() == Phase.LIVE && entry(maid).hasUUID("released_ticket")
+            && originMatches(maid, java.util.Optional.empty())
+            ? new ContractReference(maid, view.owner(), view.binding(), entry(maid).getUUID("released_ticket")) : null;
     }
     /** Small live intent metadata; never copies an entity snapshot on a maintenance tick. */
     public java.util.List<ContractReference> liveLeases(UUID owner) {
@@ -207,18 +216,18 @@ public final class NativeContractStore extends SavedData {
         return ref;
     }
     /** Move a sealed ordinary contract to another carrier, invalidating every old copy. */
-    public ContractReference beginCarrierTransfer(ContractReference ref,UUID operation) throws IOException {
+    public ContractReference beginCarrierTransfer(ContractReference ref,UUID operation,CaptureIntent intent) throws IOException {
         require(ref,Phase.STORED);
         if(!originMatches(ref.maid(),java.util.Optional.empty()))throw new IllegalStateException("Intrinsic origin cannot become a native soul slab");
-        return rotateStoredCarrier(ref,operation);
+        return rotateStoredCarrier(ref,operation,intent);
     }
     /** White Fox only; the caller must validate the actual table inputs and journal. */
-    public ContractReference beginWhiteFoxTransfer(ContractReference ref,UUID operation) throws IOException {
+    public ContractReference beginWhiteFoxTransfer(ContractReference ref,UUID operation,CaptureIntent intent) throws IOException {
         require(ref,Phase.STORED);
         if(!originMatches(ref.maid(),java.util.Optional.of(com.maidweapon.port.fox.shrine.NativeShrineOffering.WHITE_ID)))throw new IllegalStateException("Not a White Fox origin");
-        return rotateStoredCarrier(ref,operation);
+        return rotateStoredCarrier(ref,operation,intent);
     }
-    private ContractReference rotateStoredCarrier(ContractReference ref,UUID operation) throws IOException {
+    private ContractReference rotateStoredCarrier(ContractReference ref,UUID operation,CaptureIntent intent) throws IOException {
         // Preserve the original readStored validation, but there is no
         // external caller to give a defensive copy to during ticket rotation.
         CompoundTag current = entry(ref.maid());
@@ -228,8 +237,11 @@ public final class NativeContractStore extends SavedData {
         next.putUUID("ticket", ticket);
         next.putUUID("operation", Objects.requireNonNull(operation));
         next.putString("phase", Phase.CAPTURING.name());
+        var moved = new ContractReference(ref.maid(), ref.owner(), ref.binding(), ticket);
+        // The old carrier remains authoritative until its replacement intent is durable.
+        intent.write(moved);
         put(ref.maid(), next);
-        return new ContractReference(ref.maid(), ref.owner(), ref.binding(), ticket);
+        return moved;
     }
     /**
      * Transitions only edit record metadata. The store owns the snapshot and
@@ -343,6 +355,13 @@ public final class NativeContractStore extends SavedData {
             setDirty();
         }
     }
+    public void completeSoulSlabRelease(ContractReference ref, UUID op) {
+        if (!originMatches(ref.maid(), java.util.Optional.empty()))
+            throw new IllegalStateException("Intrinsic spirit cannot be released by a soul slab");
+        completeManifest(ref, op, false);
+        entry(ref.maid()).putUUID("released_ticket", ref.ticket());
+        setDirty();
+    }
     public void abortManifestWithStoredEvidence(ContractReference ref, UUID op) {
         finish(ref, op, Phase.MANIFESTING, Phase.STORED);
     }
@@ -353,7 +372,7 @@ public final class NativeContractStore extends SavedData {
         CompoundTag next = copyEntryForTransition(entry(ref.maid()));
         next.putString("phase", nextPhase.name());
         next.remove("operation");
-        if (nextPhase == Phase.STORED) { next.remove("live_ticket"); next.remove("resident"); }
+        if (nextPhase == Phase.STORED) { next.remove("live_ticket"); next.remove("released_ticket"); next.remove("resident"); }
         if (nextPhase == Phase.LIVE) {
             next.remove("ticket");
             next.remove("snapshot");

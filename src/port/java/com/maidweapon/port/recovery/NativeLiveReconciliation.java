@@ -16,17 +16,34 @@ public final class NativeLiveReconciliation {
         if(!server.isSameThread() || maid==null) return false;
         var view=NativeContractStore.get(server).inspect(maid);
         if(view==null || view.phase()!=NativeContractStore.Phase.LIVE) return false;
+        var lease=NativeContractStore.get(server).liveReference(maid);
+        return lease != null && observesUniqueMaid(server,view)
+            && NativeTransferJournal.get(server).acknowledgeObservedLive(view,lease);
+    }
+
+    /** Reopens capture after a clean restart, only for the already present, released maid. */
+    public static boolean acknowledgeReleasedSlab(MinecraftServer server, EntityMaid maid) throws java.io.IOException {
+        if (!server.isSameThread() || maid == null) return false;
+        var store = NativeContractStore.get(server);
+        var receipt = store.releasedSlabReceipt(maid.getUUID());
+        if (receipt == null || !(maid.level() instanceof net.minecraft.server.level.ServerLevel level)
+                || level.getEntity(maid.getUUID()) != maid) return false;
+        var view = store.inspect(maid.getUUID());
+        return observesUniqueMaid(server, view)
+            && NativeTransferJournal.get(server).acknowledgeObservedLive(view, receipt);
+    }
+
+    private static boolean observesUniqueMaid(MinecraftServer server, NativeContractStore.View view) {
         int observed=0;
         for(var level:server.getAllLevels()){
-            var entity=level.getEntity(maid);
+            var entity=level.getEntity(view.maid());
             if(entity==null) continue;
             observed++;
             if(!(entity instanceof EntityMaid m) || !m.isAlive() || m.isRemoved()
                 || !view.owner().equals(m.getOwnerUUID()) || !m.hasData(PortDataTypes.MAID_BINDING)
                 || !view.binding().equals(m.getData(PortDataTypes.MAID_BINDING))) return false;
         }
-        var lease=NativeContractStore.get(server).liveReference(maid);
-        return observed==1 && lease!=null && NativeTransferJournal.get(server).acknowledgeObservedLive(view,lease);
+        return observed==1;
     }
     /** Ordinary input may reauthorize only its exact existing live lease. */
     public static boolean acknowledge(net.minecraft.server.MinecraftServer server,UUID owner,net.minecraft.world.item.ItemStack carrier){

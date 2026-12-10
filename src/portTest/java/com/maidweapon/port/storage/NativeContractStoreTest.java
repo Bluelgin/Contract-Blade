@@ -89,7 +89,10 @@ class NativeContractStoreTest {
         store.completeCapture(initial, capture);
 
         var transfer = UUID.randomUUID();
-        var rotated = store.beginCarrierTransfer(initial, transfer);
+        var rotated = store.beginCarrierTransfer(initial, transfer, proposed -> {
+            assertEquals(initial.ticket(), store.inspect(maid).ticket());
+            assertNotEquals(initial.ticket(), proposed.ticket());
+        });
         assertNotEquals(initial.ticket(), rotated.ticket());
         assertEquals(NativeContractStore.Phase.CAPTURING, store.inspect(maid).phase());
         var disk = store.save(new CompoundTag(), null);
@@ -118,8 +121,24 @@ class NativeContractStoreTest {
         disk.getCompound("records").getCompound(maid.toString()).getCompound("snapshot")
             .putUUID("Owner", UUID.randomUUID());
         var corrupt = NativeContractStore.load(disk, null);
-        assertThrows(java.io.IOException.class, () -> corrupt.beginCarrierTransfer(ref, UUID.randomUUID()));
+        assertThrows(java.io.IOException.class, () -> corrupt.beginCarrierTransfer(ref, UUID.randomUUID(), unused -> fail("invalid snapshot reached journal")));
         assertEquals(disk, corrupt.save(new CompoundTag(), null));
+    }
+
+    @Test void failedTransferIntentLeavesPriorTicketSnapshotAndPhaseUnchanged() throws Exception {
+        var store = new NativeContractStore();
+        store.registerLive(maid, owner, binding);
+        var capture = UUID.randomUUID();
+        var initial = store.beginCapture(maid, owner, binding, capture, snapshot());
+        store.completeCapture(initial, capture);
+        var before = store.save(new CompoundTag(), null);
+        var attempted = UUID.randomUUID();
+        assertThrows(java.io.IOException.class, () -> store.beginCarrierTransfer(initial, attempted, proposed -> {
+            assertNotEquals(initial.ticket(), proposed.ticket());
+            throw new java.io.IOException("cannot persist replacement intent");
+        }));
+        assertEquals(before, store.save(new CompoundTag(), null));
+        assertEquals(snapshot(), store.readStored(initial));
     }
 
     @Test void unknownSchemaPreservedAndInvalidSnapshotDoesNotMutate() {

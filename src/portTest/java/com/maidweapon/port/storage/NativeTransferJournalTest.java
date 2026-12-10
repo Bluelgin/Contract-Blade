@@ -64,6 +64,36 @@ class NativeTransferJournalTest {
         b.writeIntent(ref,manifest,NativeTransferJournal.Kind.MANIFEST,s);
         assertFalse(new NativeTransferJournal(dir,UUID.randomUUID()).permitsStored(reloaded,ref));
     }
+    @Test void releasedSlabReceiptSurvivesRestartWithoutBecomingCarrierLease() throws Exception {
+        var maid=UUID.randomUUID(); var owner=UUID.randomUUID(); var binding=UUID.randomUUID();
+        var snapshot=new CompoundTag(); snapshot.putUUID("UUID",maid); snapshot.putUUID("Owner",owner);
+        var store=new NativeContractStore();
+        store.registerLive(maid,owner,binding);
+        var op=UUID.randomUUID();
+        var ref=store.beginCapture(maid,owner,binding,op,snapshot);
+        store.completeCapture(ref,op);
+        var directory=temp.resolve("release");
+        var journal=new NativeTransferJournal(directory,UUID.randomUUID());
+        var release=UUID.randomUUID();
+        store.beginManifest(ref,release);
+        journal.writeIntent(ref,release,NativeTransferJournal.Kind.MANIFEST,snapshot);
+        store.completeSoulSlabRelease(ref,release);
+        var reloaded=NativeContractStore.load(store.save(new CompoundTag(),null),null);
+        var restarted=new NativeTransferJournal(directory,UUID.randomUUID());
+        assertEquals(ref,reloaded.releasedSlabReceipt(maid));
+        assertFalse(reloaded.hasLiveLease(maid));
+        assertThrows(IllegalStateException.class, () -> reloaded.readStored(ref));
+        assertFalse(restarted.permits(maid));
+        assertTrue(restarted.acknowledgeObservedLive(reloaded.inspect(maid),reloaded.releasedSlabReceipt(maid)));
+        var recapture=UUID.randomUUID();
+        var fresh=reloaded.beginCapture(maid,owner,binding,recapture,snapshot,next ->
+                restarted.writeIntent(next,recapture,NativeTransferJournal.Kind.CAPTURE,snapshot));
+        reloaded.completeCapture(fresh,recapture);
+        assertNotEquals(ref.ticket(),fresh.ticket());
+        assertNull(reloaded.releasedSlabReceipt(maid));
+        assertThrows(IllegalStateException.class, () -> reloaded.readStored(ref));
+    }
+
     @Test void malformedJournalDoesNotAuthorize() throws Exception {
         var maid=UUID.randomUUID(); var dir=temp.resolve("journal"); Files.createDirectories(dir);
         Files.writeString(dir.resolve(maid+".nbt"),"corrupt");

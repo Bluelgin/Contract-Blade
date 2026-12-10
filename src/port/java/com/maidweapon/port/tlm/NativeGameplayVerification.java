@@ -112,10 +112,30 @@ final class NativeGameplayVerification {
   check(release.isCanceled()&&free instanceof EntityMaid&&NativeSoulSlabService.empty(p.getMainHandItem()),"native soul slab release did not return an empty slab");
   var freeMaid=(EntityMaid)free;check(freeMaid.getMaidInv().getStackInSlot(0).getCount()==19,"release lost inventory");
   check(!NativeSoulSlabService.importInto(p,new ItemStack(NativeContent.SWORD.get()),oldSlab),"released soul slab copy revived");
-  // The genuinely released maid can use TLM's normal slab interaction again.
-  p.getCooldowns().removeCooldown(p.getMainHandItem().getItem());
-  net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent(p,freeMaid,p.getMainHandItem()));
-  var recaptured=p.getMainHandItem();check(NativeSoulSlabService.filled(recaptured)&&freeMaid.isRemoved(),"released maid cannot return through native TLM slab capture");
+  // The same ordinary interaction must support a second release, not only a rebind.
+  EntityMaid current=freeMaid;
+  ItemStack recaptured=ItemStack.EMPTY;
+  for(int cycle=0;cycle<2;cycle++){
+   p.getCooldowns().removeCooldown(p.getMainHandItem().getItem());
+   var recapture=new com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent(p,current,p.getMainHandItem());
+   net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(recapture);
+   recaptured=p.getMainHandItem();
+   check(recapture.isCanceled()&&NativeSoulSlabService.filled(recaptured)&&current.isRemoved()
+      &&NativeChannelService.selected(level.getServer(),p.getUUID(),recaptured)!=null,"released maid could not be recaptured to an authorized soul slab");
+   if(cycle==0){
+    var beforeSecondRelease=recaptured.copy();
+    var secondRelease=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,place.below(),releaseHit);
+    NativeSoulSlabService.interact(secondRelease);
+    var secondMaid=level.getEntity(id);
+    check(secondRelease.isCanceled()&&secondRelease.getCancellationResult()==InteractionResult.SUCCESS
+        &&secondMaid instanceof EntityMaid&&NativeSoulSlabService.empty(p.getMainHandItem()),"repeated release did not restore the same maid");
+    current=(EntityMaid)secondMaid;
+    check(current.getMaidInv().getStackInSlot(0).getCount()==19&&current.getExperience()==47
+        &&current.getModelId().equals("contract_fox:fox_white"),"second release changed maid data");
+    check(!NativeSoulSlabService.importInto(p,new ItemStack(NativeContent.SWORD.get()),beforeSecondRelease),"second release left an authorized old copy");
+   }
+  }
+  com.mojang.logging.LogUtils.getLogger().info("NATIVE_REPEAT_SOUL_SLAB_PASS");
   var finalWeapon=new ItemStack(NativeContent.SWORD.get());check(NativeSoulSlabService.importInto(p,finalWeapon,recaptured),"released native maid rebind failed");
   check(NativeResonanceService.currentStored(level.getServer(),p.getUUID(),finalWeapon)==875,"native slab round trip reset pool");
   NativeConfigurationVerification.run(p,finalWeapon);

@@ -54,8 +54,8 @@ public final class NativeSoulSlabService {
         var server=player.getServer();var ref=NativeChannelService.selected(server,player.getUUID(),slab);
         if(ref==null||!NativeContractStore.get(server).originMatches(ref.maid(),java.util.Optional.empty()))return false;
         var store=NativeContractStore.get(server);var snapshot=store.readStored(ref);var op=UUID.randomUUID();
-        var moved=store.beginCarrierTransfer(ref,op);
-        NativeTransferJournal.get(server).writeIntent(moved,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+        var moved=store.beginCarrierTransfer(ref,op,nextRef ->
+                NativeTransferJournal.get(server).writeIntent(nextRef,op,NativeTransferJournal.Kind.CAPTURE,snapshot));
         slab.shrink(1);weapon.set(PortDataTypes.CONTRACT_REFERENCE.get(),moved);store.completeCapture(moved,op);
         return true;
     }
@@ -73,20 +73,9 @@ public final class NativeSoulSlabService {
         try{
             var server=p.getServer();var store=NativeContractStore.get(server);
             var ref=NativeChannelService.selected(server,p.getUUID(),weapon);var snapshot=store.readStored(ref);
-            var result=new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_has_maid")));
-            // The native soul slab contains only a bounded preview, never the authoritative full snapshot.
-            var preview=new net.minecraft.nbt.CompoundTag();preview.putUUID("UUID",ref.maid());preview.putUUID("Owner",ref.owner());
-            // TLM 1.21.1 actually serializes its model under model_id.
-            for(var key:new String[]{"CustomName","model_id","MaidName","YsmModelId","YsmModelTexture","YsmModelName"}){
-                if(snapshot.contains(key,net.minecraft.nbt.Tag.TAG_STRING)){
-                    String value=snapshot.getString(key);
-                    if(value.length()<=(key.equals("CustomName")?2048:256))preview.putString(key,value);
-                }
-            }
-            if(snapshot.contains("IsYsmModel",net.minecraft.nbt.Tag.TAG_BYTE))preview.putBoolean("IsYsmModel",snapshot.getBoolean("IsYsmModel"));
-            result.set(InitDataComponent.MAID_INFO.get(),net.minecraft.world.item.component.CustomData.of(preview));
-            var op=UUID.randomUUID();var moved=store.beginCarrierTransfer(ref,op);
-            NativeTransferJournal.get(server).writeIntent(moved,op,NativeTransferJournal.Kind.CAPTURE,snapshot);
+            var result=preview(ref.maid(),ref.owner(),snapshot);
+            var op=UUID.randomUUID();var moved=store.beginCarrierTransfer(ref,op,nextRef ->
+                NativeTransferJournal.get(server).writeIntent(nextRef,op,NativeTransferJournal.Kind.CAPTURE,snapshot));
             result.set(PortDataTypes.CONTRACT_REFERENCE.get(),moved);
             var channels=weapon.get(PortDataTypes.CONTRACT_CHANNELS.get());
             if(channels!=null&&!channels.intrinsic().isEmpty())weapon.set(PortDataTypes.CONTRACT_CHANNELS.get(),new ContractChannels(java.util.Optional.empty(),channels.intrinsic(),java.util.Optional.of(channels.intrinsic().getFirst().id())));
@@ -95,6 +84,22 @@ public final class NativeSoulSlabService {
             return result;
         }catch(Exception rejected){com.mojang.logging.LogUtils.getLogger().warn("Soul slab export rejected; pending transfers remain quarantined",rejected);return ItemStack.EMPTY;}
     }
+    private static ItemStack preview(UUID maid, UUID owner, net.minecraft.nbt.CompoundTag snapshot) {
+        var result=new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_has_maid")));
+        // The native soul slab contains only a bounded preview, never the authoritative full snapshot.
+        var preview=new net.minecraft.nbt.CompoundTag();preview.putUUID("UUID",maid);preview.putUUID("Owner",owner);
+        // TLM 1.21.1 actually serializes its model under model_id.
+        for(var key:new String[]{"CustomName","model_id","MaidName","YsmModelId","YsmModelTexture","YsmModelName"}){
+            if(snapshot.contains(key,net.minecraft.nbt.Tag.TAG_STRING)){
+                String value=snapshot.getString(key);
+                if(value.length()<=(key.equals("CustomName")?2048:256))preview.putString(key,value);
+            }
+        }
+        if(snapshot.contains("IsYsmModel",net.minecraft.nbt.Tag.TAG_BYTE))preview.putBoolean("IsYsmModel",snapshot.getBoolean("IsYsmModel"));
+        result.set(InitDataComponent.MAID_INFO.get(),net.minecraft.world.item.component.CustomData.of(preview));
+        return result;
+    }
+
     /** A stale native TLM slab copy cannot bypass the contract ledger via vanilla item use. */
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem)||!event.getItemStack().has(InitDataComponent.MAID_INFO.get()))return;
@@ -121,8 +126,31 @@ public final class NativeSoulSlabService {
         if(!(event.getPlayer() instanceof ServerPlayer p)||!(event.getStack().getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem))return;
         try{
             var store=NativeContractStore.get(p.getServer());var id=event.getMaid().getUUID();var view=store.inspect(id);
-            if(view!=null&&(view.phase()!=NativeContractStore.Phase.LIVE||store.hasLiveLease(id)||!store.originMatches(id,java.util.Optional.empty()))){
-                event.setCanceled(true);p.displayClientMessage(Component.translatable("maid_weapon.transfer.recall_first"),true);
+            if(view==null)return; // Untracked maids use the upstream interaction unchanged.
+            event.setCanceled(true);
+            var maid=event.getMaid();
+            var source=event.getStack();
+            if(p.getMainHandItem()!=source||!empty(source)||source.has(PortDataTypes.CONTRACT_REFERENCE.get())
+                ||source.has(PortDataTypes.CONTRACT_CHANNELS.get())||ContractStackDataAccess.hasOwnedData(source)
+                ||view.phase()!=NativeContractStore.Phase.LIVE||store.hasLiveLease(id)
+                ||!store.originMatches(id,java.util.Optional.empty())
+                ||!p.getUUID().equals(view.owner())||!p.getUUID().equals(maid.getOwnerUUID())
+                ||!p.isAlive()||p.isSpectator()
+                ||p.getCooldowns().isOnCooldown(source.getItem())){
+                p.displayClientMessage(Component.translatable("maid_weapon.transfer.recall_first"),true);
+                return;
+            }
+            // Do not hand an untracked snapshot to TLM: a later placement would correctly
+            // reject it, but the maid would already be gone. Reissue a durable one-use ref.
+            var icon=new net.minecraft.nbt.CompoundTag();icon.putString("model_id",maid.getModelId());
+            if(maid.hasCustomName())icon.putString("CustomName",
+                Component.Serializer.toJson(maid.getCustomName(),p.registryAccess()));
+            var output=preview(id,p.getUUID(),icon);
+            if(PortContractLifecycleTrial.recaptureReleasedToSlab(p.serverLevel(),maid,p.getUUID(),
+                    p.getScoreboardName(),output,() -> p.getMainHandItem()==source&&empty(source))){
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,output);
+                p.getInventory().setChanged();
+                p.getCooldowns().addCooldown(output.getItem(),20);
             }
         }catch(RuntimeException malformed){event.setCanceled(true);}
     }
