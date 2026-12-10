@@ -106,5 +106,14 @@
   "maid_weapon.native.tip.contract.upgrade.wither": "击败凋灵",
   "maid_weapon.native.tip.contract.upgrade.each_three": "末影龙和凋灵各击败 3 次",
   "maid_weapon.native.tip.contract.upgrade.combined": "累计击败末影龙和凋灵共 %s 次",
-  "maid_weapon.native.tip.contract.upgrade.configured": "击败 %s（%s/%s）"
+  "maid_weapon.native.tip.contract.upgrade.configured": "击败 %s（%s/%s）",
+  "maid_weapon.recovery_photo.available": "刀已损毁，%s 的契约相片可以补领。%s",
+  "maid_weapon.recovery_photo.button": "[领取女仆相片]",
+  "maid_weapon.recovery_photo.hover": "将相片领入背包。",
+  "maid_weapon.recovery_photo.maid": "你的女仆",
+  "maid_weapon.recovery_photo.none": "没有可领取的女仆相片。",
+  "maid_weapon.recovery_photo.full": "背包满了。腾出一格后再领取，相片还在。",
+  "maid_weapon.recovery_photo.received": "已领取女仆相片。拿着它对安全地面的顶面右键可放出女仆。",
+  "maid_weapon.recovery_photo.unavailable": "暂时无法领取这张相片。",
+  "maid_weapon.recovery_photo.retry_login": "相片交接暂未确认。请重新登录后查看领取状态。"
 }

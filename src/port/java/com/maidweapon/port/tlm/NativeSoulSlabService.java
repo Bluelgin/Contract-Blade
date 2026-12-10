@@ -16,6 +16,16 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 /** Native TLM data component adapter. Never accepts a snapshot supplied by a client packet. */
 public final class NativeSoulSlabService {
     public static boolean filled(ItemStack s){return s.getCount()==1&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals("touhou_little_maid:smart_slab_has_maid")&&s.has(InitDataComponent.MAID_INFO.get());}
+    public static boolean recoveryPhoto(ItemStack s){
+        return s.getCount()==1&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals("touhou_little_maid:photo")
+                &&s.has(InitDataComponent.MAID_INFO.get())&&s.has(PortDataTypes.CONTRACT_REFERENCE.get());
+    }
+    public static ItemStack recoveryPhoto(ContractReference ref,net.minecraft.nbt.CompoundTag snapshot){
+        var photo=new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:photo")));
+        setPreview(photo,ref.maid(),ref.owner(),snapshot);
+        photo.set(PortDataTypes.CONTRACT_REFERENCE.get(),ref);
+        return photo;
+    }
     public static boolean empty(ItemStack s){return s.getCount()==1&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals("touhou_little_maid:smart_slab_empty");}
     public static boolean blankWeapon(ItemStack s){return NativeCarriers.ordinaryTableWeapon(s)&&!s.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!s.has(PortDataTypes.CONTRACT_CHANNELS.get())&&!ContractStackDataAccess.hasOwnedData(s);}
 
@@ -109,13 +119,16 @@ public final class NativeSoulSlabService {
         if(!(event.getEntity() instanceof ServerPlayer p)||!(event.getItemStack().getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.AbstractStoreMaidItem)||!event.getItemStack().has(InitDataComponent.MAID_INFO.get()))return;
         // A binding table handles the item before ordinary native item use. In
         // particular, a transferred slab must open the menu instead of releasing.
-        if(p.level().getBlockState(event.getPos()).is(com.maidweapon.port.content.NativeContent.INJECTOR.get()))return;
+        if(p.level().getBlockState(event.getPos()).is(com.maidweapon.port.content.NativeContent.INJECTOR.get())
+                &&!recoveryPhoto(event.getItemStack()))return;
         try{
             var stack=event.getItemStack();
             if(stack.has(PortDataTypes.CONTRACT_REFERENCE.get())){
                 event.setCanceled(true);event.setCancellationResult(InteractionResult.FAIL);
+                boolean photo=recoveryPhoto(stack);
+                if(photo&&(!p.isAlive()||p.isSpectator()||event.getHitVec().getDirection()!=net.minecraft.core.Direction.UP))return;
                 var maid=PortContractLifecycleTrial.manifest(p.serverLevel(),event.getPos().relative(event.getHitVec().getDirection()),p.getUUID(),stack);
-                if(maid!=null){p.setItemInHand(event.getHand(),new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_empty"))));event.setCancellationResult(InteractionResult.SUCCESS);}
+                if(maid!=null){p.setItemInHand(event.getHand(),photo?ItemStack.EMPTY:new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_empty"))));event.setCancellationResult(InteractionResult.SUCCESS);}
                 return;
             }
             var raw=event.getItemStack().get(InitDataComponent.MAID_INFO.get()).copyTag();

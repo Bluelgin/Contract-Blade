@@ -141,6 +141,32 @@ class NativeContractStoreTest {
         assertEquals(snapshot(), store.readStored(initial));
     }
 
+    @Test void photoClaimRequiresOrderedOwnerBoundReceiptAndPersistsOnlyOnce() throws Exception {
+        var store=new NativeContractStore();
+        store.registerLive(maid,owner,binding);
+        var capture=UUID.randomUUID();
+        var ref=store.beginCapture(maid,owner,binding,capture,snapshot());
+        store.completeCapture(ref,capture);
+        store.preparePhoto(ref);
+        assertEquals(NativeContractStore.PhotoStage.PREPARED,store.photoClaim(ref).stage());
+        assertTrue(store.photoClaims(UUID.randomUUID()).isEmpty());
+        assertThrows(IllegalStateException.class,()->store.advancePhoto(ref,NativeContractStore.PhotoStage.PREPARED,
+                NativeContractStore.PhotoStage.DELIVERED,-1));
+        store.advancePhoto(ref,NativeContractStore.PhotoStage.PREPARED,NativeContractStore.PhotoStage.AVAILABLE,-1);
+        var loaded=NativeContractStore.load(store.save(new CompoundTag(),null),null);
+        assertEquals(ref,loaded.photoClaims(owner).getFirst().ref());
+        loaded.advancePhoto(ref,NativeContractStore.PhotoStage.AVAILABLE,NativeContractStore.PhotoStage.DELIVERING,7);
+        assertEquals(7,loaded.photoClaim(ref).slot());
+        loaded.advancePhoto(ref,NativeContractStore.PhotoStage.DELIVERING,NativeContractStore.PhotoStage.DELIVERED,-1);
+        assertTrue(loaded.photoClaims(owner).isEmpty());
+        assertEquals(snapshot(),loaded.readStored(ref));
+        var restore=UUID.randomUUID();
+        loaded.beginManifest(ref,restore);
+        loaded.completeSoulSlabRelease(ref,restore);
+        assertNull(loaded.photoClaim(ref));
+        assertEquals(ref,loaded.releasedSlabReceipt(maid));
+    }
+
     @Test void unknownSchemaPreservedAndInvalidSnapshotDoesNotMutate() {
         var future = new CompoundTag();
         future.putInt("schema", 99);

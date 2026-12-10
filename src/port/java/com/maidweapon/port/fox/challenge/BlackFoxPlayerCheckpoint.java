@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** Native player save, with an explicit read-back of the actual login source on each server type. */
-final class BlackFoxPlayerCheckpoint {
+public final class BlackFoxPlayerCheckpoint {
     static final long MAX_BYTES = 32L * 1024 * 1024;
     private BlackFoxPlayerCheckpoint() { }
 
@@ -24,7 +24,7 @@ final class BlackFoxPlayerCheckpoint {
                 .resolve(player.getUUID().toString() + ".dat");
     }
 
-    static void confirm(ServerPlayer player) throws IOException {
+    public static void confirm(ServerPlayer player) throws IOException {
         var server = player.getServer();
         if (!server.isSameThread() || player.connection == null || player.isRemoved())
             throw new IOException("No supported player data save");

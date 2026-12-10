@@ -72,6 +72,8 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.companion.NativeCompanionService::dimension);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.companion.NativeCompanionService::death);
         NeoForge.EVENT_BUS.addListener(NativeRecoveryDiagnostics::register);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.recovery.NativeRecoveryPhoto::register);
+        NeoForge.EVENT_BUS.addListener(com.maidweapon.port.recovery.NativeRecoveryPhoto::login);
         NeoForge.EVENT_BUS.addListener(NativeRecoveryTick::post);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.projection.NativeProjectionService::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.projection.NativeProjectionService::join);

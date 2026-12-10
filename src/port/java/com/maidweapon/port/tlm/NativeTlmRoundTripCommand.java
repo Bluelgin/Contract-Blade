@@ -400,6 +400,7 @@ public final class NativeTlmRoundTripCommand {
             follower.setNoAi(true);follower.setNoGravity(true); // Keep the real published fixture in the loaded spawn chunk across boots.
             root.put("live_carrier",liveCarrier.save(level.registryAccess()));root.putUUID("live_maid",follower.getUUID());
             root.putUUID("released_slab_maid",NativeSlabRestartVerification.prepare(level,pos.offset(-4,0,0)));
+            root.putUUID("broken_photo_ticket",com.maidweapon.port.recovery.NativePhotoVerification.prepareForRestart(level,pos.offset(-6,2,0)));
             net.minecraft.nbt.NbtIo.writeCompressed(root,path);
             LOGGER.info("PORT_NATIVE_RESTART_FIXTURE_PREPARED: saved carrier, 29 diamonds, 53 XP, 863 resonance");
         }finally{if(!maid.isRemoved())maid.discard();}
@@ -436,6 +437,7 @@ public final class NativeTlmRoundTripCommand {
             require(mastery.level()==2&&mastery.totalKills()==3&&mastery.unlockedTier()==1,"Restart lost mastery progress or tier");
             LOGGER.info("NATIVE_MASTERY_RESTART_PASS: real combat mastery, total and tier across two server launches");
             NativeSlabRestartVerification.verify(level,tag.getUUID("released_slab_maid"));
+            if(tag.hasUUID("broken_photo_ticket"))com.maidweapon.port.recovery.NativePhotoVerification.claimAfterRestart(level,tag.getUUID("broken_photo_ticket"));
             java.nio.file.Files.delete(path);
             LOGGER.info("PORT_NATIVE_RESTART_PASS: actual second boot, item and ledger reload, native inventory and pool, recall and stale ticket; saved LIVE entity reauthorization with exact journal/ledger/attachment/lease evidence");
             return 1;

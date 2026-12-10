@@ -92,6 +92,9 @@ public final class NativeShrineVerification {
             var offhandBefore=p.getOffhandItem();
             NativeContractIntakeVerification.run(p,stranger,donor,original,threshold);
             p.setItemInHand(InteractionHand.OFF_HAND,offhandBefore);
+            var destructible=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse("slashblade:slashblade")));
+            mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess.of(destructible).orElseThrow().setDestructable(true);
+            com.maidweapon.port.recovery.NativePhotoVerification.run(level,level.getSharedSpawnPos().offset(4,75,0),destructible,"slashblade");
             com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackComboVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackBossVerification.run(level.getServer());

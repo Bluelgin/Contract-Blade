@@ -37,7 +37,7 @@ public final class NativeCarriers {
 
     public static boolean accepts(ItemStack stack) {
         return usableOne(stack) && (formalWeapon(stack) || stack.getItem() instanceof ProbeContractCarrierItem
-                || stack.has(PortDataTypes.CONTRACT_REFERENCE.get()) && NativeSoulSlabService.filled(stack));
+                || stack.has(PortDataTypes.CONTRACT_REFERENCE.get()) && NativeSoulSlabService.filled(stack) || NativeSoulSlabService.recoveryPhoto(stack));
     }
 
     private static boolean ordinaryWeaponType(ItemStack stack) {

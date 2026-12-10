@@ -147,6 +147,7 @@ final class NativeGameplayVerification {
   com.maidweapon.port.companion.NativeLethalRecallVerification.run(p,injured,finalWeapon);
   com.maidweapon.port.interior.NativeInteriorVerification.run(p,finalWeapon);
   verifyMastery(level,pos.above());
+  com.maidweapon.port.recovery.NativePhotoVerification.run(level,pos.offset(-8,2,0));
   menu.removed(p);check(menu.slots.subList(0,4).stream().noneMatch(s->s.hasItem()),"closing menu did not clear/return contents");
   p.getInventory().clearContent();
   var dropArea=new AABB(pos).inflate(2);

@@ -12,6 +12,8 @@
     "BlackNativeTargetsMixin",
     "BlackNativeGuardMixin",
     "BlackNativeProjectileTraceMixin",
+    "NativeVanillaBreakPhotoMixin",
+    "NativeSlashBreakPhotoMixin",
     "NativePlayerSaveInvoker",
     "NativeLevelStorageAccessor"
   ],

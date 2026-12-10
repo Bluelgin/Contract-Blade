@@ -16,6 +16,7 @@ public final class NativeChannelService {
         return server!=null && server.isSameThread() && owner!=null && stack!=null
             && stack.getCount()==1 && com.maidweapon.port.item.NativeCarriers.accepts(stack)
             && !ContractStackDataAccess.hasOwnedData(stack)
+            && com.maidweapon.port.recovery.NativeRecoveryPhoto.authorizes(server,stack)
             && com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow.permitsCarrier(server,owner,stack);
     }
     private static boolean sealed(MinecraftServer server,UUID owner,ContractReference ref,Optional<ResourceLocation> origin) throws java.io.IOException {

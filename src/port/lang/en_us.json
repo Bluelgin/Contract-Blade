@@ -109,5 +109,14 @@
   "maid_weapon.native.tip.contract.upgrade.wither": "Defeat the Wither",
   "maid_weapon.native.tip.contract.upgrade.each_three": "Defeat the Ender Dragon and Wither 3 times each",
   "maid_weapon.native.tip.contract.upgrade.combined": "Reach %s combined Ender Dragon/Wither kills",
-  "maid_weapon.native.tip.contract.upgrade.configured": "Defeat %s (%s/%s)"
+  "maid_weapon.native.tip.contract.upgrade.configured": "Defeat %s (%s/%s)",
+  "maid_weapon.recovery_photo.available": "Your blade broke. %s has a recovery photo available. %s",
+  "maid_weapon.recovery_photo.button": "[Claim maid photo]",
+  "maid_weapon.recovery_photo.hover": "Place the photo in your inventory.",
+  "maid_weapon.recovery_photo.maid": "Your maid",
+  "maid_weapon.recovery_photo.none": "No maid photos are waiting to be claimed.",
+  "maid_weapon.recovery_photo.full": "Your inventory is full. Free a slot; the photo will wait.",
+  "maid_weapon.recovery_photo.received": "Maid photo claimed. Use it on the top of a safe block to release the maid.",
+  "maid_weapon.recovery_photo.unavailable": "This photo is not available right now.",
+  "maid_weapon.recovery_photo.retry_login": "Photo delivery was not confirmed. Rejoin to see the pending recovery."
 }

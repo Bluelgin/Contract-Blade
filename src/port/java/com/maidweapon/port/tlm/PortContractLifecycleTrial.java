@@ -181,7 +181,7 @@ public final class PortContractLifecycleTrial {
                     || !owner.equals(candidate.getOwnerUUID()) || !candidate.hasData(PortDataTypes.MAID_BINDING)
                     || !ref.binding().equals(candidate.getData(PortDataTypes.MAID_BINDING)))
                 throw new IllegalStateException("World publication rejected");
-            if (channels==null && NativeSoulSlabService.filled(carrier)) store.completeSoulSlabRelease(ref, op);
+            if (channels==null && (NativeSoulSlabService.filled(carrier)||NativeSoulSlabService.recoveryPhoto(carrier))) store.completeSoulSlabRelease(ref, op);
             else store.completeManifest(ref, op, channels!=null);
             if (channels==null) carrier.remove(PortDataTypes.CONTRACT_REFERENCE.get());
             return candidate;

@@ -77,6 +77,71 @@ public final class NativeContractStore extends SavedData {
             throw new IllegalStateException("Invalid released soul slab receipt");
         return new View(maid, e.getUUID("owner"), e.getUUID("binding"), phase, ticket, operation);
     }
+    public enum PhotoStage { PREPARED, AVAILABLE, DELIVERING, DELIVERED }
+    public record PhotoClaim(ContractReference ref,PhotoStage stage,int slot) {}
+    public PhotoClaim photoClaim(ContractReference ref) {
+        var v=inspect(ref.maid());
+        if(v==null||v.phase()!=Phase.STORED||!v.owner().equals(ref.owner())||!v.binding().equals(ref.binding())
+                ||!ref.ticket().equals(v.ticket()))return null;
+        var data=entry(ref.maid());
+        if(!data.contains("recovery_photo"))return null;
+        if(!data.contains("recovery_photo",Tag.TAG_STRING)||!data.contains("recovery_slot",Tag.TAG_INT)
+                ||!originMatches(ref.maid(),java.util.Optional.empty()))throw new IllegalStateException("Invalid recovery photo record");
+        var stage=PhotoStage.valueOf(data.getString("recovery_photo"));
+        int slot=data.getInt("recovery_slot");
+        if((stage==PhotoStage.DELIVERING && (slot<0||slot>=36))
+                ||(stage!=PhotoStage.DELIVERING && slot!=-1))throw new IllegalStateException("Invalid recovery slot");
+        return new PhotoClaim(ref,stage,slot);
+    }
+    public java.util.List<PhotoClaim> photoClaims(UUID owner) {
+        writable();var result=new java.util.ArrayList<PhotoClaim>();
+        for(String key:records.getAllKeys()){
+            var data=records.getCompound(key);
+            if(!data.contains("recovery_photo")||!data.hasUUID("owner")||!owner.equals(data.getUUID("owner")))continue;
+            var view=inspect(UUID.fromString(key));
+            if(view==null||view.phase()!=Phase.STORED)continue;
+            var claim=photoClaim(new ContractReference(view.maid(),owner,view.binding(),view.ticket()));
+            if(claim!=null&&claim.stage()!=PhotoStage.DELIVERED)result.add(claim);
+        }
+        return java.util.List.copyOf(result);
+    }
+    public void preparePhoto(ContractReference ref) {
+        require(ref,Phase.STORED);
+        if(photoClaim(ref)!=null||!originMatches(ref.maid(),java.util.Optional.empty()))
+            throw new IllegalStateException("Not an eligible broken ordinary blade");
+        putPhoto(ref,PhotoStage.PREPARED,-1);
+    }
+    public void advancePhoto(ContractReference ref,PhotoStage expected,PhotoStage next,int slot){
+        var current=photoClaim(ref);
+        if(current==null||current.stage()!=expected||next.ordinal()!=expected.ordinal()+1)
+            throw new IllegalStateException("Wrong photo receipt stage");
+        if(next==PhotoStage.DELIVERING?(slot<0||slot>=36):slot!=-1)throw new IllegalArgumentException("Invalid delivery slot");
+        putPhoto(ref,next,slot);
+    }
+    public void cancelPreparedPhoto(ContractReference ref) {
+        var current=photoClaim(ref);
+        if(current==null||current.stage()!=PhotoStage.PREPARED)throw new IllegalStateException("Cannot undo photo receipt");
+        var next=copyEntryForTransition(entry(ref.maid()));
+        next.remove("recovery_photo");next.remove("recovery_slot");put(ref.maid(),next);
+    }
+    private void putPhoto(ContractReference ref,PhotoStage stage,int slot){
+        var next=copyEntryForTransition(entry(ref.maid()));
+        next.putString("recovery_photo",stage.name());next.putInt("recovery_slot",slot);put(ref.maid(),next);
+    }
+    public void confirmPhoto(MinecraftServer server,PhotoClaim claim) throws IOException {
+        if(!server.isSameThread()||get(server)!=this||!claim.equals(photoClaim(claim.ref())))
+            throw new IOException("Photo recovery state changed");
+        server.overworld().getDataStorage().save();
+        net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
+        var directory=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data");
+        var file=directory.resolve(WORLD_KEY+".dat");
+        try(var channel=java.nio.channels.FileChannel.open(file,java.nio.file.StandardOpenOption.WRITE)){channel.force(true);}
+        DurableNbtFile.confirmDirectory(directory);DurableNbtFile.confirmDirectory(directory.getParent());
+        var root=net.minecraft.nbt.NbtIo.readCompressed(file,net.minecraft.nbt.NbtAccounter.create(128L*1024*1024));
+        if(!claim.equals(load(root.getCompound("data"),server.registryAccess()).photoClaim(claim.ref())))
+            throw new IOException("Stored photo receipt differs from disk");
+    }
+
     /** Only the retained selected carrier may recall this published entity. */
     public boolean hasLiveLease(UUID maid) {
         View v=inspect(maid);
@@ -237,6 +302,7 @@ public final class NativeContractStore extends SavedData {
         next.putUUID("ticket", ticket);
         next.putUUID("operation", Objects.requireNonNull(operation));
         next.putString("phase", Phase.CAPTURING.name());
+        next.remove("recovery_photo");next.remove("recovery_slot");
         var moved = new ContractReference(ref.maid(), ref.owner(), ref.binding(), ticket);
         // The old carrier remains authoritative until its replacement intent is durable.
         intent.write(moved);
@@ -374,6 +440,7 @@ public final class NativeContractStore extends SavedData {
         next.remove("operation");
         if (nextPhase == Phase.STORED) { next.remove("live_ticket"); next.remove("released_ticket"); next.remove("resident"); }
         if (nextPhase == Phase.LIVE) {
+            next.remove("recovery_photo");next.remove("recovery_slot");
             next.remove("ticket");
             next.remove("snapshot");
         }
