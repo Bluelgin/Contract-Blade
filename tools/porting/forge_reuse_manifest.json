@@ -1,0 +1,305 @@
+[
+  {
+    "sourcePackage": "com.maidweapon.forge.client.tooltip",
+    "targetPackage": "com.maidweapon.port.client",
+    "files": [
+      "ContractTooltipFormat.java",
+      "FoxTooltipProgress.java",
+      "SimpleTooltipPresentation.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.client.tooltip",
+    "targetPackage": "com.maidweapon.port.client",
+    "importLines": {
+      "import com.maidweapon.forge.system.mastery.ContractTooltipSnapshot;": "import com.maidweapon.port.network.ContractTooltipSnapshot;"
+    },
+    "files": [
+      "BlackFoxTooltipSection.java",
+      "WhiteFoxTooltipSection.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.api.ability",
+    "targetPackage": "com.maidweapon.port.ability.progression",
+    "files": [
+      "ContractAbilityDefinition.java",
+      "ContractAbilityFeatureSet.java",
+      "ContractAbilityJson.java",
+      "ContractAbilityMilestone.java",
+      "ContractAbilityProvider.java",
+      "ContractAbilityRegistry.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.api.danmaku",
+    "targetPackage": "com.maidweapon.port.api.danmaku",
+    "files": [
+      "DanmakuRuntimeApi.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.client",
+    "targetPackage": "com.maidweapon.port.client",
+    "files": [
+      "DanmakuPressGesture.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.system.danmaku.DanmakuForm;": "import com.maidweapon.port.danmaku.DanmakuForm;"
+    },
+    "sourcePackage": "com.maidweapon.forge.client",
+    "targetPackage": "com.maidweapon.port.client",
+    "files": [
+      "DanmakuWheelGeometry.java",
+      "DanmakuWheelScreen.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.compat.fox",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxBossResources.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.entity.BlackFoxMinorCutEntity;": null
+    },
+    "sourcePackage": "com.maidweapon.forge.compat.fox",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxMinorCutRenderer.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.compat.tlm.danmaku",
+    "targetPackage": "com.maidweapon.port.danmaku.projectile",
+    "files": [
+      "DanmakuActiveCounter.java",
+      "DanmakuContractBinding.java",
+      "DanmakuLaunchGeometry.java",
+      "DanmakuPatternPlanner.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.system.danmaku.DanmakuForm;": "import com.maidweapon.port.danmaku.DanmakuForm;",
+      "import com.maidweapon.forge.system.danmaku.DanmakuGrowth;": "import com.maidweapon.port.danmaku.DanmakuGrowth;",
+      "import com.maidweapon.forge.system.danmaku.DanmakuHitBudget;": "import com.maidweapon.port.danmaku.DanmakuHitBudget;"
+    },
+    "sourcePackage": "com.maidweapon.forge.compat.tlm.danmaku",
+    "targetPackage": "com.maidweapon.port.danmaku.projectile",
+    "files": [
+      "DanmakuProjectilePatterns.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.danmaku",
+    "targetPackage": "com.maidweapon.port.danmaku",
+    "files": [
+      "DanmakuForm.java",
+      "DanmakuGrowth.java",
+      "DanmakuHitBudget.java",
+      "DanmakuHitPolicy.java",
+      "DanmakuInputGate.java",
+      "DanmakuPerformanceBudget.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.compat.tlm.danmaku.ContractDanmakuProjectile;": "import com.maidweapon.port.danmaku.projectile.ContractDanmakuProjectile;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.danmaku",
+    "targetPackage": "com.maidweapon.port.danmaku",
+    "files": [
+      "DanmakuTargeting.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.deployment",
+    "targetPackage": "com.maidweapon.port.companion",
+    "files": [
+      "ContractCompanionDialogue.java",
+      "ContractDeploymentEffects.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.api.ability.*;": ""
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox",
+    "targetPackage": "com.maidweapon.port.ability.progression",
+    "files": [
+      "BlackFoxSwordCoreGrowth.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.api.ability.*;": "import com.maidweapon.port.ability.progression.*;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox",
+    "targetPackage": "com.maidweapon.port.ability.progression",
+    "files": [
+      "WhiteFoxBlessingGrowth.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.fox",
+    "targetPackage": "com.maidweapon.port.fox",
+    "files": [
+      "WhiteFoxGuardRuntime.java"
+    ]
+  },
+  {
+    "packageSuffix": " import com.maidweapon.port.ability.progression.BlackFoxSwordCoreGrowth;",
+    "sourcePackage": "com.maidweapon.forge.system.fox",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxSwordCoreTargeting.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.fox",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxSwordCoreTimeline.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxArcBarrage.java",
+      "BlackFoxAttackOrigin.java",
+      "BlackFoxBalance.java",
+      "BlackFoxBlink.java",
+      "BlackFoxCombatant.java",
+      "BlackFoxCounterCut.java",
+      "BlackFoxCrossCuts.java",
+      "BlackFoxDamageTuning.java",
+      "BlackFoxDimensionTimeline.java",
+      "BlackFoxDomainCadence.java",
+      "BlackFoxDomainCross.java",
+      "BlackFoxDomainPool.java",
+      "BlackFoxFight.java",
+      "BlackFoxIaidoTimeline.java",
+      "BlackFoxOpenings.java",
+      "BlackFoxParryCredit.java",
+      "BlackFoxPhantomFeint.java",
+      "BlackFoxPhaseOne.java",
+      "BlackFoxProbeCut.java",
+      "BlackFoxRiftCross.java",
+      "BlackFoxSideCut.java",
+      "BlackFoxSlashPresentation.java",
+      "BlackFoxSlashTimeline.java",
+      "BlackFoxSpacing.java",
+      "BlackFoxStandingIaidoTimeline.java",
+      "BlackFoxSwordplay.java",
+      "BlackFoxTactics.java",
+      "BlackFoxTripleCombo.java",
+      "FoxChallengeArena.java",
+      "FoxChallengeArenaDesign.java",
+      "FoxChallengeCollapseTimeline.java",
+      "FoxChallengeScenery.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import static com.maidweapon.forge.system.fox.challenge.BlackFoxDimensionTimeline.*;": "import static com.maidweapon.port.fox.challenge.BlackFoxDimensionTimeline.*;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxDimensionStrike.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.compat.BlackFoxPhantomCompat;": "import com.maidweapon.port.fox.challenge.BlackFoxPhantomCompat;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxDomainAttacks.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.compat.fox.BlackFoxBossCompat;": "import com.maidweapon.port.fox.challenge.BlackFoxBossCompat;",
+      "import com.maidweapon.forge.entity.BlackFoxMinorCutEntity;": "import com.maidweapon.port.fox.challenge.BlackFoxMinorCutEntity;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxMinorCuts.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.compat.BlackFoxJudgementCompat;": "import com.maidweapon.port.fox.challenge.BlackFoxJudgementCompat;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxRifts.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import static com.maidweapon.forge.system.fox.challenge.BlackFoxFight.Skill.*;": "import static com.maidweapon.port.fox.challenge.BlackFoxFight.Skill.*;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxSkillPool.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import com.maidweapon.forge.compat.BlackFoxSlashCompat;": "import com.maidweapon.port.fox.challenge.BlackFoxSlashCompat;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxSkills.java"
+    ]
+  },
+  {
+    "importLines": {
+      "import static com.maidweapon.forge.system.fox.challenge.BlackFoxStandingIaidoTimeline.*;": "import static com.maidweapon.port.fox.challenge.BlackFoxStandingIaidoTimeline.*;"
+    },
+    "sourcePackage": "com.maidweapon.forge.system.fox.challenge",
+    "targetPackage": "com.maidweapon.port.fox.challenge",
+    "files": [
+      "BlackFoxStandingIaido.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.interior",
+    "targetPackage": "com.maidweapon.port.interior",
+    "files": [
+      "ContractInteriorTerrainBuilder.java",
+      "ContractInteriorTerrainTheme.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.interior.home",
+    "targetPackage": "com.maidweapon.port.interior.home",
+    "files": [
+      "ContractHomeActivity.java",
+      "ContractHomeActivityResolver.java",
+      "ContractHomeArrivalPlanner.java",
+      "ContractHomeClock.java",
+      "ContractHomeOfflineState.java"
+    ]
+  },
+  {
+    "sourcePackage": "com.maidweapon.forge.system.resonance",
+    "targetPackage": "com.maidweapon.port.resonance",
+    "files": [
+      "ResonancePaymentWindow.java"
+    ]
+  }
+]
