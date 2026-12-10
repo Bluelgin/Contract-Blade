@@ -32,7 +32,15 @@ public final class NativePhotoVerification {
         var maid=new EntityMaid(level);maid.moveTo(where,0,0);maid.setOwnerUUID(owner.getUUID());
         var id=maid.getUUID();
         maid.setExperience(23);maid.getMaidInv().setStackInSlot(0,new ItemStack(Items.DIAMOND,12));
-        require(level.addFreshEntity(maid)&&PortContractLifecycleTrial.capture(level,maid,owner.getUUID(),"PhotoFixture",sword),"ordinary fixture bind");
+        require(level.addFreshEntity(maid),"publish fixture maid");
+        if(profile.equals("slashblade")){
+            var empty=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                    net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_empty")).getDefaultInstance();
+            owner.setItemInHand(InteractionHand.MAIN_HAND,empty);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                    new com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent(owner,maid,empty));
+            require(maid.isRemoved()&&NativeSoulSlabService.importInto(owner,sword,owner.getMainHandItem()),"bind actual SlashBlade through the native slab");
+        }else require(PortContractLifecycleTrial.capture(level,maid,owner.getUUID(),"PhotoFixture",sword),"ordinary fixture bind");
         var srv=level.getServer();
         var ref=NativeChannelService.selected(srv,owner.getUUID(),sword);
         require(ref!=null,"bound sword reference");
