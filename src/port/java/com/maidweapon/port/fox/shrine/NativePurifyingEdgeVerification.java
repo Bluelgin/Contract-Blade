@@ -19,13 +19,9 @@ final class NativePurifyingEdgeVerification {
         try{
             state.setBaseAttackModifier(10);
             check(p.serverLevel().addFreshEntity(mob),"target spawn");
-            float expected=(float)(2+Math.max(0,NativeSlashBladeSupport.strength(donor)-NativeSlashBladeSupport.strength(blade)));
-            hit(p,mob,expected+mob.getMaxHealth()*.01f);
-            hit(p,mob,expected);
-            var previous=stranger.getMainHandItem();
-            stranger.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,blade.copy());
-            try{hit(stranger,mob,2);}finally{stranger.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,previous);}
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_PURIFYING_EDGE_PASS: registered noncopyable SE, direct hit supplement, target window, foreign owner denied");
+            hit(p,mob,2);
+            com.maidweapon.port.fox.challenge.NativePurifyingEdgeEncounterVerification.run(p,stranger,blade,donor);
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_PURIFYING_EDGE_PASS: noncopyable SE, ordinary mob rejected, encounter and native blade proof");
         }finally{state.setBaseAttackModifier(old);mob.discard();}
     }
     private static void hit(ServerPlayer p,Zombie mob,float expected){

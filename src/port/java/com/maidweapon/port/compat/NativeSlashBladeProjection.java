@@ -28,6 +28,11 @@ public final class NativeSlashBladeProjection {
         if (NativeSlashBladeSupport.isBlade(source)) Api.begin(owner, maid, source, projection);
     }
 
+    /** Read-only proof that the maid is using this owner's actual live projected blade. */
+    public static boolean matches(ServerPlayer owner, EntityMaid maid, ItemStack source) {
+        return NativeSlashBladeSupport.isBlade(source) && Api.matches(owner, maid, source);
+    }
+
     /** Never write to an item no longer physically present in its owner's inventory. */
     public static void finish(EntityMaid maid) {
         if (NativeSlashBladeSupport.loaded()) Api.finish(maid);
@@ -47,6 +52,12 @@ public final class NativeSlashBladeProjection {
         static void begin(ServerPlayer owner, EntityMaid maid, ItemStack source, ItemStack projection) {
             BladeStateAccess.of(projection);
             ACTIVE.put(maid, new Session(owner, source, projection, progress(projection), copyForHand(source)));
+        }
+
+        static boolean matches(ServerPlayer owner, EntityMaid maid, ItemStack source) {
+            var s = ACTIVE.get(maid);
+            return s != null && s.owner() == owner && s.source() == source
+                    && s.projection() == maid.getMainHandItem() && NativeProjection.isCopy(s.projection());
         }
 
         static boolean maintain(ServerPlayer owner, EntityMaid maid, ItemStack source, ItemStack current) {

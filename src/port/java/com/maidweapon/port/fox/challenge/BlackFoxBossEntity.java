@@ -167,6 +167,12 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
         super.tick();
         if (!level().isClientSide) controller.tick();
     }
+    /** Called only after hurt admits this hit; do not re-run stateful parry/interception hooks. */
+    public boolean acceptsPurifyingEdge(DamageSource source, ServerPlayer owner) {
+        return BlackFoxEncounters.member(this, owner) && BlackFoxEncounters.authorized(source, this)
+                && !controller.fight().guard();
+    }
+
     @Override public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || !BlackFoxEncounters.authorized(source, this)) return false;
         if (controller.intercept(source)) return false;

@@ -2,6 +2,7 @@ package com.maidweapon.port.mastery;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidweapon.port.domain.mastery.MonsterTierRegistry;
+import com.maidweapon.port.compat.NativeSlashBladeProjection;
 import com.maidweapon.port.fox.challenge.NativeBlackFoxSwordArt;
 import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
 import com.maidweapon.port.item.NativeCarriers;
@@ -36,7 +37,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 public final class NativeCombatCredits {
     /** A real selected inventory stack; live identifies the resonance pool, not who swung the weapon. */
     public record Attack(ServerPlayer owner, ItemStack carrier, ContractReference ref, EntityMaid live) {}
-    private record Launch(Attack attack, Entity shooter, boolean mastery, boolean emblem) {}
+    private enum Purpose { MASTERY, EMBLEM, NATIVE_BLADE }
+    private record Launch(Attack attack, Entity shooter, boolean mastery, boolean emblem, boolean nativeBlade) {}
     private static final Map<Projectile,Launch> LAUNCHES=new WeakHashMap<>();
     private static final Map<LivingEntity,Attack> HITS=new WeakHashMap<>();
     private static final Set<LivingEntity> SETTLED=Collections.newSetFromMap(new WeakHashMap<>());
@@ -106,7 +108,7 @@ public final class NativeCombatCredits {
             var a=old.attack(); var b=add.attack();
             if(old.shooter()!=add.shooter() || a.owner()!=b.owner() || a.carrier()!=b.carrier()
                     || !a.ref().equals(b.ref())) return old;
-            return new Launch(a,old.shooter(),old.mastery()||add.mastery(),old.emblem()||add.emblem());
+            return new Launch(a,old.shooter(),old.mastery()||add.mastery(),old.emblem()||add.emblem(),old.nativeBlade()||add.nativeBlade());
         });
     }
 
@@ -115,7 +117,7 @@ public final class NativeCombatCredits {
         if (shot==null || shot.level().isClientSide || !available(owner) || shot.level()!=owner.level()
                 || shot.getOwner()!=owner || !carried(owner,original)) return;
         var a=authorized(owner,original);
-        if (a!=null) remember(shot,new Launch(a,owner,true,false));
+        if (a!=null) remember(shot,new Launch(a,owner,true,false,false));
     }
 
     public static void joined(EntityJoinLevelEvent event) {
@@ -134,19 +136,24 @@ public final class NativeCombatCredits {
         boolean mastery=slash && NativeSlashBladeSupport.isBlade(a.carrier());
         if(!mastery && !ordinary) return;
         // A duplicate event cannot substitute the carrier after launch.
-        remember(shot,new Launch(a,shooter,mastery,ordinary));
+        boolean nativeBlade=mastery && (shooter instanceof ServerPlayer
+                || shooter instanceof EntityMaid maid && NativeSlashBladeProjection.matches(a.owner(),maid,a.carrier()));
+        remember(shot,new Launch(a,shooter,mastery,ordinary,nativeBlade));
     }
 
     /** A scoped native area tick rewrites DamageSource to its owner. Never mistake it for fresh melee. */
-    private static Attack resolve(DamageSource source, boolean forEmblem) {
+    private static Attack resolve(DamageSource source, Purpose purpose) {
         if(source==null) return null;
         var scoped=NativeSlashBladeSupport.loaded() ? BladeOrigins.trace() : null;
         var direct=source.getDirectEntity();
         var origin=scoped==null ? direct : scoped;
         if(origin instanceof Projectile shot) {
             var launch=LAUNCHES.get(shot);
-            if(launch==null || (forEmblem ? !launch.emblem() : !launch.mastery())
-                || shot.getOwner()!=launch.shooter() || source.getEntity()!=launch.shooter()
+            if(launch==null || !(switch(purpose) {
+                    case MASTERY -> launch.mastery();
+                    case EMBLEM -> launch.emblem();
+                    case NATIVE_BLADE -> launch.nativeBlade();
+                }) || shot.getOwner()!=launch.shooter() || source.getEntity()!=launch.shooter()
                 || scoped!=null && direct!=shot && direct!=launch.shooter()) return null;
             var saved=launch.attack();
             if(!available(saved.owner()) || saved.owner().level()!=shot.level() || !carried(saved.owner(),saved.carrier())) return null;
@@ -155,11 +162,21 @@ public final class NativeCombatCredits {
         }
         if(scoped!=null || direct==null || direct!=source.getEntity()) return null;
         if(direct instanceof ServerPlayer && !source.is(DamageTypes.PLAYER_ATTACK)) return null;
-        return !forEmblem || direct instanceof ServerPlayer ? actor(direct) : null;
+        if (purpose==Purpose.NATIVE_BLADE) {
+            if (!(direct instanceof ServerPlayer) && !(direct instanceof EntityMaid && source.is(DamageTypes.MOB_ATTACK)))
+                return null;
+            var a=actor(direct);
+            if(a==null || !NativeSlashBladeSupport.isBlade(a.carrier())) return null;
+            if(direct instanceof EntityMaid maid && !NativeSlashBladeProjection.matches(a.owner(),maid,a.carrier())) return null;
+            return a;
+        }
+        return purpose!=Purpose.EMBLEM || direct instanceof ServerPlayer ? actor(direct) : null;
     }
 
-    public static Attack resolveHit(DamageSource source) { return resolve(source,false); }
-    public static Attack forEmblem(DamageSource source) { return resolve(source,true); }
+    public static Attack resolveHit(DamageSource source) { return resolve(source,Purpose.MASTERY); }
+    public static Attack forEmblem(DamageSource source) { return resolve(source,Purpose.EMBLEM); }
+    /** Original blade for a native attack, not merely evidence that its owner earns mastery. */
+    public static Attack resolveNativeBladeHit(DamageSource source) { return resolve(source,Purpose.NATIVE_BLADE); }
 
     private static void report(Attack attack) {
         if(attack==null) return;
