@@ -86,6 +86,11 @@ public final class NativeSoulSlabService {
     }
     private static ItemStack preview(UUID maid, UUID owner, net.minecraft.nbt.CompoundTag snapshot) {
         var result=new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("touhou_little_maid:smart_slab_has_maid")));
+        setPreview(result,maid,owner,snapshot);
+        return result;
+    }
+
+    static void setPreview(ItemStack result, UUID maid, UUID owner, net.minecraft.nbt.CompoundTag snapshot) {
         // The native soul slab contains only a bounded preview, never the authoritative full snapshot.
         var preview=new net.minecraft.nbt.CompoundTag();preview.putUUID("UUID",maid);preview.putUUID("Owner",owner);
         // TLM 1.21.1 actually serializes its model under model_id.
@@ -97,7 +102,6 @@ public final class NativeSoulSlabService {
         }
         if(snapshot.contains("IsYsmModel",net.minecraft.nbt.Tag.TAG_BYTE))preview.putBoolean("IsYsmModel",snapshot.getBoolean("IsYsmModel"));
         result.set(InitDataComponent.MAID_INFO.get(),net.minecraft.world.item.component.CustomData.of(preview));
-        return result;
     }
 
     /** A stale native TLM slab copy cannot bypass the contract ledger via vanilla item use. */
@@ -142,10 +146,7 @@ public final class NativeSoulSlabService {
             }
             // Do not hand an untracked snapshot to TLM: a later placement would correctly
             // reject it, but the maid would already be gone. Reissue a durable one-use ref.
-            var icon=new net.minecraft.nbt.CompoundTag();icon.putString("model_id",maid.getModelId());
-            if(maid.hasCustomName())icon.putString("CustomName",
-                Component.Serializer.toJson(maid.getCustomName(),p.registryAccess()));
-            var output=preview(id,p.getUUID(),icon);
+            var output=preview(id,p.getUUID(),new net.minecraft.nbt.CompoundTag());
             if(PortContractLifecycleTrial.recaptureReleasedToSlab(p.serverLevel(),maid,p.getUUID(),
                     p.getScoreboardName(),output,() -> p.getMainHandItem()==source&&empty(source))){
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,output);

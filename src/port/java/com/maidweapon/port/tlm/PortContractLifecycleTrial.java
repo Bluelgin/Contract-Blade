@@ -83,6 +83,7 @@ public final class PortContractLifecycleTrial {
                     || !binding.equals(live.getData(PortDataTypes.MAID_BINDING))
                     || !Objects.equals(priorChannels,carrier.get(PortDataTypes.CONTRACT_CHANNELS.get()))
                     || (priorChannels!=null && NativeChannelService.recall(level.getServer(),owner,carrier,maid)==null)) return false;
+            if (releasedSlab) NativeSoulSlabService.setPreview(carrier,maid,owner,snapshot);
             NativeContractStore.CaptureIntent write = next -> journal.writeIntent(next, op,
                     NativeTransferJournal.Kind.CAPTURE, snapshot);
             ref = v == null ? store.beginNewCapture(maid, owner, binding, op, snapshot, write)
