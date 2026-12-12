@@ -165,8 +165,6 @@ public final class BlackFoxCorruption {
         finalStand=true; clearHazards(); fight.start(BlackFoxFight.Skill.DOOM);
         actor.body().setDeltaMovement(Vec3.ZERO);
         spawnShadowTether();
-        for (var member:BlackFoxEncounters.members(actor))
-            member.displayClientMessage(Component.translatable("maid_weapon.fox.shadow.tether"),true);
     }
     private void spawnShadowTether() {
         double yaw = Math.toRadians(actor.body().getYRot());

@@ -5,7 +5,6 @@ import static com.maidweapon.port.fox.challenge.BlackFoxSecondBlade.*;
 import java.util.List;
 import java.util.function.LongSupplier;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -24,7 +23,7 @@ final class BlackFoxShadowFight {
     private Vec3 anchor;
     private float yaw;
     private int turn;
-    private boolean engaged,unbound,taughtDuet,taughtKnot,taughtMark;
+    private boolean engaged,unbound;
     private BlackFoxCoreEntity knot;
     private double travel;
 
@@ -48,7 +47,7 @@ final class BlackFoxShadowFight {
         begin(DEVOUR,center(),heading);
         fox.beginShadowVoid();
         advanceDevour(0);
-        message("maid_weapon.fox.shadow.devour");
+
     }
     boolean advanceDevour(int age) {
         if(pattern!=DEVOUR) return false;
@@ -68,7 +67,7 @@ final class BlackFoxShadowFight {
         }
         if(age<BlackFoxVoidBeat.END) return false;
         begin(IDLE,anchor,yaw);
-        message("maid_weapon.fox.shadow.void_ready");
+
         return true;
     }
     boolean recovering() { return vulnerable(pattern,age()); }
@@ -102,9 +101,6 @@ final class BlackFoxShadowFight {
             fox.setDeltaMovement(Vec3.ZERO);
             faceLocked();
         }
-        if (next==DUET && !taughtDuet) {
-            taughtDuet=true; message("maid_weapon.fox.shadow.second_draw");
-        }
         trace("begin",0);
     }
     void tick(ServerPlayer owner) {
@@ -114,7 +110,7 @@ final class BlackFoxShadowFight {
             face(target.position());
             if (fox.distanceToSqr(target)>22*22 && fox.getHealth()>=fox.getMaxHealth()) return;
             engaged=true; begin(IDLE,fox.position(),0);
-            message("maid_weapon.fox.shadow.awake");
+
         }
         int age=age();
         var pos=target.position();
@@ -129,7 +125,7 @@ final class BlackFoxShadowFight {
             fox.setDeltaMovement(Vec3.ZERO);
             face(forward(site,direction,1));
             begin(UNBOUND,from,direction);
-            message("maid_weapon.fox.shadow.unbound");
+
             return;
         }
         if (pattern==DEVOUR) {
@@ -163,7 +159,7 @@ final class BlackFoxShadowFight {
         if (pattern==OPEN || pattern==BREACH) {
             if (pattern==BREACH && age==MARK_START) {
                 fox.playSound(BlackFoxShadowSound.SECOND_DRAW.get(),.8f,.89f);
-                if(!taughtMark) { taughtMark=true; message("maid_weapon.fox.shadow.scar"); }
+
             }
             if (age>=pattern.length) begin(IDLE,fox.position(),yaw);
             return;
@@ -217,7 +213,7 @@ final class BlackFoxShadowFight {
         if (!fox.level().addFreshEntity(objective)) { objective.discard(); return; }
         knot=objective;
         fox.shadowKnot(true);
-        if (!taughtKnot) { taughtKnot=true; message("maid_weapon.fox.shadow.cut_knot"); }
+
         trace("knot-live",1);
     }
     boolean canCut(BlackFoxCoreEntity core) {
@@ -229,7 +225,7 @@ final class BlackFoxShadowFight {
         trace("knot-cut",1);
         begin(OPEN,anchor,yaw); // Retire the sole target and the pending clamp atomically.
         fox.playSound(BlackFoxShadowSound.SECOND_TETHER.get(),.91f,1f);
-        message("maid_weapon.fox.shadow.open");
+
     }
     private void clearKnot() {
         if (knot==null) return;
@@ -294,10 +290,6 @@ final class BlackFoxShadowFight {
                     double dx=p.getX()-anchor.x, dz=p.getZ()-anchor.z;
                     return hits(pattern,age,localX(dx,dz,yaw),localZ(dx,dz,yaw));
                 }).toList();
-    }
-    private void message(String key) {
-        for (var member:BlackFoxEncounters.members(fox))
-            member.displayClientMessage(Component.translatable(key),true);
     }
     private void trace(String event,int count) {
         if (diagnostics) com.mojang.logging.LogUtils.getLogger().info(

@@ -144,7 +144,15 @@ public final class BlackFoxController {
             BlackFoxEncounters.retire(actor); return;
         }
         if (fight.skill() == BlackFoxFight.Skill.DEFEATED) {
-            if(shadowMode()) shadow().settlePurified();
+            if (shadowMode()) {
+                shadow().settlePurified();
+                // The fight is already won; let her reappear before she speaks.
+                if (fight.age() == BlackFoxVoidBeat.RESCUE + 6) {
+                    for (var member : BlackFoxEncounters.members(actor))
+                        if (BlackFoxEncounters.member(actor, member))
+                            member.sendSystemMessage(Component.translatable("maid_weapon.fox.shadow.rescued"));
+                }
+            }
             boss().setDeltaMovement(Vec3.ZERO); fight.advance(); synchronize();
             if (fight.finished()) BlackFoxEncounters.retire(actor);
             return;
@@ -285,11 +293,11 @@ public final class BlackFoxController {
         var player = player();
         if (player != null) {
             BlackFoxEncounters.markDefeated(actor);
-            if(shadowMode()) {
-                for (var member:BlackFoxEncounters.members(actor))
-                    member.sendSystemMessage(Component.translatable(shadow().voidForm()
-                            ? "maid_weapon.fox.shadow.rescued" : "maid_weapon.fox.shadow.purified"));
-            } else player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
+            if (shadowMode()) {
+                feedback(0, -1, 0);
+                bar.removeAllPlayers();
+            }
+            else player.sendSystemMessage(Component.translatable("maid_weapon.fox.boss.defeated"));
         }
         BlackFoxEffects.tell(boss(), true); synchronize();
     }
