@@ -80,10 +80,40 @@ final class NativeBlackSecondBladeVerification {
                     continue;
                 }
                 if(attempt==4) {
+                    // The owner is on the other side when a guest lands the last P2 hit.
+                    // The mantle must not turn to the owner or spawn another Fox behind them.
+                    faceFox(owner,center,0,-7);
+                    fox.setYBodyRot(63.25f);
+                    var token=fox.getUUID();
+                    var raised=fox.position();
+                    require(raised.distanceToSqr(BlackFoxVoidBeat.position(center,0))<1e-8,
+                            "phase two is already rooted at hover height");
                     fox.invulnerableTime=0;
-                    require(fox.hurt(owner.damageSources().playerAttack(owner),2000)
+                    require(fox.hurt(guest.damageSources().playerAttack(guest),2000)
                             && fox.shadowPattern()==DEVOUR && !fox.shadowKnot() && knot.isRemoved(),
                             "normal lethal body hit from an uncut clamp dismisses the knot and starts P3");
+                    float health=fox.getHealth(),front=fox.shadowYaw();
+                    require(Math.abs(front-Math.toRadians(63.25))<1e-5
+                            && fox.position().distanceToSqr(raised)<1e-8,"no entry snap or owner retarget");
+                    for(int age=0;age<BlackFoxVoidBeat.END;age++) {
+                        if(age>0)t.incrementAndGet();
+                        fox.setDeltaMovement(1,.4,-1);
+                        fight.tick(owner); fight.tick(owner);
+                        require(BlackFoxEncounters.registered(fox) && level.getEntity(token)==fox
+                                && !BlackFoxEncounters.defeated(fox) && !fox.voidCombat()
+                                && fox.shadowPattern()==DEVOUR && fox.shadowYaw()==front
+                                && Math.abs(Math.toRadians(fox.yBodyRot)-front)<1e-5
+                                && fox.position().distanceToSqr(BlackFoxVoidBeat.position(center,age))<1e-8
+                                && fox.getDeltaMovement().lengthSqr()==0 && fox.getBbWidth()<2
+                                && BlackFoxShadowFight.targets(fox,DEVOUR,center,front,age).isEmpty()
+                                && !fox.hurt(owner.damageSources().playerAttack(owner),9) && fox.getHealth()==health,
+                                "one rooted, harmless actor at growth tick "+age);
+                    }
+                    t.incrementAndGet(); fight.tick(owner);
+                    require(fox.shadowPattern()==IDLE && fox.voidCombat() && fox.shadowYaw()==front
+                            && fox.getBbWidth()>3.6 && fox.position().distanceToSqr(center)<1e-8
+                            && level.getEntity(token)==fox && !fight.advanceDevour(BlackFoxVoidBeat.END),
+                            "exactly one handoff; the original actor becomes hittable at the same feet");
                     break;
                 }
                 switch(attempt) {
@@ -116,7 +146,6 @@ final class NativeBlackSecondBladeVerification {
                 t.incrementAndGet(); fight.tick(owner);
                 require(fox.shadowPattern()==IDLE,"opening expires on time");
             }
-            require(fight.advanceDevour(BlackFoxVoidBeat.END),"unaccelerated rules on final body");
             faceFox(owner,center,0,4); faceFox(guest,center,0,9);
             t.addAndGet(IDLE.length); fight.tick(owner);
             require(fox.shadowPattern()==SWEEP,"real low sweep");
@@ -142,7 +171,7 @@ final class NativeBlackSecondBladeVerification {
             fox.invulnerableTime=0;
             require(fox.hurt(hit,2000) && fox.shadowPattern()==RELEASE && BlackFoxEncounters.defeated(fox),
                     "ordinary attack during recovery rescues the living actor without a QTE");
-            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SECOND_PASS: locked duet, one knot, miss, melee, actual arrow, native phantom callback, guest/outsider, scar and body, release");
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_BLACK_SECOND_PASS: locked duet, one knot, miss, melee, actual arrow, native phantom callback, guest/outsider, rooted 60-tick growth, scar and body, release");
         } finally {
             if(!fox.isRemoved()) BlackFoxEncounters.retire(fox);
         }

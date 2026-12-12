@@ -40,22 +40,34 @@ final class BlackFoxShadowFight {
     private Vec3 center() { return fox.shadowArenaCenter(); }
     boolean unbound() { return unbound; }
     boolean voidForm() { return fox.shadowVoid(); }
-    void manifest(ServerPlayer target) {
+    void manifest() {
+        // Carry forward the mantle's last visible bearing, not a new aim at the party leader.
+        // Its locked attack yaw can be stale if the final hit came during a free-facing idle.
+        var heading=Math.toRadians(fox.yBodyRot);
         unbound=true; turn=0;
-        var site=center();
-        var look=target.position().subtract(site);
-        double direction=look.horizontalDistanceSqr()<.001 ? yaw : Math.atan2(-look.x,look.z);
-        fox.teleportTo(site.x,site.y+BlackFoxPossessionBeat.HOVER,site.z);
-        fox.setDeltaMovement(Vec3.ZERO);
-        begin(DEVOUR,site,direction);
+        begin(DEVOUR,center(),heading);
         fox.beginShadowVoid();
+        advanceDevour(0);
         message("maid_weapon.fox.shadow.devour");
     }
     boolean advanceDevour(int age) {
-        if(pattern!=DEVOUR || age<BlackFoxVoidBeat.END) return false;
-        var site=center();
-        fox.setPos(site.x,site.y,site.z);
-        begin(IDLE,site,yaw);
+        if(pattern!=DEVOUR) return false;
+        // Re-pin after vanilla travel even on duplicate callbacks; cues still fire once.
+        fox.setPos(BlackFoxVoidBeat.position(anchor,age));
+        fox.setDeltaMovement(Vec3.ZERO);
+        faceLocked();
+        if(age<=processed) return false;
+        processed=age;
+        if (age==BlackFoxVoidBeat.ROOT) {
+            // 2.68 s inhale compressed to 1.41 s: the centre falls quiet before the impact.
+            fox.playSound(BlackFoxShadowSound.CUE.get(),.65f,1.90f);
+            trace("growth",0);
+        } else if (age==BlackFoxVoidBeat.LAND) {
+            fox.playSound(BlackFoxShadowSound.SNAP.get(),.74f,.82f);
+            trace("grounded",0);
+        }
+        if(age<BlackFoxVoidBeat.END) return false;
+        begin(IDLE,anchor,yaw);
         message("maid_weapon.fox.shadow.void_ready");
         return true;
     }
@@ -121,7 +133,6 @@ final class BlackFoxShadowFight {
             return;
         }
         if (pattern==DEVOUR) {
-            fox.setDeltaMovement(Vec3.ZERO);
             advanceDevour(age);
             return;
         }

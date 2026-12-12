@@ -249,7 +249,7 @@ public final class BlackFoxController {
                 shadow().tick(target);
             } else {
                 boss().setHealth(BlackFoxVoidBeat.health(boss().getMaxHealth()));
-                shadow().manifest(target);
+                shadow().manifest();
             }
             return;
         }
