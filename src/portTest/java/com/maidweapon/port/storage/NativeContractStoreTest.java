@@ -60,6 +60,28 @@ class NativeContractStoreTest {
             maid, UUID.randomUUID(), binding, second.ticket())));
         assertEquals(snapshot(), reloaded.readStored(second));
     }
+    @Test void attentionSurvivesRollbackAndRestartButResetsOnManifest() throws Exception {
+        var store = new NativeContractStore();
+        store.registerLive(maid, owner, binding);
+        var op = UUID.randomUUID();
+        var ref = store.beginCapture(maid, owner, binding, op, snapshot());
+        store.completeCapture(ref, op);
+        assertThrows(IllegalStateException.class, () -> store.markAttentionNotified(ref));
+        assertEquals(NativeContractStore.Attention.WAITING, store.advanceAttention(ref, 200, 400));
+        var saved = NativeContractStore.load(store.save(new CompoundTag(), null), null);
+        assertEquals(NativeContractStore.Attention.DUE, saved.advanceAttention(ref, 200, 400));
+        saved.markAttentionNotified(ref);
+        saved.beginManifest(ref, op);
+        saved.abortManifestWithStoredEvidence(ref, op);
+        assertEquals(NativeContractStore.Attention.NOTIFIED, saved.advanceAttention(ref, 200, 400));
+        assertEquals(snapshot(), saved.readStored(ref));
+        saved.beginManifest(ref, op);
+        saved.completeManifest(ref, op);
+        var newRef = saved.beginCapture(maid, owner, binding, op, snapshot());
+        saved.completeCapture(newRef, op);
+        assertThrows(IllegalStateException.class, () -> saved.advanceAttention(ref, 200, 400));
+        assertEquals(NativeContractStore.Attention.WAITING, saved.attention(newRef));
+    }
     @Test void retainedLiveLeaseSurvivesAbortAndRotatesOnRecall() throws Exception {
         var store=new NativeContractStore();store.registerLive(maid,owner,binding);
         var op=UUID.randomUUID();var first=store.beginCapture(maid,owner,binding,op,snapshot());

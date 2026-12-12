@@ -367,6 +367,34 @@ public final class NativeContractStore extends SavedData {
         ContractNbtBoundsGuard.validate(snapshot);
         VerifiedTlmSnapshot.requireIdentity(snapshot, ref.owner(), ref.maid());
     }
+    // Cosmetic time belongs to a single sealed identity. It never enters the
+    // entity snapshot or another mod's weapon components.
+    public enum Attention { WAITING, DUE, NOTIFIED }
+    public Attention attention(ContractReference ref) {
+        require(ref, Phase.STORED);
+        var data = entry(ref.maid());
+        if (data.getBoolean("attention_notified")) return Attention.NOTIFIED;
+        return data.getBoolean("attention_due") ? Attention.DUE : Attention.WAITING;
+    }
+
+    public Attention advanceAttention(ContractReference ref, int elapsed, int delay) {
+        if (elapsed <= 0 || delay <= 0) throw new IllegalArgumentException("Invalid reminder interval");
+        Attention previous = attention(ref);
+        if (previous != Attention.WAITING) return previous;
+        var data = entry(ref.maid());
+        long ticks = Math.max(0, data.getInt("attention_ticks")) + (long) elapsed;
+        data.putInt("attention_ticks", (int) Math.min(delay, ticks));
+        if (ticks >= delay) data.putBoolean("attention_due", true);
+        setDirty();
+        return ticks >= delay ? Attention.DUE : Attention.WAITING;
+    }
+
+    public void markAttentionNotified(ContractReference ref) {
+        if (attention(ref) != Attention.DUE) throw new IllegalStateException("No pending reminder");
+        entry(ref.maid()).putBoolean("attention_notified", true);
+        setDirty();
+    }
+
     /** Narrow server-owned bauble view. A previously validated native snapshot
      * need not be copied or inflated in full for an accessory capability check. */
     public CompoundTag readStoredBaubles(ContractReference ref) {
@@ -443,6 +471,9 @@ public final class NativeContractStore extends SavedData {
             next.remove("recovery_photo");next.remove("recovery_slot");
             next.remove("ticket");
             next.remove("snapshot");
+            next.remove("attention_ticks");
+            next.remove("attention_due");
+            next.remove("attention_notified");
         }
         put(ref.maid(), next);
     }

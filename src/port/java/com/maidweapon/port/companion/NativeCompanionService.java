@@ -59,13 +59,15 @@ public final class NativeCompanionService {
         var ref=NativeChannelService.selected(owner.getServer(),owner.getUUID(),carrier);
         if(ref==null||NativeOathData.get(owner.getServer()).resting(owner.getUUID(),ref.maid())||!canFollow(owner,ref))return false;
         if(carrier.has(PortDataTypes.CONTRACT_REFERENCE.get())&&!NativeChannelService.convertExternal(owner.getServer(),owner.getUUID(),carrier))return false;
+        boolean wantedAttention=NativeContractStore.get(owner.getServer()).attention(ref)!=NativeContractStore.Attention.WAITING;
         var maid=PortContractLifecycleTrial.manifest(owner.serverLevel(),owner.position(),owner.getUUID(),carrier,candidate->{
             candidate.setHomeModeEnable(false);candidate.setOrderedToSit(false);
             NativeGuardService.prepare(candidate,guard,owner.getServer().overworld().getGameTime());
         });
         if(maid==null)return false;
         NativeContractStore.get(owner.getServer()).resident(ref,false);
-        try{ContractDeploymentEffects.deployFinish(maid);ContractCompanionDialogue.say(owner,maid,guard?"protect":"greeting");}
+        try{ContractDeploymentEffects.deployFinish(maid);ContractCompanionDialogue.say(owner,maid,guard?"protect":"greeting");
+            MaidAttentionSystem.onManifested(owner,maid,wantedAttention,guard);}
         catch(RuntimeException cosmetic){com.mojang.logging.LogUtils.getLogger().warn("Companion presentation failed after successful manifestation",cosmetic);}
         return true;
     }
