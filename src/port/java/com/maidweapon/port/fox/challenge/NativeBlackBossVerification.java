@@ -75,6 +75,7 @@ public final class NativeBlackBossVerification {
             p.getInventory().clearContent();
         }
         shadow(level,origin);
+        NativeBlackSecondBladeVerification.run(level,origin);
     }
 
     private static void shadow(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos origin) {

@@ -115,12 +115,16 @@ public final class BlackFoxController {
     }
     public void close() {
         feedback(0,-1,0);
-
+        if (shadowMode()) shadow().close();
         seals.close(); phaseOne.close(); corruption.close(); nativeCombo.stop(); parryProtectedUntil = Long.MIN_VALUE; bar.removeAllPlayers();
     }
     public BlackFoxCorruption corruption() { return corruption; }
     public float damageTaken(float amount) {
-        if (shadowMode()) return shadow().recovering() ? amount : amount*.65f;
+        if (shadowMode()) {
+            if (((BlackFoxBossEntity)actor).shadowPattern()==BlackFoxShadowPattern.OPEN)
+                return amount*BlackFoxSecondBlade.OPEN_DAMAGE;
+            return shadow().recovering() ? amount : amount*.65f;
+        }
         return fight.phaseTwo() && fight.skill() != BlackFoxFight.Skill.STAGGER ? amount * .7f : amount;
     }
     public boolean protects(ServerPlayer player) {

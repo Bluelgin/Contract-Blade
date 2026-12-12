@@ -49,6 +49,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     private static final EntityDataAccessor<Float> SHADOW_YAW = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> SHADOW_UNBOUND = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SHADOW_VOID = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SHADOW_KNOT = SynchedEntityData.defineId(BlackFoxBossEntity.class, EntityDataSerializers.BOOLEAN);
     private BlackFoxShadowFight shadowFight;
     private final BlackFoxController controller = new BlackFoxController(this);
     private UUID challenger;
@@ -78,6 +79,7 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     }
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(SHADOW_KNOT,false);
         builder.define(SHADOW,false); builder.define(SHADOW_AT,0L); builder.define(SHADOW_PATTERN,0);
         builder.define(SHADOW_CENTER,new org.joml.Vector3f()); builder.define(SHADOW_YAW,0f); builder.define(SHADOW_UNBOUND,false); builder.define(SHADOW_VOID,false);
         builder.define(ARENA,BlockPos.ZERO); builder.define(SLASH_AT,new org.joml.Vector3f());
@@ -103,11 +105,12 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(BlackFoxServerConfig.MAX_HEALTH.get());
         setHealth(getMaxHealth());
     }
-    void enableShadow() {
+    void enableShadow() { enableShadow(level()::getGameTime); }
+    void enableShadow(java.util.function.LongSupplier clock) {
         if (shadowFight != null) return;
         if (level() instanceof net.minecraft.server.level.ServerLevel serverLevel)
             BlackFoxShadowScenery.ensure(serverLevel,origin);
-        shadowFight = new BlackFoxShadowFight(this);
+        shadowFight = new BlackFoxShadowFight(this,clock);
         entityData.set(SHADOW,true);
         setItemSlot(EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
         shadowFight.phase(BlackFoxShadowPattern.IDLE);
@@ -120,6 +123,8 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
     long shadowStartedAt() { return entityData.get(SHADOW_AT); }
     float shadowAge(float partial) { return Math.max(0, level().getGameTime()-shadowStartedAt()+partial); }
     float shadowYaw() { return entityData.get(SHADOW_YAW); }
+    boolean shadowKnot() { return entityData.get(SHADOW_KNOT); }
+    void shadowKnot(boolean present) { entityData.set(SHADOW_KNOT,present); }
     boolean shadowUnbound() { return entityData.get(SHADOW_UNBOUND); }
     boolean shadowVoid() { return entityData.get(SHADOW_VOID); }
     boolean voidCombat() {
@@ -177,8 +182,12 @@ public final class BlackFoxBossEntity extends Monster implements BlackFoxCombata
         if (level().isClientSide || !BlackFoxEncounters.authorized(source, this)) return false;
         if (controller.intercept(source)) return false;
         float before = getHealth();
-        boolean accepted = super.hurt(source, controller.damageTaken(amount));
-        if (accepted && getHealth() < before) controller.damageAccepted();
+        boolean scar = shadowFight != null && shadowFight.onScar(source);
+        boolean accepted = super.hurt(source, controller.damageTaken(amount) * (scar ? BlackFoxSecondBlade.MARK_DAMAGE : 1));
+        if (accepted && getHealth() < before) {
+            controller.damageAccepted();
+            if (scar) shadowFight.scarHit();
+        }
         return accepted;
     }
     @Override public void die(DamageSource source) { controller.defeat(source); }

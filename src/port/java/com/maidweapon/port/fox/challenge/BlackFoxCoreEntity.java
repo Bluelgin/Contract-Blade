@@ -18,6 +18,13 @@ public final class BlackFoxCoreEntity extends Monster {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> TETHER =
             net.minecraft.network.syncher.SynchedEntityData.defineId(BlackFoxCoreEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private BlackFoxCombatant encounter;
+    // A diversion is never the old ritual's final core. It has no escrow or victory authority.
+    private BlackFoxShadowFight diversion;
+    void initializeDiversion(BlackFoxBossEntity owner) {
+        initializeTether(owner);
+        diversion=owner.shadowFight();
+        setPersistenceRequired();
+    }
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder); builder.define(SEAL_SLOT, -1); builder.define(OWNER_ID, -1); builder.define(TETHER,false);
     }
@@ -47,11 +54,16 @@ public final class BlackFoxCoreEntity extends Monster {
     @Override public boolean isPickable() { return isAlive(); }
     @Override public boolean hurt(DamageSource source, float damage) {
         if (level().isClientSide || encounter == null || !BlackFoxEncounters.authorized(source, encounter)) return false;
+        if (diversion!=null) {
+            if (!(damage>0) || !diversion.canCut(this)) return false;
+            damage=Math.max(1,damage);
+        }
         return super.hurt(source, damage);
     }
     @Override public void die(DamageSource source) {
         if (encounter == null || !BlackFoxEncounters.authorized(source, encounter)) return;
-        if (isSeal()) encounter.combat().seals().breakCore(this, sealSlot());
+        if (diversion!=null) diversion.cutKnot(this);
+        else if (isSeal()) encounter.combat().seals().breakCore(this, sealSlot());
         else encounter.combat().corruption().breakCore(this, source);
         discard();
     }
@@ -59,6 +71,7 @@ public final class BlackFoxCoreEntity extends Monster {
         super.tick();
         if (!level().isClientSide && (encounter == null || !BlackFoxEncounters.registered(encounter))) discard();
     }
+    @Override public boolean isPushable() { return diversion==null && super.isPushable(); }
     @Override protected boolean shouldDespawnInPeaceful() { return false; }
     @Override public boolean removeWhenFarAway(double distance) { return false; }
 }
