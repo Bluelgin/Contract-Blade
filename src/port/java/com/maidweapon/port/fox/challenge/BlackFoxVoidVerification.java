@@ -132,13 +132,24 @@ final class BlackFoxVoidVerification {
                             "first crossing waits for partner");
                     case "fight" -> {
                         var boss=BlackFoxEncounters.get(host);
-                        require(boss!=null && BlackFoxEncounters.member(boss,guest)
-                                && outsider.serverLevel()==level && !BlackFoxEncounters.member(boss,outsider)
-                                && stand.getItem().isEmpty() && escrow.pending(host.getUUID())
-                                && host.getMainHandItem().is(Items.GHAST_TEAR)
-                                && host.getMainHandItem().getCount()==1,"real co-op admission and one tear");
                         require(boss instanceof BlackFoxBossEntity,"native Shadow boss");
                         var fox=(BlackFoxBossEntity)boss;
+                        require(fox.tickCount > 0 && host.serverLevel().getEntity(fox.getUUID()) == fox
+                                && BlackFoxEncounters.registered(fox),
+                                "live arena actor after admission; ticks=" + fox.tickCount + ", removal=" + fox.getRemovalReason());
+                        require(BlackFoxEncounters.member(fox,guest) && outsider.serverLevel()==level
+                                && !BlackFoxEncounters.member(fox,outsider),"only the invited partner entered");
+                        require(stand.getItem().isEmpty() && escrow.pending(host.getUUID()),"original in custody");
+                        require(host.getMainHandItem().is(Items.GHAST_TEAR)
+                                && host.getMainHandItem().getCount()==1,"exactly one tear consumed");
+                        // The real entry is 31 blocks away, outside the dormant boss's engagement radius.
+                        // Walk the fixture into range before fast-forwarding; never bypass the gameplay gate.
+                        var approach=FoxChallengeArena.bossSpawn(fox.arenaOrigin()).offset(0,0,-8);
+                        require(BlackFoxChallengeTravel.safe(guest, host.serverLevel(), approach.getX()+.5,
+                                approach.getY(), approach.getZ()+.5),"safe partner approach");
+                        BlackFoxChallengeTravel.move(guest, host.serverLevel(), approach.getX()+.5,
+                                approach.getY(), approach.getZ()+.5,0,0);
+                        LogUtils.getLogger().info("NATIVE_BLACK_VOID_ACTOR id={} ticks={}", fox.getUUID(), fox.tickCount);
                         NativeBlackVictoryVerification.advanceToVoid(fox,guest);
                         var arena=host.serverLevel();
                         BlackFoxChallengeTravel.move(outsider,arena,host.getX(),host.getY(),host.getZ(),0,0);

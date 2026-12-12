@@ -89,7 +89,7 @@ final class BlackFoxChallengeLifecycle {
             DREAMS.remove(player);
             if (BlackFoxVoidRitual.isGuest(player) && !DEFEAT_PENDING.contains(player)) return;
             if (player.isAlive() && player.tickCount % 20 == 0
-                    && (DEFEAT_PENDING.contains(player) || BlackFoxEncounters.get(player) == null)
+                    && (DEFEAT_PENDING.contains(player) || !BlackFoxEncounters.maintainTrial(player))
                     && leave(player) && DEFEAT_PENDING.remove(player)) {
                 player.invulnerableTime = 40;
                 player.sendSystemMessage(Component.translatable("maid_weapon.fox.challenge.failed"));
