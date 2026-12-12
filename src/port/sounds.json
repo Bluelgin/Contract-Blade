@@ -128,5 +128,35 @@
         "preload": true
       }
     ]
+  },
+  "black_fox.shadow.second_draw": {
+    "subtitle": "subtitles.maid_weapon.second_draw",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/second_draw/sheathe",
+        "attenuation_distance": 36,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.second_tether": {
+    "subtitle": "subtitles.maid_weapon.second_tether",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/second_draw/tether",
+        "attenuation_distance": 36,
+        "preload": true
+      }
+    ]
+  },
+  "black_fox.shadow.second_rescue": {
+    "subtitle": "subtitles.maid_weapon.second_rescue",
+    "sounds": [
+      {
+        "name": "maid_weapon:black_fox/second_draw/rescue",
+        "attenuation_distance": 36,
+        "preload": true
+      }
+    ]
   }
 }

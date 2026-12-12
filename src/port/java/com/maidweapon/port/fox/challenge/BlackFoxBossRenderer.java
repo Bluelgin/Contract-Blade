@@ -9,8 +9,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import java.util.*;
 import java.lang.ref.WeakReference;
 
@@ -38,6 +40,34 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
         poses.keySet().removeIf(old -> old.isRemoved() || old.level() != entity.level());
         return poses.computeIfAbsent(entity, BlackFoxBossPose::new);
     }
+    @Override public boolean shouldRender(BlackFoxBossEntity entity, Frustum frustum, double x, double y, double z) {
+        if (super.shouldRender(entity, frustum, x, y, z)) return true;
+        if (!entity.shadowMode() || !entity.shouldRender(x, y, z)) return false;
+        if (!entity.shadowUnbound() && !entity.shadowVoid()) return false;
+        // The borrowed fox form has a larger visual outline than the encounter's actual hurtbox.
+        if (frustum.isVisible(entity.getBoundingBox().inflate(5, 7, 5))) return true;
+        if (entity.shadowPattern() != BlackFoxShadowPattern.DEVOUR) return false;
+        double yaw = entity.shadowYaw();
+        float age = entity.shadowAge(0);
+        double travel = BlackFoxVoidBeat.approach(age);
+        var location = entity.shadowArenaCenter().add(-Math.sin(yaw) * travel,
+                BlackFoxVoidBeat.rise(age), Math.cos(yaw) * travel);
+        return frustum.isVisible(new AABB(location, location).inflate(6, 8, 6));
+    }
+
+    @Override public void render(BlackFoxBossEntity entity, float yaw, float partialTick, PoseStack stack,
+            MultiBufferSource buffers, int light) {
+        if (entity.shadowMode()) {
+            stack.pushPose();
+            try {
+                BlackFoxSecondDrawModel.render(entity, partialTick, stack, buffers, light, 0);
+            } finally {
+                stack.popPose();
+            }
+        }
+        super.render(entity, yaw, partialTick, stack, buffers, light);
+    }
+
     @Override public void render(AnimatedGeoModel model, BlackFoxBossEntity entity, float partialTick,
             RenderType type, PoseStack stack, MultiBufferSource buffers, VertexConsumer vertices, int light, int overlay,
             float red, float green, float blue, float alpha) {
@@ -74,6 +104,16 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
         super.render(model, entity, partialTick, spirit, stack, buffers, buffers.getBuffer(spirit), light, overlay,
                 red * tint[0], green * tint[1], blue * tint[2], alpha * tint[3] * bodyAlpha);
         if (!shadow && bodyAlpha > .5f) renderEquipment(model, entity, stack, buffers, light, partialTick);
+        if (shadow && tint[3] > .5f) {
+            float age = entity.shadowAge(partialTick);
+            boolean drawn = switch (entity.shadowPattern()) {
+                case DUET -> age >= 8 && age < 23;
+                case DIVERT -> age >= 10 && age < 32;
+                case OPEN -> age < 9;
+                default -> false;
+            };
+            renderEquipment(model, entity.getMainHandItem(), drawn ? 1 : 0, stack, buffers, light);
+        }
         stack.popPose();
     }
     static RenderType bodyType() { return RenderType.entityTranslucent(BlackFoxBossResources.TEXTURE); }

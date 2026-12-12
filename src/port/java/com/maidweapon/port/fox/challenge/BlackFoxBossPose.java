@@ -100,6 +100,28 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
         var t=entity.shadowAge(partial);
         double pull=0, twist=0, spread=0;
         switch (p) {
+            case DUET -> {
+                // The fighter has already returned to guard when the unrelated shadow strikes at 30.
+                double wind = ramp(0, 12, t) * (1 - ramp(12, 16, t));
+                double cut = ramp(11, 15, t) * (1 - ramp(16, 25, t));
+                pull = wind * .65 + cut * .84;
+                twist = -.58 * wind + 1.13 * cut;
+                spread = .20 + .29 * wind;
+            }
+            case DIVERT -> {
+                double tension = ramp(2, 16, t) * (1 - ramp(17, 26, t));
+                double deflect = ramp(14, 20, t) * (1 - ramp(24, 35, t));
+                double hold = ramp(23, 39, t) * (1 - ramp(66, 87, t));
+                pull = .39 * tension + 1.04 * deflect + .31 * hold;
+                twist = -.67 * tension + .79 * deflect - .12 * hold;
+                spread = .38 + .70 * tension + .32 * hold;
+            }
+            case OPEN -> {
+                double release = 1 - ramp(5, 28, t);
+                pull = .51 * release;
+                twist = .34 * release;
+                spread = .32 + .28 * release;
+            }
             case SWEEP -> { pull=ramp(0,18,t)*(1-ramp(24,38,t)); twist=pull*.92; spread=pull*.47; }
             case SNARE -> { pull=ramp(0,20,t)*(1-ramp(32,54,t)); twist=pull*.31; spread=pull*.60; }
             case HUNT -> { pull=ramp(7,25,t)*(1-ramp(36,56,t)); twist=-1.12*pull; spread=pull*.7; }
@@ -127,6 +149,8 @@ final class BlackFoxBossPose extends AnimatableEntity<BlackFoxBossEntity> {
             motion(bones,"RightForeArm",-.72*pull,0,-.46*pull);
             double nod=p==BlackFoxShadowPattern.UNBOUND
                     ? .36*ramp(22,41,t)-.59*ramp(47,62,t)+.21*ramp(69,87,t)
+                    : p==BlackFoxShadowPattern.DIVERT ? -.32*ramp(12,18,t)+.32*ramp(25,40,t)
+                    : p==BlackFoxShadowPattern.OPEN ? .18*(1-ramp(3,20,t))
                     : p==BlackFoxShadowPattern.TETHER?.28*ramp(3,16,t)
                     : p==BlackFoxShadowPattern.RELEASE?.23*(1-ramp(19,42,t)):0;
             motion(bones,"Head",.14*pull+nod,twist*-.33,.06*breath*pull);

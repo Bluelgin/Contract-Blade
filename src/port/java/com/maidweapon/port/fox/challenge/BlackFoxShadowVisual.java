@@ -69,12 +69,16 @@ public final class BlackFoxShadowVisual {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || material==null) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var mc=Minecraft.getInstance();
         var eye=event.getCamera().getPosition();
         var nearby=visibleFoxes(mc,eye);
         if(nearby.isEmpty()) return;
         float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        if (material == null) {
+            BlackFoxSecondCutVisuals.render(nearby,partial,eye);
+            return;
+        }
         var viewProj=new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         var fox=nearby.getFirst();
         var stage=fox.shadowPattern(); float age=fox.shadowAge(partial);
@@ -114,16 +118,6 @@ public final class BlackFoxShadowVisual {
             material.setSampler("Weave",mc.getTextureManager().getTexture(WEAVE).getId());
             material.setSampler("BrushAtlas",mc.getTextureManager().getTexture(BRUSH_ATLAS).getId());
             material.safeGetUniform("Clock").set((mc.level.getGameTime()%2600+partial)*.05f);
-            // Draw the solid model before haze/warnings. Writing depth here prevents far faces from painting over near ones.
-            RenderSystem.depthMask(true);
-            for(var visible:nearby) {
-                if(!visible.shadowVoid()) continue;
-                var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
-                drawVoidForm(visible,partial,eye,b);
-                var batch=b.build();
-                if(batch!=null) BufferUploader.drawWithShader(batch);
-            }
-            RenderSystem.depthMask(false);
             for(var visible:nearby) {
                 var b=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
                 draw(visible,partial,eye,b);
@@ -139,25 +133,8 @@ public final class BlackFoxShadowVisual {
             RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend();
             if(previous!=null) RenderSystem.setShader(()->previous);
         }
+        BlackFoxSecondCutVisuals.render(nearby,partial,eye);
     }
-    private static void drawVoidForm(BlackFoxBossEntity fox,float partial,Vec3 eye,BufferBuilder b) {
-        var p=fox.shadowPattern();
-        float t=fox.shadowAge(partial);
-        Vec3 actual=fox.getPosition(partial);
-        double localClock=fox.level().getGameTime()%2600+partial;
-        if(fox.shadowVoid()){
-            double heading=p==DEVOUR || p==RELEASE ? fox.shadowYaw() : Math.toRadians(fox.yBodyRot);
-            var modelAt=actual;
-            if(p==DEVOUR) {
-                double run=BlackFoxVoidBeat.approach(t);
-                modelAt=fox.shadowArenaCenter().add(-Math.sin(heading)*run,BlackFoxVoidBeat.rise(t),Math.cos(heading)*run);
-            } else if(p==RELEASE) modelAt=fox.shadowCenter();
-            Mesh form=new Mesh(b,modelAt.subtract(eye),heading,0);
-            double stride=fox.getDeltaMovement().horizontalDistance()>.06 ? 1 : p==HUNT && t>=p.impact && t<=p.impact+8 ? .78 : 0;
-            BlackFoxVoidForm.draw(form,p,t,(float)stride,localClock);
-        }
-    }
-
     private static void draw(BlackFoxBossEntity fox,float partial,Vec3 eye,BufferBuilder b) {
         var p=fox.shadowPattern();
         float t=fox.shadowAge(partial);
@@ -165,7 +142,6 @@ public final class BlackFoxShadowVisual {
         // Gentle cold halo under her feet, leaving the floor readable.
         Mesh body=new Mesh(b,actual.subtract(eye),Math.toRadians(fox.yBodyRot),0);
         fan(body,.025,0,0,1.7,-Math.PI,Math.PI,24,PLUM,.23,0);
-        double localClock=fox.level().getGameTime()%2600+partial;
         var mind=BlackFoxMindBeat.at(p,t,fox.shadowUnbound());
         if(p==RELEASE) {
             double k=1-smooth(12,58,t);
@@ -195,7 +171,8 @@ public final class BlackFoxShadowVisual {
             Mesh world=new Mesh(b,actual.subtract(eye),0,0);
             BlackFoxPossessionVisual.transition(body,world,from,t,fox.shadowArenaCenter().y-actual.y,scatter);
         }
-        else if(fox.shadowUnbound() && !fox.shadowVoid()) BlackFoxPossessionVisual.echo(body,localClock,mind.mark(),basin);
+        // The second-draw patterns have independent depth-tested telegraphs.
+        if (p == DUET || p == DIVERT || p == OPEN || p == BREACH) return;
         if (!p.attacks() || t>p.length) return;
         Mesh map=new Mesh(b,fox.shadowCenter().subtract(eye),fox.shadowYaw(),0);
         double after=t-p.impact;
@@ -234,7 +211,7 @@ public final class BlackFoxShadowVisual {
                     mist(map,x,.42+Math.abs(q%3)*.24,z,1.9,4.5,t+q*9,.45*f);
                 }
             }
-        } else {
+        } else if(p==MAW) {
             double build=smooth(2,24,t), veil=1-smooth(14,43,after);
             double far=Math.min(ARENA_EDGE,MAW_SEAM+ARENA_EDGE*smooth(10,36,t));
             map.quad(-ARENA_EDGE,.041,MAW_SEAM, ARENA_EDGE,.041,MAW_SEAM,
