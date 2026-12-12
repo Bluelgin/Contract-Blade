@@ -40,6 +40,11 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
         poses.keySet().removeIf(old -> old.isRemoved() || old.level() != entity.level());
         return poses.computeIfAbsent(entity, BlackFoxBossPose::new);
     }
+    @Override public boolean shouldShowName(BlackFoxBossEntity entity) {
+        // The encounter already owns a BossBar. No overlapping entity tag during melee or rescue.
+        return false;
+    }
+
     @Override public boolean shouldRender(BlackFoxBossEntity entity, Frustum frustum, double x, double y, double z) {
         if (super.shouldRender(entity, frustum, x, y, z)) return true;
         if (!entity.shadowMode() || !entity.shouldRender(x, y, z)) return false;

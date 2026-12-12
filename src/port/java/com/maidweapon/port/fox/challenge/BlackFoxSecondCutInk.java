@@ -97,26 +97,35 @@ final class BlackFoxSecondCutInk {
                 brush(root, arc(s * DUET_ANGLE, DUET_RANGE, .043), .025,.077, STEEL,fan,true);
         }
         if (lane > .003) {
-            floor(-w,w,0,len,INK,.87*lane,.70*lane);
+            floor(-w,w,0,len,INK,.80*lane,.56*lane);
+            double converge = ease(DUET.impact,DUET_SECOND,t);
             for (int s = -1; s <= 1; s += 2) {
                 double edge = s*w;
-                floor(edge,edge*.61,0,len,IRIS,.44*lane,.27*lane);
-                ground(edge,0,edge,len,.18,IRIS,.45*lane);
-                ground(edge,0,edge,len,.066,VIOLET,lane);
-                for (int i = 0; i < 5; i++) {
-                    double z = .32 + i*1.52;
-                    tri(p(edge,.071,z),p(edge,.071,z+.55),p(s*(w-.30),.071,z+.69),
-                            EDGE,.70*lane,.92*lane,0);
+                ground(edge,0,edge,len,.08,IRIS,.64*lane);
+                ground(edge,0,edge,len,.024,VIOLET,.91*lane);
+                // A ragged ink wash inside a fixed, sharp footprint, not moving side walls.
+                for (int i = 0; i < 19; i++) {
+                    double a = len*i/19, b = len*(i+1)/19;
+                    double jag = .11+.28*sq(sin(8.6*i+s))+.08*cos(.27*t-i);
+                    double lift = .13*sq(sin(i*2.93+s+.09*t))*converge;
+                    P lo = p(edge,.068,a), hi = p(edge,.068,b);
+                    P torn = p(edge-s*jag,.068+lift,min(len,b+.25));
+                    quad(lo,hi,torn,p(edge-s*jag*.37,.067,a),IRIS,.75*lane,0);
+                    if ((i+s)%3==0) {
+                        brush(lo,torn,.051,0,EDGE,.89*lane,true);
+                        tri(lo,p(edge-.08*s,.07,b),p(edge-.83*s,.065,min(len,b+.96)),VIOLET,.13*lane,.38*lane,0);
+                    }
                 }
+                // The centre slit opens and brightens. Both ends remain in the original plane.
+                double z0 = .18+2.9*(1-converge);
+                P lo = p(.016*s,.093,z0), hi = p(.011*s,.093,len-.04);
+                double width = .14+.51*(1-converge);
+                quad(lo,hi,hi.add(s*width,0,0),lo.add(s*width*.46,0,0),IRIS,.47*lane,0);
+                brush(lo,hi,.038,.012,EDGE,lane*(.16+.76*converge),true);
             }
-            ground(-w,0,w,0,.055,VIOLET,lane);
-            ground(-w,len,w,len,.058,EDGE,lane);
+            ground(-w,0,w,0,.024,VIOLET,lane);
+            ground(-w,len,w,len,.036,EDGE,.94*lane);
             heldShadow(lane * ease(2,10,t));
-            // Both thin ticks close together; neither the locked yaw nor the footprint moves.
-            double remain = 1 - ease(DUET.impact,DUET_SECOND,t);
-            for (int s = -1; s <= 1; s += 2)
-                brush(p(.12*s*remain,.076,.17), p(.89*s*remain,.076,len-.07),
-                        .015,.04,EDGE,lane*(.23+.61*(1-remain)),true);
         }
         if (hit >= -2 && hit < 7) wrist(hit);
         if (echo >= 0) split(echo);
@@ -126,20 +135,27 @@ final class BlackFoxSecondCutInk {
     }
     private void heldShadow(double k) {
         if (k < .01) return;
-        // A painted silhouette, not another entity: shoulders, two tipped ears and a held blade.
+        // Tip the ears towards the caster; the face looks out along the second cut.
+        P chin = p(0,.097,4.34), bridge = p(0,.097,2.59);
         for (int s = -1; s <= 1; s += 2) {
-            P ear = p(s*.48,.075,3.52 + .12*s);
-            P cheek = p(s*.37,.075,2.52);
-            P crown = p(0,.075,3.13);
-            tri(cheek, ear, crown, INK,k,k,k);
-            tri(cheek, crown, p(0,.075,2.21), INK,k,k,k);
-            tri(cheek, ear, p(s*.41,.075,2.91), VIOLET,.13*k,.97*k,.39*k);
-            tri(p(0,.075,2.73), p(.81*s,.075,2.13),p(.16*s,.075,.25),INDIGO,.7*k,k,0);
-            tri(p(0,.075,2.51), p(.73*s,.075,2.08),p(0,.075,.14),INK,k,k,.33*k);
-            brush(p(.11*s,.078,2.65),p(.33*s,.078,2.79),.053,0,EDGE,k,true);
+            P ear = p(s*.76,.097,1.56+.09*s), cheek = p(s*.59,.097,3.3);
+            P brow = p(s*.38,.097,2.85), crest = p(s*.88,.097,2.69);
+            P arm = p(s*.92,.095,1.84), root = p(s*.12,.095,.11);
+            quad(root,arm,cheek,bridge,INDIGO,.22*k,.71*k);
+            tri(bridge,ear,cheek,INK,k,k,k);
+            tri(cheek,bridge,chin,INK,k,k,k);
+            tri(crest,brow,chin,INK,k,k,k);
+            tri(ear,brow,cheek,IRIS,.92*k,.37*k,0);
+            tri(ear,brow,p(s*.64,.099,2.61),EDGE,.92*k,0,.46*k);
+            tri(brow,cheek,p(s*.107,.102,3.49),IRIS,0,.52*k,.92*k);
+            brush(p(.112*s,.105,3.48),p(.58*s,.105,3.18),.14,.022,EDGE,.98*k,true);
+            brush(crest,chin,.061,0,VIOLET,.89*k,true);
+            tri(crest,arm,p(s*.92,.099,4.78),IRIS,.46*k,0,.15*k);
+            brush(arm,root,.04,.012,VIOLET,.36*k,true);
         }
-        brush(p(-.53,.08,1.8),p(.99,.08,4.13),.102,0,IRIS,k,true);
-        brush(p(-.34,.08,2.1),p(.99,.08,4.13),.035,0,EDGE,k,true);
+        // One stroke projects beyond the muzzle, like a blade held an instant too long.
+        brush(p(-.58,.107,4.19),p(.75,.107,6.14),.15,0,IRIS,.87*k,true);
+        brush(p(-.33,.111,4.48),p(.75,.111,6.14),.063,0,WHITE,.79*k,true);
     }
     private void wrist(double hit) {
         double k = ease(-2,0,hit)*(1-ease(1,7,hit));
@@ -153,6 +169,11 @@ final class BlackFoxSecondCutInk {
             quad(l,r,arc(b,DUET_RANGE-.11-band,r.y+.17),arc(a,DUET_RANGE-.11-band,l.y+.17),
                     STEEL,.50*k,.02*k);
             thread(l,r,.055,.055,WHITE,.95*k);
+            if (i%3!=1) {
+                P streak = arc(a-.03, DUET_RANGE-.31,.84-.42*u);
+                P endTip = arc(b-.32,DUET_RANGE-.18,.88-.42*v);
+                thread(streak,endTip,.045,0,STEEL,.57*k);
+            }
         }
     }
     private void split(double after) {
@@ -179,29 +200,46 @@ final class BlackFoxSecondCutInk {
         };
         if (k < .004) return;
         for (int s = -1; s <= 1; s += 2) {
-            P previous = plume(s,0,clock);
-            for (int i = 1; i <= 21; i++) {
-                double u = i/21.;
-                P pos = plume(s,u,clock);
-                double curl = sin(PI*u);
-                double phase = TAU*(u*2-clock/(s < 0 ? 48 : 60.) + s*.17);
+            P a = plume(s,0,clock);
+            for (int i = 1; i <= 20; i++) {
+                double start = (i-1)/20., u = i/20.;
+                P b = plume(s,u,clock);
+                double phase = TAU*(u*2-clock/(s < 0 ? 48 : 60.)+s*.17);
                 double surge = sq(sq(max(0,cos(phase))));
-                double alpha = k*ease(0,.23,u);
-                double w = .083 + (.14+.062*sin(u*18+s)+surge*.06)*curl;
-                thread(previous,pos,w*1.38,w*1.26,INK,.80*alpha);
-                thread(previous,pos,w,w*.74,IRIS,(.24+.30*surge)*alpha);
-                thread(previous.add(0,w*.4,0),pos.add(0,w*.37,0),w*.16,w*.12,VIOLET,(.41+.54*surge)*alpha);
-                if (surge > .02) thread(previous,pos,.07,.042,EDGE,surge*.87*alpha);
-                previous = pos;
+                double alpha = k*ease(0,.24,u);
+                P coatA = coat(a,s,start,clock), coatB = coat(b,s,u,clock);
+                // Use common edges between samples, so fast bends don't leave holes in the flow.
+                quad(a,b,coatB,coatA,INK,.86*alpha,0);
+                quad(a,b,coatB.to(b,1.58),coatA.to(a,1.58),IRIS,(.34+.18*surge)*alpha,0);
+                quad(a,b,coatB.to(b,.83),coatA.to(a,.83),VIOLET,(.48+.32*surge)*alpha,.034*alpha);
+                if (surge > .01) {
+                    P flareA = coatA.to(a,.34), flareB = coatB.to(b,.29);
+                    thread(a,b,.066,.028,EDGE,surge*.69*alpha);
+                    thread(flareA,flareB,.054,.005,IRIS,surge*.67*alpha);
+                }
+                if (i%4==1) {
+                    double end = min(1,u+.24);
+                    P wisp = coatA.add(s*.23,.54*cos(i*2.6+s),-.12);
+                    P target = plume(s,end,clock);
+                    tri(wisp,coatB,target,IRIS,0,.43*alpha,0);
+                    thread(wisp,target,.046,0,VIOLET,.41*alpha);
+                }
+                a = b;
             }
         }
     }
+
+    private static P coat(P a, int s, double u, double clock) {
+        double w = .17 + sin(PI*u)*(.59 + .26*sin(18*u+s-clock*TAU/48));
+        return a.add(s*w*.29,w,w*.32*cos(u*8+s));
+    }
+
     private static P plume(int s, double u, double clock) {
         double f = 1-u, sway = sin(PI*u);
-        double wave = u*10+s*2.3-clock*TAU/120;
-        return p(s*(1.35 + f*(4.65 + s*.51) + sway*.34*sin(wave)),
-                2.55 + f*(2.8 + s*.75) - sway*(1.33+.22*cos(wave*1.5)),
-                -.63 - 2.41*f + .44*sway*cos(wave));
+        double wave = u*9+s*2.3-clock*TAU/120;
+        return p(s*(1.35+f*(5.41+s*.61)+sway*.19*sin(wave)),
+                2.55+f*(1.68+s*.73)+sway*(1.36*sin(u*6.7+.53*s)-.25*cos(wave*1.5)),
+                -.63-3.21*f+.75*sway*cos(wave));
     }
 
     /** The old half-field remains safe. Only the two remaining side panels can close. */
@@ -219,8 +257,19 @@ final class BlackFoxSecondCutInk {
         double gap = turn < 0 ? 0 : LANE_HALF;
         for (int s = -1; s <= 1; s += 2) {
             double inside = s*gap, end = s*ARENA_EDGE;
-            floor(inside,end,MAW_SEAM,ARENA_EDGE,INDIGO,k*.74,k*.56);
-            floor(inside,end,MAW_SEAM,ARENA_EDGE,IRIS,k*.27,k*.43);
+            floor(inside,end,MAW_SEAM,ARENA_EDGE,INDIGO,k*.43,k*.24);
+            floor(inside,end,MAW_SEAM,ARENA_EDGE,IRIS,k*.18,k*.27);
+            // Pigment pools along the broken seam; no violet crosses into the opened lane.
+            for (int i=0;i<10;i++) {
+                double z = MAW_SEAM+(ARENA_EDGE-MAW_SEAM)*i/10;
+                double next = MAW_SEAM+(ARENA_EDGE-MAW_SEAM)*(i+1)/10;
+                double width = .42+1.76*sq(sin(i*1.17+s*.32+t*TAU/96));
+                P a = p(inside,.055,z), b = p(inside,.055,next);
+                P fringe = p(inside+s*width,.075,min(ARENA_EDGE,next+1.61));
+                tri(a,b,fringe,IRIS,.47*k,.74*k,0);
+                tri(b,fringe,p(inside+s*(width+.45),.066,next-.33),INK,.76*k,0,.05*k);
+                brush(a,fringe,.079,0,VIOLET,.58*k,true);
+            }
             ground(inside,MAW_SEAM,end,MAW_SEAM,.14,VIOLET,k);
             ground(end,MAW_SEAM,end,ARENA_EDGE,.104,VIOLET,k*.8);
             ground(inside,ARENA_EDGE,end,ARENA_EDGE,.08,VIOLET,k*.8);
@@ -259,14 +308,14 @@ final class BlackFoxSecondCutInk {
         floor(-LANE_HALF, LANE_HALF, MAW_SEAM, ARENA_EDGE, INK,.41*k,.29*k);
         for (int s = -1; s <= 1; s += 2) {
             double edge = s*LANE_HALF;
-            ground(edge,MAW_SEAM,edge,ARENA_EDGE,.28,AMBER,.40*k);
-            ground(edge,MAW_SEAM,edge,ARENA_EDGE,.073,LIGHT,.99*k);
+            ground(edge,MAW_SEAM,edge,ARENA_EDGE,.17,AMBER,.35*k);
+            ground(edge,MAW_SEAM,edge,ARENA_EDGE,.051,LIGHT,.99*k);
             for (int i = 0; i < 7; i++) {
                 double z = KNOT_Z+.7+2.93*i;
                 double wave = .65+.28*cos(TAU*(i*.27+turn/32));
-                P tip = p(s*.94,.084,z);
-                brush(tip,p(s*1.51,.084,z+1.1),.096,.014,HONEY,k*wave,true);
-                brush(tip,p(s*1.1,.084,z+.82),.059,0,LIGHT,k*wave,true);
+                P tip = p(s*1.12,.084,z);
+                brush(tip,p(s*1.69,.084,z+1.1),.096,.014,HONEY,k*wave,true);
+                brush(tip,p(s*1.25,.084,z+.82),.059,0,LIGHT,k*wave,true);
             }
         }
         if (turn < 12) {
@@ -317,39 +366,49 @@ final class BlackFoxSecondCutInk {
                 -slack*(.32+.08*sin(u*11-clock*TAU/40)),0);
     }
     private void loop(double clock) {
-        // A folded cord with a hollow crossing; the slit at its heart echoes her blade.
+        // Two satin folds and free ends around a dark centre; from the side the cords stay legible.
         double pulse = .5+.5*cos(clock*TAU/32);
         P at = knot();
         for (int s = -1; s <= 1; s += 2) {
-            P last = at;
-            for (int i = 1; i <= 16; i++) {
-                double a = i*PI/16, bulge = sin(a);
-                P q = at.add(s*(.45+.04*pulse)*bulge,.34*sin(2*a)+.07*s*bulge,
-                        s*.16*sin(2*a)+.18*bulge);
-                thread(last,q,.143,.142,INK,.98);
-                thread(last,q,.084,.080,AMBER,.91);
-                thread(last,q,.027,.027,LIGHT,.97);
+            P last = at, edge = at;
+            for (int i = 1; i <= 14; i++) {
+                double a = i*PI/14, bulge = sin(a);
+                P q = at.add(s*(.49+.036*pulse)*bulge,.24*sin(2*a)+.17*bulge,
+                        s*.18*sin(2*a)+.15*bulge);
+                P outer = q.add(.049*s*bulge,.066*cos(2*a),-.043);
+                quad(last,q,outer,edge,AMBER,.89,.25);
+                thread(last,q,.084,.080,INK,.93);
+                thread(last,q,.043,.030,HONEY,.96);
                 last = q;
+                edge = outer;
             }
-            P a = at.add(s*.12,s*.51,0);
-            thread(a,at.add(-s*.16,s*.25,0),.105,0,HONEY,.94);
-            thread(a,at.add(0,s*.27,s*.29),.048,0,WHITE,.86);
+            P tip = at.add(s*(.34+.051*cos(clock*TAU/60)),-.53,.15);
+            P mid = at.add(s*.15,-.43,.107);
+            tri(at,tip,mid,AMBER,.96,.52,.81);
+            thread(at,tip,.073,.014,HONEY,.93);
+            thread(mid,tip.add(-.08*s,-.11,-.04),.051,0,WHITE,.82);
+            P top = at.add(0,.37,.19), bottom = at.add(0,-.32,.21), side = at.add(s*.22,0,.25);
+            tri(top,side,bottom,INK,.99,.97,.96);
+            thread(top,side,.056,.038,LIGHT,.94);
+            thread(side,bottom,.034,.027,HONEY,.95);
         }
-        P a = at.add(-.22,-.26,.19), b = at.add(.22,.26,.19);
-        thread(a,b,.35,.26,AMBER,.22+.19*pulse);
-        thread(a,b,.10,.062,WHITE,1);
+        P a = at.add(-.12,-.18,.29), b = at.add(.12,.18,.29);
+        thread(a,b,.21,.17,AMBER,.21+.24*pulse);
+        thread(a,b,.068,.029,WHITE,1);
     }
     private void unpick(double t) {
         double push = ease(0,15,t), k = 1-ease(1,19,t);
         for (int s = -1; s <= 1; s += 2) {
-            for (int i = 0; i < 7; i++) {
-                double z = KNOT_Z+(i-2)*.58;
+            for (int i = 0; i < 6; i++) {
+                double z = KNOT_Z+(i-2)*.35;
                 double x = s*(.18+push*(1.2+.94*sin(i*4.8+s)));
                 P a = p(x,KNOT_Y+.44*cos(i*2.1+s)+push*.8,z-push*1.8);
-                thread(a,a.add(-s*(.38+.36*push),-.31,.32),.057,0,i%3 == 0 ? WHITE : HONEY,k);
+                thread(a,a.add(-s*(.22+.26*push),-.21,.17),.047,0,i%3 == 0 ? WHITE : HONEY,k);
+                P bend = a.add(-s*.18,-.23,.06);
+                tri(a,bend,a.add(s*.397,.15,-.11),HONEY,.71*k,0,.06*k);
             }
-            double edge = LANE_HALF+push*6;
-            brush(p(s*.13,.09,KNOT_Z),p(s*edge,.09,KNOT_Z+12*push),.16,.012,HONEY,.75*k,true);
+            double edge = LANE_HALF+push*3;
+            brush(p(s*.13,.09,KNOT_Z),p(s*edge,.09,KNOT_Z+6*push),.11,.012,HONEY,.57*k,true);
         }
     }
 
@@ -360,12 +419,12 @@ final class BlackFoxSecondCutInk {
         P centre = p(0,MARK_Y,MARK_Z+.035);
         for (int s = -1; s <= 1; s += 2) {
             P end = centre.add(s*MARK_HALF_X,s*MARK_HALF_Y,0);
-            P tip = end.add(s*(.10+.14*breath),s*(.06+.11*breath),.02);
-            thread(centre,end,.115,.06,AMBER,.32+.12*breath);
-            thread(centre,end,.037,.019,LIGHT,.97);
-            thread(end,tip,.051,0,WHITE,.82);
-            thread(end,end.add(-s*.25,s*.054,.04),.042,0,HONEY,.9);
-            thread(end,end.add(.009,-s*.22,.058),.034,0,HONEY,.92);
+            P tip = end.add(s*(.071+.16*breath),s*(.053+.12*breath),.02);
+            // The physical split in the muzzle owns the centre. Only glint at its fraying edges.
+            thread(centre.to(end,.82),end,0,.018,HONEY,.52+.26*breath);
+            thread(end,tip,.024,0,LIGHT,.62+.22*breath);
+            thread(end,end.add(-s*.113,s*.031,.024),.016,0,HONEY,.66);
+            thread(end,end.add(.009,-s*.104,.03),.013,0,HONEY,.74);
         }
     }
 
@@ -378,21 +437,26 @@ final class BlackFoxSecondCutInk {
         for (int s = -1; s <= 1; s += 2) {
             P start = centre.add(s*peel*1.85,-s*peel*.23,0);
             P end = start.add(s*(MARK_HALF_X+1.12*cut),s*(MARK_HALF_Y+.62*cut),-.19);
-            thread(start,end,.27,.03,AMBER,.49*k);
-            thread(start,end,.067,.002,WHITE,k);
+            thread(start,end,.19,.012,AMBER,.46*k);
+            thread(start,end,.053,.002,WHITE,k);
             for (int i = 0; i < 5; i++) {
                 double reach = ease(i*.72,i*.72+4,t);
                 double side = i%2 == 0 ? s : -s;
-                P root = start.to(end,.12+i*.18);
-                P joint = root.add(side*.21*reach,-side*.33*reach,.065);
-                P tip = joint.add(s*(.12+.27*cos(i*4.3))*reach,-side*.19*reach,-reach*.17);
-                thread(root,joint,.056,.032,HONEY,k);
-                thread(joint,tip,.032,0,LIGHT,k);
+                double height = reach*(.29+.34*sq(sin(i*4.11+s)));
+                P root = start.to(end,.083+i*.18+.053*sin(i*4.5+s));
+                P joint = root.add(side*.19*reach,-side*height*.51,.021);
+                P tip = joint.add(s*(.09+.22*cos(i*4.3))*reach,-side*height*.81,-reach*.088);
+                thread(root,joint,.039,.022,HONEY,k);
+                thread(joint,tip,.022,0,LIGHT,k);
+                if (i%2==0) {
+                    thread(joint,joint.add(.29*s*reach,-.04*side,.05),.016,0,HONEY,.92*k);
+                    tri(joint,tip,root.add(.32*s,.05,-.13),AMBER,.42*k,0,.04*k);
+                }
                 if (t > 3) {
                     P shard = joint.add(s*(.12+.72*peel),sin(i*2.45)*.82*peel,peel*.35);
                     tri(shard,shard.add(s*.51,-side*.15,-.25),shard.add(s*.16,.37,-.02),
                             INDIGO,.61*k,0,.23*k);
-                    thread(shard,shard.add(s*.51,-side*.15,-.25),.047,0,HONEY,k);
+                    thread(shard,shard.add(s*.32,-side*.12,-.16),.032,0,HONEY,.83*k);
                 }
             }
         }

@@ -306,13 +306,28 @@ def full():
                 tip=(b[0]+(s or -1)*.215,b[1]-.209 if s else b[1]+.052,b[2]+.286)
                 g.quill(tail,b,tip,.117,.14,'moon','halo')
             parent=tail
-    for sign in (-1,1):
-        g.link('breach',(-.526,.827+.093*sign,1.548),(.547,1.489+.093*sign,1.548),
-               .098,.084,'thorn',overlap=0)
-    g.link('breach',(-.53,.818,1.583),(.553,1.498,1.583),.137,.114,'amber')
-    g.link('breach',(-.496,.833,1.649),(.522,1.484,1.649),.058,.044,'oath')
-    g.quill('breach',(-.46,.859,1.641),(-.71,.714,1.581),.052,.052,'oath','amber')
-    g.quill('breach',(.473,1.451,1.637),(.711,1.622,1.57),.054,.052,'oath','amber')
+    # A broken seam, not a luminous bar. Each end sinks into the cheek/underjaw;
+    # only the tiny hot central edge faces the player at the server's actual strike point.
+    fracture = [
+        (-.477,.778,.886),(-.327,.92,1.167),(-.205,.983,1.373),(-.142,1.072,1.521),
+        (-.058,1.096,1.607),(0,1.15,1.639),(.082,1.217,1.611),(.175,1.263,1.542),
+        (.238,1.356,1.37),(.38,1.427,1.14),(.51,1.539,.878)
+    ]
+    for i,(a,b) in enumerate(zip(fracture,fracture[1:])):
+        w=[.031,.054,.089,.12,.145,.121,.099,.064,.049,.03][i]
+        # Buried bevel, ember and hot core are at different depths, exposing a thin broken edge.
+        buried=lambda p:(p[0],p[1],p[2]-.063)
+        ember=lambda p:(p[0],p[1],p[2]-.017)
+        g.link('breach',buried(a),buried(b),w+.03,.111,'inside',overlap=.035)
+        g.link('breach',ember(a),ember(b),w*.8,.035,'amber' if 1<i<8 else 'thorn',overlap=.013)
+        if 1<=i<=8:
+            g.link('breach',a,b,w*.285,.025,'oath' if 2<=i<=7 else 'amber',overlap=.012)
+    for a,b in [
+        ((-.15,1.043,1.493),(-.33,1.038,1.251)),
+        ((-.076,1.093,1.596),(-.11,.97,1.473)),
+        ((.117,1.217,1.562),(.157,1.375,1.301)),
+        ((.203,1.296,1.478),(.389,1.301,1.297))]:
+        g.quill('breach',a,b,.026,.037,'amber','thorn')
     return g
 
 

@@ -128,10 +128,10 @@ final class BlackFoxSecondDrawModel {
                     if (stagger > 0) stack.mulPose(Axis.ZP.rotation(.19f*stagger));
                 }
                 case "skull" -> {
-                    stack.translate(0,-.213*cut-.14*attack-.15*stagger,-.14*cut);
-                    stack.mulPose(Axis.YP.rotation(.32f*cut+.15f*twist));
-                    stack.mulPose(Axis.XP.rotation(.019f*breath+.126f*cut+.16f*stagger-.18f*attack));
-                    stack.mulPose(Axis.ZP.rotation(-.12f*cut+.15f*twist));
+                    stack.translate(0,-.213*cut-.14*attack-.15*stagger,-.143*cut);
+                    stack.mulPose(Axis.YP.rotation(.095f*cut+.15f*twist));
+                    stack.mulPose(Axis.XP.rotation((giant ? .019f*breath+.058f*cut : .129f+.019f*breath)+.11f*stagger-.12f*attack));
+                    stack.mulPose(Axis.ZP.rotation(-.07f*cut+.15f*twist));
                 }
                 case "jaw" -> {
                     float gape = stage == DEVOUR && giant ? BlackFoxVoidBeat.jaw(age) : attack;
@@ -151,6 +151,7 @@ final class BlackFoxSecondDrawModel {
                     boolean front = name.startsWith("fore");
                     float step = (float)Math.sin(clock*.55)*side*(front?1:-1)*stride;
                     if (!giant) {
+                        stack.mulPose(Axis.ZP.rotation(.052f*side));
                         stack.mulPose(Axis.XP.rotation(.024f*breath+.084f*twist*side-.067f*stagger));
                     } else {
                         stack.translate(0,Math.max(0,step)*.21+.12*leap,0);
