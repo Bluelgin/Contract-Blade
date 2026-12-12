@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "advancements.maid_weapon.max_favorability.title"
+    },
+    "description": {
+      "translate": "advancements.maid_weapon.max_favorability.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "parent": "maid_weapon:capture_maid",
+  "criteria": {
+    "max_favorability": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

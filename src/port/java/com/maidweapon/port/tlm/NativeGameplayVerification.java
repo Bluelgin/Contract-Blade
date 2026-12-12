@@ -54,6 +54,7 @@ final class NativeGameplayVerification {
   check(!weapon.has(com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.MAID_INFO.get()),"full snapshot leaked into weapon");
   var original=NativeChannelService.selected(level.getServer(),p.getUUID(),weapon);
   check(original!=null&&original.maid().equals(id),"import identity");
+  com.maidweapon.port.progression.ProgressionVerification.verify(p,weapon);
   check(!NativeSoulSlabService.importInto(p,new ItemStack(NativeContent.SWORD.get()),nativeCopy.copy()),"duplicate native slab reimport");
   p.setItemInHand(InteractionHand.MAIN_HAND,nativeCopy.copy());
   var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);

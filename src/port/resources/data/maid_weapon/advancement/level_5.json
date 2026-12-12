@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "maid_weapon:maid_sword"
+    },
+    "title": {
+      "translate": "advancements.maid_weapon.level_5.title"
+    },
+    "description": {
+      "translate": "advancements.maid_weapon.level_5.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "parent": "maid_weapon:capture_maid",
+  "criteria": {
+    "level_5": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
