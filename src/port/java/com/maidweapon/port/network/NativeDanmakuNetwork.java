@@ -1,5 +1,7 @@
 package com.maidweapon.port.network;
 import com.maidweapon.port.danmaku.*;
+import com.maidweapon.port.api.danmaku.DanmakuVisualEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import io.netty.buffer.ByteBuf;
 import java.util.UUID;
 import java.util.Map;
@@ -32,8 +34,16 @@ public final class NativeDanmakuNetwork {
         long now=System.nanoTime();Long old=INPUT.get(p);
         if(old!=null&&now-old<50_000_000L)return false;INPUT.put(p,now);return true;
     }
+    public static void world(net.minecraft.server.level.ServerLevel level, DanmakuVisualEvent event) {
+        var at = event.position();
+        PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, 48, event);
+    }
     public static void register(RegisterPayloadHandlersEvent e){
         var r=e.registrar("3");
+        r.playToClient(DanmakuVisualEvent.TYPE, DanmakuVisualEvent.CODEC, (event, context) -> {
+            if (context.player().level().isClientSide)
+                com.maidweapon.port.client.DanmakuWorldVisuals.accept(event);
+        });
         r.playToClient(Status.TYPE,Status.CODEC,(v,c)->{if(c.player().level().isClientSide)synchronized(CACHE){CACHE.put(c.player(),new Cached(v,System.nanoTime()));}});
         r.executesOn(HandlerThread.NETWORK).playToServer(Intent.TYPE,Intent.CODEC,(v,c)->{
             if(v.action<0||v.action>4||!(c.player() instanceof ServerPlayer p)||!accept(p))return;

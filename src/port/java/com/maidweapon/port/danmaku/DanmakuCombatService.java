@@ -62,6 +62,8 @@ public final class DanmakuCombatService {
         if(p.tickCount%40==0){DanmakuHitBudget.cleanup(now);DanmakuHitPolicy.cleanup(now);}
         if(!DanmakuWaveSessions.hasPending(p)&&!DanmakuGuardService.hasSession(p))return;
         var ref=DanmakuEligibility.context(p);String key=ref==null?null:ref.ticket().toString();
+        if (ref == null) DanmakuWorldEvents.send(p, com.maidweapon.port.api.danmaku.DanmakuVisualEvent.Kind.CANCEL,
+                0, 0, p, p.position());
         DanmakuWaveSessions.tick(p,key,now);DanmakuGuardService.tick(p,key,now);
     }
     static void forget(java.util.UUID id){DanmakuInputGate.forget(id);DanmakuWaveSessions.forget(id);DanmakuGuardService.forget(id);DanmakuShotQueue.remove(id);}

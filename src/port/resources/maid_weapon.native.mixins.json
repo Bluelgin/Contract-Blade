@@ -17,6 +17,7 @@
     "NativePlayerSaveInvoker",
     "NativeLevelStorageAccessor"
   ],
+  "client": ["client.ContractDanmakuRenderMixin"],
   "injectors": {
     "defaultRequire": 1
   }
