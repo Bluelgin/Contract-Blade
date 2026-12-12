@@ -1,4 +1,6 @@
 {
+  "maid_weapon.home.letter.title": "写给主人的小册子",
+  "maid_weapon.home.letter.author": "与你缔约的女仆",
   "patchouli.maid_weapon.entry.fox_passage.page.1": "在神社的黑狐刀架放上普通黑狐刀，携带自己的白狐原刀在附近入睡，可独自入场。$(br2)若要组队，潜行并右键空刀架供奉黑狐刀，用恶魂之泪开启裂缝。队友接受邀请后，一起穿过稳定的裂缝。此路线无需白狐。",
   "advancements.maid_weapon.level_10.description": "将女仆之刃升至 Lv.10",
   "advancements.maid_weapon.level_10.title": "终焉觉醒",

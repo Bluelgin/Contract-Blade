@@ -38,6 +38,29 @@ public final class NativeInteriorVerification {
         var maid=PortContractLifecycleTrial.manifest(level,destination,owner.getUUID(),carrier,m->ContractResidentPositionService.restore(m,plot));
         require(maid!=null&&maid.getUUID().equals(ref.maid())&&level.getEntity(ref.maid())==maid,"resident publication");
         require(maid.getMaidInv().getStackInSlot(0).getCount()==19&&maid.getExperience()==47,"resident data loss");
+        var visitor=new net.neoforged.neoforge.common.util.FakePlayer(level,owner.getGameProfile());
+        var visit=new CompoundTag();
+        visit.putUUID("binding",ref.binding()); visit.putUUID("maid",ref.maid());
+        saved.session(visitor.getUUID(),visit);
+        var previousTask=maid.getTask().getUid();
+        var previousSchedule=maid.getSchedule();
+        boolean wasSitting=maid.isOrderedToSit(),wasHome=maid.isHomeModeEnable();
+        try {
+            com.maidweapon.port.interior.home.ContractHomeRuntime.start(visitor,ref.binding().toString(),maid,saved,plot,true);
+            require(com.maidweapon.port.interior.home.ContractHomeRuntime.attached(visitor)
+                    && maid.isHomeModeEnable() && !maid.isOrderedToSit(),"native home scope");
+            com.maidweapon.port.interior.home.ContractInteriorGuideService.give(visitor,saved,plot);
+            com.maidweapon.port.interior.home.ContractInteriorGuideService.give(visitor,saved,plot);
+            require(visitor.getInventory().items.stream().filter(s->s.is(net.minecraft.world.item.Items.WRITTEN_BOOK)).count()==1,
+                    "personal letter delivered once");
+        } finally {
+            saved.session(visitor.getUUID(),null);
+            require(com.maidweapon.port.interior.home.ContractHomeRuntime.stop(visitor),"stop native home");
+        }
+        require(com.maidweapon.port.interior.home.ContractHomeRuntime.prepareCapture(maid)
+                && wasHome==maid.isHomeModeEnable() && wasSitting==maid.isOrderedToSit()
+                && previousTask.equals(maid.getTask().getUid()) && previousSchedule==maid.getSchedule(),"home settings restored");
+        com.mojang.logging.LogUtils.getLogger().info("NATIVE_HOME_PASS: original schedule, task, home and sitting restored; single letter");
         ContractResidentPositionService.remember(maid);
         require(plot.home().hasResidentPosition&&plot.home().positionMaidId.equals(maid.getStringUUID()),"position checkpoint");
         require(PortContractLifecycleTrial.capture(level,maid,owner.getUUID(),owner.getScoreboardName(),carrier),"resident capture");

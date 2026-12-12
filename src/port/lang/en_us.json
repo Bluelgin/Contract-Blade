@@ -1,4 +1,6 @@
 {
+  "maid_weapon.home.letter.title": "A letter to my master",
+  "maid_weapon.home.letter.author": "Your contracted maid",
   "patchouli.maid_weapon.entry.fox_passage.page.1": "For a solo challenge, place a plain Black Fox on the shrine stand and sleep nearby with your original White Fox.$(br2)For the rift route, sneak-use a plain Black Fox on the empty stand. Prime it with a Ghast Tear. Invite friends and cross together once the rift stabilizes. This route requires no White Fox.",
   "advancements.maid_weapon.level_10.description": "Reach contract level 10",
   "advancements.maid_weapon.level_10.title": "Master of the bond",

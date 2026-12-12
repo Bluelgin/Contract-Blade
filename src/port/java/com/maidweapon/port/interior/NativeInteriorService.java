@@ -1,6 +1,8 @@
 package com.maidweapon.port.interior;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.maidweapon.port.interior.home.ContractHomeRuntime;
+import com.maidweapon.port.interior.home.ContractInteriorGuideService;
 import com.maidweapon.port.content.NativeContent;
 import com.maidweapon.port.item.NativeCarriers;
 import com.maidweapon.port.mastery.NativeMasteryData;
@@ -34,6 +36,16 @@ public final class NativeInteriorService {
     private static final long DROP_TRACKING_GRACE=100;
     private static final Map<ServerPlayer,ContractReference> DEATH_CARRIERS=new WeakHashMap<>();
     private static final Map<ServerPlayer,Long> DROP_MISSING_SINCE=new WeakHashMap<>();
+    public static String activeOwnedBinding(ServerPlayer p) {
+        if (!inside(p)) return null;
+        var saved=ContractInteriorSavedData.get(p.getServer());
+        var session=saved.session(p.getUUID());
+        if (session==null || session.getBoolean("drop_recovery")) return null;
+        String binding=session.getUUID("binding").toString();
+        var plot=saved.find(binding);
+        return plot!=null && plot.owner().equals(p.getUUID()) && plot.maid().equals(session.getUUID("maid"))
+                ? binding : null;
+    }
     public static boolean inside(ServerPlayer p){return p.level().dimension().equals(DIMENSION);}
     private static boolean legal(ServerPlayer p){return p.getServer()!=null&&p.getServer().isSameThread()&&p.isAlive()&&!p.isSpectator()&&!NativeOathService.active(p);}
     public static ItemStack otherHand(ServerPlayer p,InteractionHand keyHand){return keyHand==InteractionHand.MAIN_HAND?p.getOffhandItem():p.getMainHandItem();}
@@ -112,13 +124,13 @@ public final class NativeInteriorService {
             if(!inside(p)){saved.session(owner,previous);return message(p,"unavailable");}
             if(live==null){
                 var destination=new Vec3(at.getX()+2.5,at.getY()+1,at.getZ()+.5);
-                live=PortContractLifecycleTrial.manifest(level,destination,owner,carrier,m->{m.setHomeModeEnable(false);m.setOrderedToSit(true);ContractResidentPositionService.restore(m,plot);});
+                live=PortContractLifecycleTrial.manifest(level,destination,owner,carrier,m->ContractResidentPositionService.restore(m,plot));
                 if(live==null){restore(p,session);saved.session(owner,previous);return message(p,"maid_restore_failed");}
             }
-            live.setHomeModeEnable(false);live.setOrderedToSit(true);
             NativeContractStore.get(server).resident(NativeChannelService.displayReference(carrier),true);
             live.getPersistentData().putUUID("MaidWeaponInteriorBinding",ref.binding());
-            plot.home().maidId=live.getUUID().toString();
+            ContractHomeRuntime.startOnVisit(p,ref.binding().toString(),live,saved,plot,true);
+            ContractInteriorGuideService.give(p,saved,plot);
             saved.setDirty();p.getInventory().setChanged();
             return message(p,"entered",true);
         }finally{TRANSITION.remove(owner);}
@@ -130,7 +142,9 @@ public final class NativeInteriorService {
         return s;
     }
     private static boolean recall(ServerPlayer p,CompoundTag session){
-        var carrier=findCarrier(p,session);if(carrier.isEmpty())return false;
+        var carrier=findCarrier(p,session);
+        if (carrier.isEmpty()) { ContractHomeRuntime.pause(p); return false; }
+        if (!ContractHomeRuntime.stop(p)) return false;
         var server=p.getServer();var owner=p.getUUID();
         var stored=NativeChannelService.selected(server,owner,carrier);
         if(same(stored,session))return true;
@@ -138,9 +152,9 @@ public final class NativeInteriorService {
         if(maid==null||!maid.level().dimension().equals(DIMENSION)||!maid.getUUID().equals(session.getUUID("maid")))return false;
         var plot=ContractInteriorSavedData.get(server).find(session.getUUID("binding").toString());
         if(plot==null||!nearPlot(maid.blockPosition(),plot))return false;
+        if (!ContractHomeRuntime.prepareCapture(maid)) return false;
         ContractResidentPositionService.remember(maid);
         boolean wasSit=maid.isOrderedToSit(),wasHome=maid.isHomeModeEnable();
-        maid.setHomeModeEnable(false);maid.setOrderedToSit(false);
         maid.getPersistentData().remove("MaidWeaponInteriorBinding");
         if(!PortContractLifecycleTrial.capture((ServerLevel)maid.level(),maid,owner,p.getScoreboardName(),carrier)){
             if(!maid.isRemoved()){maid.setOrderedToSit(wasSit);maid.setHomeModeEnable(wasHome);maid.getPersistentData().putUUID("MaidWeaponInteriorBinding",session.getUUID("binding"));}
@@ -306,6 +320,10 @@ public final class NativeInteriorService {
         var plot=session==null?null:saved.find(session.getUUID("binding").toString());
         if(plot==null){emergency(p);return;}
         if(session.getBoolean("drop_recovery"))tickRecovery(p,saved,session);
+        else {
+            ContractHomeRuntime.tick(p);
+            if (p.tickCount%40==0) ContractInteriorGuideService.give(p,saved,plot);
+        }
         if(!inside(p))return;
         if(!nearPlot(p.blockPosition(),plot)||p.getY()<20){
             var at=origin(plot);p.teleportTo(p.serverLevel(),at.getX()+.5,at.getY()+1.1,at.getZ()+.5,p.getYRot(),p.getXRot());p.fallDistance=0;
@@ -319,7 +337,10 @@ public final class NativeInteriorService {
             else if(recall(p,session))saved.session(p.getUUID(),null);
         }
     }
-    public static void logout(ServerPlayer p){if(inside(p))exit(p);}
+    public static void logout(ServerPlayer p){
+        if (inside(p)) exit(p);
+        if (ContractHomeRuntime.attached(p)) ContractHomeRuntime.pause(p);
+    }
     public static boolean protectedCarrier(ServerPlayer p,ItemStack stack){
         var session=ContractInteriorSavedData.get(p.getServer()).session(p.getUUID());
         var ref=NativeChannelService.displayReference(stack);

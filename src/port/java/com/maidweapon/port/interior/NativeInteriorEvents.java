@@ -15,7 +15,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 public final class NativeInteriorEvents {
     public static void commands(RegisterCommandsEvent e){
-        e.getDispatcher().register(Commands.literal("contractinterior")
+        var root=Commands.literal("contractinterior")
             .then(Commands.literal("choose").then(Commands.argument("theme",StringArgumentType.word())
                 .suggests((ctx,b)->{for(var t:ContractInteriorTerrainTheme.values())b.suggest(t.id());return b.buildFuture();})
                 .executes(ctx->{var p=ctx.getSource().getPlayerOrException();var theme=ContractInteriorTerrainTheme.byId(StringArgumentType.getString(ctx,"theme")).orElse(null);
@@ -23,7 +23,9 @@ public final class NativeInteriorEvents {
             .then(Commands.literal("recover").executes(ctx->NativeInteriorService.recover(ctx.getSource().getPlayerOrException(),null)?1:0)
                 .then(Commands.argument("binding",UuidArgument.uuid())
                     .executes(ctx->NativeInteriorService.recover(ctx.getSource().getPlayerOrException(),UuidArgument.getUuid(ctx,"binding"))?1:0)))
-            .then(Commands.literal("exit").executes(ctx->NativeInteriorService.exit(ctx.getSource().getPlayerOrException())?1:0)));
+            .then(Commands.literal("exit").executes(ctx->NativeInteriorService.exit(ctx.getSource().getPlayerOrException())?1:0));
+        com.maidweapon.port.interior.home.ContractHomeCommands.addTo(root);
+        e.getDispatcher().register(root);
     }
     public static void tick(PlayerTickEvent.Post e){if(e.getEntity() instanceof ServerPlayer p)NativeInteriorService.tick(p);}
     public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p&&e.getFrom().equals(NativeInteriorService.DIMENSION))NativeInteriorService.leaveUnexpectedly(p);}
