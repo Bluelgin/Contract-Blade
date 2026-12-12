@@ -20,7 +20,8 @@ jobs:
   compile-probe:
     name: Native build, unit tests and TLM restart
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The full 30-stage crash matrix starts 90 JVMs in addition to the normal restarts.
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5

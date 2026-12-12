@@ -165,6 +165,10 @@ tasks.register('generateNativeResources') {
 tasks.named('processResources', ProcessResources).configure {
     dependsOn('generateNativeResources')
     from(nativeGeneratedResources)
+    from('src/main/resources/data/minecraft/tags/blocks') {
+        include 'mineable/pickaxe.json', 'needs_iron_tool.json'
+        into 'data/minecraft/tags/block'
+    }
     // 1.21 uses singular structure template folder; retain the authored source bytes.
     from('src/main/resources/data/maid_weapon/structures') {
         include 'shinkitsu_shrine.nbt'
@@ -187,6 +191,25 @@ tasks.register('verifyDeferredNativeContent') {
     doLast {
         def archive = tasks.named('jar', Jar).get().archiveFile.get().asFile
         new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            // All retained data files must survive the 1.21 singular directory changes.
+            def root = file('src/main/resources/data')
+            fileTree(root) {
+                exclude 'maid_weapon/damage_type/akatsuki_*.json'
+                exclude 'forge/tags/damage_type/**', 'minecraft/tags/damage_type/**'
+            }.files.each { source ->
+                def path = root.toPath().relativize(source.toPath()).toString().replace(File.separator, '/')
+                    .replace('/recipes/', '/recipe/').replace('/structures/', '/structure/')
+                    .replace('/loot_tables/', '/loot_table/').replace('/advancements/', '/advancement/')
+                    .replace('/tags/blocks/', '/tags/block/')
+                if (!zip.getEntry("data/" + path)) throw new GradleException("Missing native data: " + path)
+            }
+            ['en_us', 'zh_cn'].each { lang ->
+                def path = "assets/maid_weapon/lang/" + lang + ".json"
+                def parser = new groovy.json.JsonSlurper()
+                def oldKeys = parser.parse(file("src/main/resources/" + path)).keySet()
+                def keys = zip.getInputStream(zip.getEntry(path)).withCloseable { parser.parse(it).keySet() }
+                if (!keys.containsAll(oldKeys)) throw new GradleException("Missing translations: " + (oldKeys - keys))
+            }
             if (zip.entries().find { it.name.startsWith('com/tacz/') || it.name.endsWith('.jar') }) {
                 throw new GradleException("Third-party code must not be bundled in the native development JAR")
             }

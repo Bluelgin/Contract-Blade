@@ -25,7 +25,9 @@ public final class NativeContent {
  public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES=DeferredRegister.create(Registries.RECIPE_SERIALIZER,ID);
  public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,com.maidweapon.port.recipe.NativeWeaponUpgradeRecipe.Serializer> UPGRADE=RECIPES.register("weapon_upgrade",com.maidweapon.port.recipe.NativeWeaponUpgradeRecipe.Serializer::new);
  public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
- public static final DeferredBlock<NativeMaidInjectorBlock> INJECTOR=BLOCKS.register("maid_injector",()->new NativeMaidInjectorBlock(BlockBehaviour.Properties.of().strength(3.5f).sound(SoundType.STONE).noOcclusion()));
+ public static final DeferredBlock<NativeMaidInjectorBlock> INJECTOR=BLOCKS.register("maid_injector",()->new NativeMaidInjectorBlock(BlockBehaviour.Properties.of()
+     .mapColor(net.minecraft.world.level.material.MapColor.COLOR_PINK)
+     .strength(5.0f,1200.0f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion()));
  public static final DeferredItem<BlockItem> INJECTOR_ITEM=ITEMS.register("maid_injector",()->new BlockItem(INJECTOR.get(),new Item.Properties().rarity(Rarity.UNCOMMON)));
  public static final DeferredItem<PetWeaponItem> DOG=ITEMS.register("dog_blade",()->new PetWeaponItem(PetWeaponItem.Kind.DOG));
  public static final DeferredItem<PetWeaponItem> CAT=ITEMS.register("cat_blade",()->new PetWeaponItem(PetWeaponItem.Kind.CAT));

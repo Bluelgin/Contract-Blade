@@ -33,6 +33,11 @@ final class NativeGameplayVerification {
   var pos=level.getSharedSpawnPos().above(24);level.getChunkAt(pos);p.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+1.5,0,0);
   verifyPets(level,p,pos);
   level.setBlockAndUpdate(pos,NativeContent.INJECTOR.get().defaultBlockState());
+  var altarState=level.getBlockState(pos);
+  check(altarState.requiresCorrectToolForDrops() && altarState.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)
+      && altarState.is(net.minecraft.tags.BlockTags.NEEDS_IRON_TOOL)
+      && new ItemStack(Items.IRON_PICKAXE).isCorrectToolForDrops(altarState)
+      && !new ItemStack(Items.STONE_PICKAXE).isCorrectToolForDrops(altarState),"altar mining tier");
   var maid=new EntityMaid(level);maid.setOwnerUUID(p.getUUID());maid.setModelId("contract_fox:fox_white");maid.moveTo(pos.above(),0,0);
   maid.getMaidInv().setStackInSlot(0,new ItemStack(Items.DIAMOND,19));maid.setExperience(47);
   var id=maid.getUUID();check(level.addFreshEntity(maid)&&level.getEntity(id)==maid,"source entity publication");
