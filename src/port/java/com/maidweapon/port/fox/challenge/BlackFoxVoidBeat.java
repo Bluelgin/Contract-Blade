@@ -11,9 +11,6 @@ final class BlackFoxVoidBeat {
     static Vec3 position(Vec3 floor,float t) {
         return floor.add(0,BlackFoxPossessionBeat.HOVER*(1-smooth(LOWER,LAND,t)),0);
     }
-    // Compatibility for the previous renderer until its model overlay lands.
-    static double approach(float t) { return 0; }
-    static double rise(float t) { return 0; }
     static float jaw(float t) {
         return smooth(LOWER,SWALLOW-5,t)*(1-smooth(SWALLOW-2,SWALLOW+2,t));
     }

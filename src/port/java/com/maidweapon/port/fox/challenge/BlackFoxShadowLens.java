@@ -35,7 +35,7 @@ final class BlackFoxShadowLens {
                      float fog,float clock,long basin,long impulse,BlackFoxSkyBeat sky,
                      BlackFoxCollapseBeat collapse,BlackFoxHuntMotion hunt,BlackFoxDomainBeat domain,
                      BlackFoxMindBeat mind,Vec3 inkOrigin,Vec3 tideOrigin,Vec3 body,double bodyYaw,
-                     BlackFoxPossessionBeat possession) {
+                     BlackFoxPossessionBeat possession,float growthPressure) {
         if (shader==null || failed) return;
         var mc=Minecraft.getInstance();
         float distortion=mc.options.screenEffectScale().get().floatValue();
@@ -60,6 +60,7 @@ final class BlackFoxShadowLens {
             shader.setSampler("Firmament",mc.getTextureManager().getTexture(FIRMAMENT).getId());
             shader.safeGetUniform("SkyBeat").set(sky.open(),sky.press(),sky.inkWake());
             if(mind.mark()>.002f) shader.setSampler("InkBrush",mc.getTextureManager().getTexture(INK).getId());
+            shader.safeGetUniform("GrowthPressure").set(growthPressure);
             shader.safeGetUniform("Collapse").set(collapse.brace(),collapse.cut(),collapse.wake(),collapse.age());
             shader.safeGetUniform("Possession").set(possession==null?0:possession.draw(),
                     possession==null?0:possession.intake(),possession==null?0:possession.settle());

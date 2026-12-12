@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import java.util.*;
 import java.lang.ref.WeakReference;
 
@@ -50,14 +49,7 @@ public class BlackFoxBossRenderer extends GeoReplacedEntityRenderer<BlackFoxBoss
         if (!entity.shadowMode() || !entity.shouldRender(x, y, z)) return false;
         if (!entity.shadowUnbound() && !entity.shadowVoid()) return false;
         // The borrowed fox form has a larger visual outline than the encounter's actual hurtbox.
-        if (frustum.isVisible(entity.getBoundingBox().inflate(5, 7, 5))) return true;
-        if (entity.shadowPattern() != BlackFoxShadowPattern.DEVOUR) return false;
-        double yaw = entity.shadowYaw();
-        float age = entity.shadowAge(0);
-        double travel = BlackFoxVoidBeat.approach(age);
-        var location = entity.shadowArenaCenter().add(-Math.sin(yaw) * travel,
-                BlackFoxVoidBeat.rise(age), Math.cos(yaw) * travel);
-        return frustum.isVisible(new AABB(location, location).inflate(6, 8, 6));
+        return frustum.isVisible(entity.getBoundingBox().inflate(5, 7, 5));
     }
 
     @Override public void render(BlackFoxBossEntity entity, float yaw, float partialTick, PoseStack stack,

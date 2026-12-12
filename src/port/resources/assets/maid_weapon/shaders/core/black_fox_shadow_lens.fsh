@@ -14,6 +14,7 @@ uniform vec3 TideOrigin;
 uniform vec3 BodyAt;
 uniform vec2 BodyRight;
 uniform vec3 Possession;
+uniform float GrowthPressure;
 uniform vec4 HuntField;  // relative age, ink-front distance, gather, pressure
 uniform mat4 InverseViewProj;
 uniform vec3 Center;
@@ -32,6 +33,18 @@ out vec4 fragColor;
 vec3 unproject(vec2 ndc,float z) {
     vec4 r=InverseViewProj*vec4(ndc,z,1);
     return r.xyz/r.w;
+}
+// The event matrix contains Minecraft's walk-bob translation. A single
+// unprojected point is NOT a direction: at z=.91 that pins the sky ~1 block away.
+// Recover the optical centre in camera-relative coordinates. For P*V, the
+// inverse depth column is V^-1 * (0,0,0,w), so this includes any lens offset.
+vec3 lensOrigin() {
+    vec4 column=InverseViewProj[2];
+    return abs(column.w)>1e-6 ? column.xyz/column.w : vec3(0.);
+}
+vec3 viewRay(vec2 ndc,vec3 origin) {
+    vec3 start=abs(InverseViewProj[2].w)>1e-6 ? origin : unproject(ndc,-1.);
+    return normalize(unproject(ndc,.91)-start);
 }
 vec2 clamped(vec2 p) { return clamp(p,vec2(.001),vec2(.999)); }
 vec2 flowAt(vec3 p,vec2 seed,float t) {
@@ -155,7 +168,10 @@ vec4 dryBrush(vec2 q) {
     paint.a*=smoothstep(.0,.038,min(edge.x,edge.y));
     return paint;
 }
-float ghostGate(vec3 dir, vec3 eye, vec3 at, float size, vec2 normal) {
+float ghostGate(vec3 dir, vec3 at, float size, vec2 normal) {
+    // These distant memories belong to the sky, not geometry just outside the arena.
+    // Use the view from arena centre at standing height for the authored composition.
+    const vec3 eye=vec3(0.,1.62,0.);
     vec2 tangent=vec2(normal.y,-normal.x);
     float den=dot(dir.xz,normal);
     if(abs(den)<.03)return 0.;
@@ -192,9 +208,9 @@ vec3 innerWorld(vec3 ray) {
     wall+=vec3(.102,.127,.22)*pale*(.39+.61*n.r);
     // Her home survives only as a few incomplete, colored silhouettes, not the real arena walls.
     // Side memories face the other approach so turning around never exposes the original exterior.
-    float nearGate=ghostGate(ray,CameraLocal,vec3(-8.4,-.68,35.),6.55,vec2(0.,1.));
-    float east=ghostGate(ray,CameraLocal,vec3(40.,-.65,8.),5.7,vec2(.99,.12));
-    float old=ghostGate(ray,CameraLocal,vec3(11.,-.15,-44.),7.1,vec2(-.15,-.99));
+    float nearGate=ghostGate(ray,vec3(-8.4,-.68,35.),6.55,vec2(0.,1.));
+    float east=ghostGate(ray,vec3(40.,-.65,8.),5.7,vec2(.99,.12));
+    float old=ghostGate(ray,vec3(11.,-.15,-44.),7.1,vec2(-.15,-.99));
     float gates=max(nearGate,max(east*.60,old*.64));
     vec3 memory=mix(vec3(.37,.243,.43),vec3(.47,.306,.40),Mind.z);
     return mix(wall,memory,gates*.88);
@@ -215,13 +231,15 @@ vec3 embeddedInk(vec3 color,vec3 point) {
 }
 void main(){
     vec2 ndc=uv*2-1;
-    vec3 ray=normalize(unproject(ndc,.91));
+    vec3 origin=lensOrigin();
+    vec3 ray=viewRay(ndc,origin);
     float depth=texture(SceneDepth,uv).r;
-    float limit=depth>.9996 ? 72.0 : min(72.0,length(unproject(ndc,depth*2-1)));
+    float limit=depth>.9996 ? 72.0 : min(72.0,length(unproject(ndc,depth*2-1)-origin));
+    vec3 surface=origin+ray*limit;
     vec3 color=texture(Scene,uv).rgb;
     // The painting replaces the real sky layer, never opaque walls, the boss, blocks, HUD or warning geometry.
     if(depth >= .999997) color=paintedSky(ray,color);
-    vec3 remote=CameraLocal+ray*min(48.,limit);
+    vec3 remote=CameraLocal+origin+ray*min(48.,limit);
 
     // A room-wide field, not tied to the boss's facing or the view yaw.
     // Fade out near the player, at floor level, and at the screen edges.
@@ -250,8 +268,8 @@ void main(){
     if(HuntField.x>=0. && HuntField.x<10. && depth<.999997 && Distortion>.001) {
         // Intersect the visible ray with the region around the moving front, not with the far wall's plane.
         vec3 center=HuntOrigin+Normal*(HuntField.y-1.1)+vec3(0.,1.65,0.);
-        float at=dot(ray,center);
-        vec3 p=huntLocal(ray*at);
+        float at=dot(ray,center-origin);
+        vec3 p=huntLocal(origin+ray*at);
         float span=huntWindow(p.z)*(1.-smoothstep(1.1,4.7,abs(p.x)));
         float focal=1.-smoothstep(1.8,7.3,abs(p.z-HuntField.y));
         float hold=1.-smoothstep(2.8,10.,HuntField.x);
@@ -269,9 +287,9 @@ void main(){
     // The impact rolls across several depth layers. Only distant visible pixels can smear.
     if(Strength>.003 && screenEdge>.015 && depth<.999997) {
         float den=dot(ray,Normal);
-        float d=dot(Center,Normal)/(abs(den)<.025?.025:den);
+        float d=dot(Center-origin,Normal)/(abs(den)<.025?.025:den);
         if(abs(den)>.025 && d>1.4 && d<limit+3.1){
-            vec3 p=ray*d-Center;
+            vec3 p=origin+ray*d-Center;
             float x=dot(p,vec3(Normal.z,0,-Normal.x));
             vec2 turbulence=flowAt(p,ImpulseSeed,Clock*1.8);
             float lag=8.1*turbulence.x;
@@ -295,7 +313,7 @@ void main(){
     }
 
     if(DomainFill>.001 && depth<.999997) {
-        vec3 point=ray*limit;
+        vec3 point=surface;
         vec2 stain=domainSurface(point);
         float stroke=stain.y;
         // The cracks refract once as the wave crosses them; near-floor guide lines are later draws.
@@ -318,7 +336,7 @@ void main(){
     }
 
     if(Mind.x>.001) {
-        vec3 local=CameraLocal+ray*limit;
+        vec3 local=CameraLocal+surface;
         float fromCell=max(abs(local.x),abs(local.z));
         // Anything beyond the real walkable square becomes memory scenery. Real fighters,
         // the floor inside the square, and the later world-space warnings retain their depth.
@@ -338,7 +356,7 @@ void main(){
     }
 
     if(Collapse.x+Collapse.y+Collapse.z>.002) {
-        vec3 base=ray*limit-HuntOrigin;
+        vec3 base=surface-HuntOrigin;
         float side=dot(base,vec3(Normal.z,0.,-Normal.x));
         float inHalf=dot(base,Normal);
         float edgeNoise=texture(Weave,fract(vec2(side*.09,base.y*.17)+ImpulseSeed)).g;
@@ -354,7 +372,7 @@ void main(){
                 vec2 bend=n*warp;
                 vec3 stage;
                 if(depth>=.999997 && Mind.x>.025)
-                    stage=innerWorld(normalize(unproject((uv+bend)*2.-1.,.91)));
+                    stage=innerWorld(viewRay((uv+bend)*2.-1.,origin));
                 else stage=.65*sampleBehind(uv+bend,color)+.35*sampleBehind(uv+bend*.37,color);
                 color=mix(color,stage,min(.86,warp*1.71));
             }
@@ -365,7 +383,7 @@ void main(){
         }
     }
     if(Possession.y+Possession.z>.002 && depth<.999997) {
-        vec3 p=ray*limit-BodyAt-vec3(0.,1.18,0.);
+        vec3 p=surface-BodyAt-vec3(0.,1.18,0.);
         float distance=length(p*vec3(1.,1.32,1.));
         float power=Possession.y*.47+Possession.z*.22;
         float light=power*(1.-smoothstep(.40,3.8,distance));
@@ -382,7 +400,7 @@ void main(){
         float jitter=texture(Weave,fract(ray.xz*.37+vec2(ray.y*.2))).b*.5-.25;
         for(int i=0;i<5;i++) {
             float dist=start+(end-start)*(float(i)+.5+jitter)/5.;
-            vec3 samplePos=ray*dist;
+            vec3 samplePos=origin+ray*dist;
             float d=veil(CameraLocal+samplePos);
             if(HuntField.x>-19.) d=huntFog(samplePos,d);
             if(DomainTide.y+DomainTide.z>.002) d=domainFog(samplePos,d);
@@ -395,6 +413,13 @@ void main(){
         vapor+=vec3(.04,.035,.085)*Strength;
         color=mix(color,vapor,min(.77,fog));
     }
-    if(depth<.999997) color=embeddedInk(color,ray*limit);
+    if(depth<.999997) color=embeddedInk(color,surface);
+    // The instant before the paws land: hold the memory behind the beast in shadow.
+    // Keep the actor's own silhouette, near ground and all later warnings unchanged.
+    if(GrowthPressure>.001 && Distortion>.001) {
+        float behind=smoothstep(-1.,3.6,limit-length(HuntOrigin-origin));
+        float dim=GrowthPressure*behind*smoothstep(2.4,7.8,limit)*Distortion;
+        color*=mix(vec3(1.),vec3(.48,.48,.65),dim);
+    }
     fragColor=vec4(color,1);
 }

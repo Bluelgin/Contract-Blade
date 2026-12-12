@@ -57,7 +57,7 @@ public final class BlackFoxShadowVisual {
             if(pattern!=UNBOUND && pattern!=DEVOUR) continue;
             float t=fox.shadowAge((float)event.getPartialTick());
             float distance=(float)eye.subtract(fox.shadowArenaCenter()).horizontalDistance();
-            float beat=t-(pattern==DEVOUR?BlackFoxVoidBeat.SWALLOW:BlackFoxPossessionBeat.FORCE)-distance*.13f;
+            float beat=t-(pattern==DEVOUR?BlackFoxVoidBeat.LAND:BlackFoxPossessionBeat.FORCE)-distance*.13f;
             float k=pattern==DEVOUR
                     ? scale*(float)(.67*smooth(0,1.4,beat)*(1-smooth(2,10,beat))*(1-.72*smooth(8,36,distance)))
                     : BlackFoxPossessionBeat.recoil(t,distance)*scale;
@@ -105,7 +105,8 @@ public final class BlackFoxShadowVisual {
                 : inkOrigin;
         BlackFoxShadowLens.draw(viewProj,plane,yaw,beat,local,fog,(mc.level.getGameTime()%1048576+partial)/20f,
                 basin,impulse,sky,collapse,hunt,domain,mind,inkOrigin,tideOrigin,placement,
-                Math.toRadians(fox.yBodyRot),stage==UNBOUND ? BlackFoxPossessionBeat.at(age) : null);
+                Math.toRadians(fox.yBodyRot),stage==UNBOUND ? BlackFoxPossessionBeat.at(age) : null,
+                stage==DEVOUR ? BlackFoxGrowthInk.pressure(age) : 0);
         var previous=RenderSystem.getShader();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);

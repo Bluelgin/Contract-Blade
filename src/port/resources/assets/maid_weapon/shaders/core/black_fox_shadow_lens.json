@@ -231,6 +231,14 @@
       ]
     },
     {
+      "name": "GrowthPressure",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "Mind",
       "type": "float",
       "count": 3,

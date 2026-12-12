@@ -25,14 +25,14 @@ final class BlackFoxSecondCutInk {
         eye = p(localX(-ox, -oz, yaw), -oy, localZ(-ox, -oz, yaw));
     }
 
-    private record P(double x, double y, double z) {
+    record P(double x, double y, double z) {
         P add(double dx, double dy, double dz) { return p(x + dx, y + dy, z + dz); }
         P to(P q, double f) { return add((q.x - x) * f, (q.y - y) * f, (q.z - z) * f); }
         double distance(P q) { return sqrt(sq(x - q.x) + sq(y - q.y) + sq(z - q.z)); }
     }
-    private static P p(double x, double y, double z) { return new P(x, y, z); }
-    private static double sq(double x) { return x * x; }
-    private static double ease(double a, double b, double t) {
+    static P p(double x, double y, double z) { return new P(x, y, z); }
+    static double sq(double x) { return x * x; }
+    static double ease(double a, double b, double t) {
         double x = clamp((t - a) / (b - a), 0, 1);
         return x * x * (3 - 2 * x);
     }
@@ -40,7 +40,7 @@ final class BlackFoxSecondCutInk {
         sink.put((float)(ox + v.x * co - v.z * si), (float)(oy + v.y), (float)(oz + v.z * co + v.x * si),
                 rgb | (int)(clamp(alpha, 0, 1) * 255 + .5) << 24);
     }
-    private void tri(P a, P b, P c, int color, double aa, double ab, double ac) {
+    void tri(P a, P b, P c, int color, double aa, double ab, double ac) {
         if (max(aa, max(ab, ac)) < .004) return;
         vertex(a, color, aa); vertex(b, color, ab); vertex(c, color, ac);
     }
@@ -71,7 +71,7 @@ final class BlackFoxSecondCutInk {
     private void ground(double x, double z, double xx, double zz, double width, int color, double alpha) {
         brush(p(x,.068,z), p(xx,.068,zz), width, width, color, alpha, true);
     }
-    private void thread(P a, P b, double w, double tip, int color, double k) {
+    void thread(P a, P b, double w, double tip, int color, double k) {
         brush(a,b,w,tip,color,k,false);
     }
 
@@ -195,7 +195,8 @@ final class BlackFoxSecondCutInk {
         double k = switch (stage) {
             case UNBOUND -> ease(BlackFoxPossessionBeat.INTAKE,BlackFoxPossessionBeat.FORCE,t);
             case OPEN -> 1-ease(5,15,t)+ease(OPEN.length-14,OPEN.length,t);
-            case RELEASE, DEVOUR -> 0;
+            case RELEASE -> 0;
+            case DEVOUR -> 1-ease(BlackFoxVoidBeat.ROOT,BlackFoxVoidBeat.LOWER,t);
             default -> 1;
         };
         if (k < .004) return;

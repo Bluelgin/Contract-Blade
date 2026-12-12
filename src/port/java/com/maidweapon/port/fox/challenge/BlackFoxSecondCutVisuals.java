@@ -32,6 +32,13 @@ final class BlackFoxSecondCutVisuals {
                 case DUET -> mesh(vertices, fox.shadowCenter(), eye, fox.shadowYaw()).duet(t);
                 case DIVERT, OPEN -> mesh(vertices, fox.shadowCenter(), eye, fox.shadowYaw())
                         .divert(stage, t, fox.shadowKnot(), facing - fox.shadowYaw(), clock);
+                case DEVOUR -> {
+                    var arena = fox.shadowArena();
+                    long seed = BlackFoxInkVariation.cast(BlackFoxInkVariation.cell(arena.getX(),arena.getZ()),
+                            fox.shadowStartedAt());
+                    new BlackFoxGrowthInk(mesh(vertices,fox.shadowArenaCenter(),eye,fox.shadowYaw()),seed)
+                            .draw(t,clock);
+                }
                 case BREACH -> mesh(vertices, fox.shadowCenter(), eye, fox.shadowYaw()).breach(t);
                 case RELEASE -> {
                     if (fox.shadowVoid()) mesh(vertices, fox.shadowCenter(), eye, fox.shadowYaw()).rescue(t);

@@ -73,4 +73,59 @@ class BlackFoxSecondDrawModelTest {
         assertEquals(0,onset.growth("eyes"));
         assertEquals(1,onset.growth("fore_l"));
     }
+
+    @Test void mantleOwnsOneFrontUntilTheBackAndTailsHaveFormed() {
+        for (int i=0; i<=BlackFoxVoidBeat.END*2; i++) {
+            float age=i*.5f;
+            var mantle=new BlackFoxSecondDrawModel.Frame(DEVOUR,age,100,false,0,0);
+            var beast=new BlackFoxSecondDrawModel.Frame(DEVOUR,age,100,true,0,0);
+            for (String bone : new String[]{"skull","fore_l","fore_r"}) {
+                assertEquals(1,mantle.growth(bone)+beast.growth(bone));
+                assertEquals(age<BlackFoxVoidBeat.LAND?1:0,mantle.growth(bone));
+            }
+            if (age<=BlackFoxVoidBeat.ROOT) assertEquals(0,beast.growth("spine"));
+            if (age<=BlackFoxVoidBeat.LOWER) assertEquals(0,mantle.fold());
+            for (int n=1; n<=4; n++)
+                assertTrue(beast.growth("tail_m"+n)<=beast.growth("tail_m"+(n-1)));
+            if (age>=BlackFoxVoidBeat.LAND) {
+                assertEquals(1,beast.growth("tail_r4"));
+                assertEquals(1,beast.growth("hind_l"));
+                assertEquals(1,beast.growth("withers"));
+            }
+        }
+    }
+
+    @Test void grownCuboidsReachTheOriginalAdultMeshWithoutReplacingTheFace() throws IOException {
+        var shell=load("mantle");
+        var adult=load("void");
+        var rig=new BlackFoxGrowthRig(shell,adult);
+        for (String name : new String[]{"skull","jaw","eyes","diadem","ear_l","ear_r","fore_l","fore_r","paw_l","paw_r"}) {
+            var first=shell.bones().get(name);
+            var last=adult.bones().get(name);
+            var a=first.geoBone().cubes();
+            var b=last.geoBone().cubes();
+            var saved=new org.joml.Vector3f(a.position(0));
+            assertSame(first,rig.sample(first,0));
+            var half=rig.sample(first,.5f).geoBone();
+            assertEquals(0,new org.joml.Vector3f(saved).lerp(b.position(0),.5f)
+                    .distance(half.cubes().position(0)),1e-5,name);
+            var full=rig.sample(first,1).geoBone();
+            assertEquals(0,full.pivot().distance(last.geoBone().pivot()),1e-5,name);
+            var mesh=full.cubes();
+            int next=0;
+            for (int i=0; i<mesh.getCubeCount(); i++) {
+                if (mesh.dx(i).length()<.002f) continue; // folded ornament
+                assertEquals(0,mesh.position(i).distance(b.position(next)),1e-5,name);
+                assertEquals(0,mesh.dx(i).distance(b.dx(next)),1e-5,name);
+                assertEquals(0,mesh.dy(i).distance(b.dy(next)),1e-5,name);
+                assertEquals(0,mesh.dz(i).distance(b.dz(next)),1e-5,name);
+                next++;
+            }
+            assertEquals(b.getCubeCount(),next,name);
+            assertEquals(saved,a.position(0),name);
+            // A second camera/entity can sample an earlier age in the same render frame.
+            assertEquals(0,new org.joml.Vector3f(saved).lerp(b.position(0),.25f)
+                    .distance(rig.sample(first,.25f).geoBone().cubes().position(0)),1e-5,name);
+        }
+    }
 }
