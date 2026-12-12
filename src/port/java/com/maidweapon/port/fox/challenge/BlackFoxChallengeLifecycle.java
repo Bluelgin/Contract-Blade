@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-/** Forge shrine lifecycle adapted to NeoForge; new entry is opt-in until victory settlement is ported. */
+/** Server-configured shrine sleep and rift entry with shared custody and return handling. */
 final class BlackFoxChallengeLifecycle {
     private record Dream(BlockPos bed, Vec3 standing, float yaw, float pitch,
                          net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) { }

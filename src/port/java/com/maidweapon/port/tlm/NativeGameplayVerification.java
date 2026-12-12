@@ -140,6 +140,7 @@ final class NativeGameplayVerification {
   com.mojang.logging.LogUtils.getLogger().info("NATIVE_REPEAT_SOUL_SLAB_PASS");
   var finalWeapon=new ItemStack(NativeContent.SWORD.get());check(NativeSoulSlabService.importInto(p,finalWeapon,recaptured),"released native maid rebind failed");
   check(NativeResonanceService.currentStored(level.getServer(),p.getUUID(),finalWeapon)==875,"native slab round trip reset pool");
+  com.maidweapon.port.resonance.NativeBondVerification.run(p,finalWeapon);
   NativeConfigurationVerification.run(p,finalWeapon);
   com.maidweapon.port.danmaku.NativeMankaVerification.run(p,finalWeapon);
   p.setItemInHand(InteractionHand.MAIN_HAND,finalWeapon);

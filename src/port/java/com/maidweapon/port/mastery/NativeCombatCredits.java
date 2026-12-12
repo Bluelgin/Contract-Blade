@@ -200,6 +200,7 @@ public final class NativeCombatCredits {
         if(target.level().isClientSide || !(event.getNewDamage()>0) || !Float.isFinite(event.getNewDamage())) return;
         var hit=resolveHit(event.getSource());
         report(hit);
+        com.maidweapon.port.resonance.NativeBondRecovery.damage(event.getSource().getEntity(),target,hit);
         if(hit!=null && !SETTLED.contains(target)) HITS.put(target,hit);
         else HITS.remove(target); // A later ordinary/foreign strike replaces prior proof.
     }
@@ -207,7 +208,7 @@ public final class NativeCombatCredits {
     public static void death(LivingDeathEvent event) {
         var target=event.getEntity();
         if(target.level().isClientSide || event.isCanceled()) return;
-        if(target instanceof ServerPlayer p) { forget(p); HITS.remove(p); return; }
+        if(target instanceof ServerPlayer p) { com.maidweapon.port.resonance.NativeBondRecovery.death(p); forget(p); HITS.remove(p); return; }
         var hit=HITS.remove(target);
         if(hit==null || SETTLED.contains(target)) return;
         var kill=resolveHit(event.getSource());
@@ -242,6 +243,7 @@ public final class NativeCombatCredits {
         HITS.values().removeIf(hit->hit.owner()==p);
         LAUNCHES.values().removeIf(launch->launch.attack().owner()==p);
         COMBAT.remove(p);
+        com.maidweapon.port.resonance.NativeBondRecovery.forget(p);
         NativeEmblemCombat.forget(p.getUUID());
     }
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {

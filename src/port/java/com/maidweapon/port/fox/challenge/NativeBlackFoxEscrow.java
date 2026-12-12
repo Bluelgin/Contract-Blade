@@ -383,7 +383,7 @@ public final class NativeBlackFoxEscrow {
         return server != null && (server.isDedicatedServer() || server.isSingleplayerOwner(player.getGameProfile()));
     }
 
-    /** Experimental pickup. Commit intent before moving the only copy, then confirm the native checkpoints. */
+    /** Commit intent before moving the only copy, then confirm the native checkpoints. */
     boolean pickup(ServerPlayer player, ItemFrame stand, boolean fixture, boolean canStart) {
         var server = player.getServer();
         var owner = player.getUUID();

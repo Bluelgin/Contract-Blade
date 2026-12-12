@@ -22,6 +22,7 @@ public final class NativeRecoveryTick {
     private static final Map<ServerPlayer,Map<UUID,Session>> SESSIONS=new WeakHashMap<>();
     public static void post(PlayerTickEvent.Post event){
         if(!(event.getEntity() instanceof ServerPlayer player)||player.getServer()==null||!player.isAlive())return;
+        NativeBondRecovery.observe(player);
         var server=player.getServer();
         long now=server.overworld().getGameTime();
         if(now%20!=0)return;

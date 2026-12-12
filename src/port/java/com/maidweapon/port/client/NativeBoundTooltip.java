@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 final class NativeBoundTooltip {
-    static void append(List<Component> lines, Player viewer, ContractReference ref) {
+    static void append(List<Component> lines, Player viewer, ContractReference ref, net.minecraft.world.item.ItemStack stack) {
         if (viewer == null) return;
         if (!viewer.getUUID().equals(ref.owner())) {
             add(lines,"maid_weapon.tooltip.borrowed_contract_locked");
@@ -25,6 +25,19 @@ final class NativeBoundTooltip {
         var name = view.name().isBlank() ? Component.translatable(
             view.away() && view.favorability() < 0 ? "maid_weapon.native.tip.contract.maid_away" : "entity.touhou_little_maid.maid")
             : Component.literal(view.name());
+        if (view.name().isBlank() && !view.model().isEmpty()) {
+            var model = net.minecraft.resources.ResourceLocation.parse(view.model());
+            String key = "model." + model.toLanguageKey() + ".name";
+            if (net.minecraft.client.resources.language.I18n.exists(key)) name = Component.translatable(key);
+        }
+        // Leave anvil names and third-party carrier names alone.
+        if (!lines.isEmpty() && com.maidweapon.port.item.NativeCarriers.dedicatedBlade(stack)
+                && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
+                && !stack.has(net.minecraft.core.component.DataComponents.ITEM_NAME)) {
+            lines.set(0, name.copy().withStyle(ChatFormatting.LIGHT_PURPLE)
+                    .append(Component.literal(" · ").withStyle(ChatFormatting.WHITE))
+                    .append(stack.getHoverName().copy().withStyle(ChatFormatting.WHITE)));
+        }
         var state = Component.translatable(view.away() ? "maid_weapon.tooltip.compact.away" : "maid_weapon.tooltip.compact.stored");
         if (view.level() > 0) add(lines,"maid_weapon.tooltip.compact.identity",view.level(),name,state);
         else add(lines,"maid_weapon.native.tip.contract.identity",name,state);

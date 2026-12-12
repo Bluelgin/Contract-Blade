@@ -414,6 +414,12 @@ public final class NativeContractStore extends SavedData {
         if(!snapshot.contains("MaidFavorability",Tag.TAG_INT))return -1;
         return Math.max(0,Math.min(384,snapshot.getInt("MaidFavorability")));
     }
+    public String readStoredModelId(ContractReference ref) {
+        require(ref, Phase.STORED);
+        return entry(ref.maid()).getCompound("snapshot").getString(
+                com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid.MODEL_ID_TAG);
+    }
+
     /** Read only the bounded display name, not inventory or entity NBT. */
     public String readStoredDisplayName(ContractReference ref,HolderLookup.Provider lookup) {
         require(ref,Phase.STORED);

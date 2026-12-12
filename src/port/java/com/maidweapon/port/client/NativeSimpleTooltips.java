@@ -29,7 +29,7 @@ public final class NativeSimpleTooltips {
         if(com.maidweapon.port.item.NativeCarriers.formalWeapon(stack)&&NativeChannelService.displayReference(stack)!=null){
             var viewer=net.minecraft.client.Minecraft.getInstance().player;
             var ref=NativeChannelService.displayReference(stack);
-            NativeBoundTooltip.append(event.getToolTip(),viewer,ref);
+            NativeBoundTooltip.append(event.getToolTip(),viewer,ref,stack);
             var status=viewer==null?null:com.maidweapon.port.network.PortStatusNetwork.cached(viewer);
             if(status!=null&&status.authorized()&&ref.ticket().equals(status.ticket())
                 &&viewer.getUUID().equals(ref.owner()))
