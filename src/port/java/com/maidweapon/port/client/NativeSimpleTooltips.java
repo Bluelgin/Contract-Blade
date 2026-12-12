@@ -42,7 +42,10 @@ public final class NativeSimpleTooltips {
         }
         String lore;Consumer<List<Component>> details;
         boolean oath=stack.is(NativeContent.OATH_RING.get()),endless=stack.is(NativeContent.ENDLESS.get());
-        if(stack.is(NativeContent.MANKA.get())){
+        if(stack.getItem() instanceof com.maidweapon.port.item.PetWeaponItem){
+            lore=stack.is(NativeContent.CAT.get())?"maid_weapon.tooltip.simple.cat.lore":"maid_weapon.tooltip.simple.dog.lore";
+            details=lines->line(lines,"maid_weapon.pet.hint");
+        }else if(stack.is(NativeContent.MANKA.get())){
             lore="maid_weapon.tooltip.manka_talisman.lore";
             details=lines->{line(lines,"maid_weapon.tooltip.simple.manka.equip");line(lines,"maid_weapon.tooltip.manka_talisman.effect");line(lines,"maid_weapon.tooltip.manka_talisman.controls");line(lines,"maid_weapon.tooltip.manka_talisman.restriction");};
         }else if(stack.is(NativeContent.EMBLEM.get())){

@@ -1,5 +1,7 @@
 package com.maidweapon.port.fox.challenge;
 
+import com.maidweapon.port.fox.shrine.NativeSlashBladeSupport;
+
 import com.maidweapon.port.companion.NativeCompanionService;
 import com.maidweapon.port.storage.NativeChannelService;
 import java.util.Map;
@@ -33,7 +35,10 @@ final class BlackFoxChallengeLifecycle {
     private static final java.util.Set<ServerPlayer> DEFEAT_PENDING =
             java.util.Collections.newSetFromMap(new WeakHashMap<>());
 
-    static boolean experimental() { return Boolean.getBoolean("contractblade.experimentalBlackFoxTravel"); }
+    static boolean admissionEnabled() {
+        return NativeSlashBladeSupport.loaded() && BlackFoxServerConfig.SPEC.isLoaded()
+                && BlackFoxServerConfig.CHALLENGE.get();
+    }
 
     static void register() {
         BlackFoxVoidRitual.register();
@@ -54,9 +59,8 @@ final class BlackFoxChallengeLifecycle {
     private static void prepare(CanPlayerSleepEvent event) {
         ServerPlayer player = event.getEntity();
         DREAMS.remove(player);
-        if (!Boolean.getBoolean("contractblade.legacyBlackFoxSleep")
-                && !Boolean.getBoolean("contractblade.hostClaimVerify")) return;
-        if (!experimental() || event.getProblem() != null || arena(player)
+        if (!admissionEnabled() || !BlackFoxServerConfig.SHRINE_SLEEP.get()
+                || event.getProblem() != null || arena(player)
                 || player.isCreative() || player.isSpectator()
                 || eligibleStand(player, event.getPos()) == null) return;
         DEFEAT_PENDING.remove(player);
@@ -96,8 +100,11 @@ final class BlackFoxChallengeLifecycle {
             var escrow = NativeBlackFoxEscrow.get(player.getServer());
             if (escrow.pending(player.getUUID())) escrow.retry(player.getServer(), player.getUUID());
         }
-        if (!experimental()) return;
         Dream dream = DREAMS.get(player);
+        if (dream != null && (!admissionEnabled() || !BlackFoxServerConfig.SHRINE_SLEEP.get())) {
+            DREAMS.remove(player);
+            return;
+        }
         if (dream == null) return;
         if (!dream.dimension.equals(player.level().dimension())
                 || player.getSleepingPos().filter(dream.bed::equals).isEmpty()) {

@@ -37,7 +37,7 @@ public final class BlackFoxBossCompat{
         return Boolean.getBoolean("contractblade.shrineVerify") ? spawn(player, origin, false) : null;
     }
     static BlackFoxBossEntity spawnTrial(ServerPlayer player, BlockPos origin) {
-        if (!BlackFoxChallengeLifecycle.experimental() && !Boolean.getBoolean("contractblade.shrineVerify")) return null;
+        if (!BlackFoxChallengeLifecycle.admissionEnabled() && !Boolean.getBoolean("contractblade.shrineVerify")) return null;
         return spawn(player, origin, true);
     }
     private static BlackFoxBossEntity spawn(ServerPlayer player, BlockPos origin, boolean shrineTrial) {

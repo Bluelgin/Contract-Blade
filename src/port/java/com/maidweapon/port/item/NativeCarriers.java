@@ -41,6 +41,7 @@ public final class NativeCarriers {
     }
 
     private static boolean ordinaryWeaponType(ItemStack stack) {
+        if(stack.getItem() instanceof PetWeaponItem) return false;
         if(dedicatedBlade(stack) || NativeSlashBladeSupport.isBlade(stack)) return true;
         var item=stack.getItem();
         if(item instanceof BowItem || item instanceof CrossbowItem || item instanceof TridentItem) return true;

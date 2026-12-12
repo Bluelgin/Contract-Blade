@@ -170,7 +170,6 @@ public final class NativeBlackFoxSwordArt {
     private static ResourceLocation choose(LivingEntity user) {
         if (!(user instanceof ServerPlayer p)) return NONE;
         RELEASES.remove(p);
-        if (!BlackFoxChallengeLifecycle.experimental() && !Boolean.getBoolean("contractblade.shrineVerify")) return NONE;
         ItemStack blade = p.getMainHandItem();
         var ref = resident(p, blade);
         var state = BladeStateAccess.of(blade).orElse(null);

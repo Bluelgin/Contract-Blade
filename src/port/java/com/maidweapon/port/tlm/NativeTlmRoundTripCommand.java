@@ -410,6 +410,16 @@ public final class NativeTlmRoundTripCommand {
         try{
             var path=restartFixture(server);
             var tag=net.minecraft.nbt.NbtIo.readCompressed(path,net.minecraft.nbt.NbtAccounter.create(2L*1024*1024));
+            // RCON can be ready before neighbouring entity chunks are visible.
+            // Wait before any irreversible test operation, then assert the original UUID.
+            var spawn=level.getSharedSpawnPos();
+            for (var pos:java.util.List.of(spawn.offset(3,0,0),spawn.offset(-4,0,0))) {
+                level.getChunkAt(pos);
+                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(pos))) {
+                    LOGGER.info("NATIVE_CONTRACT_RESTART_WAITING: {}",pos);
+                    return 0;
+                }
+            }
             var carrier=ItemStack.parse(level.registryAccess(),tag.getCompound("carrier")).orElseThrow();
             var stale=carrier.copy();var ref=NativeChannelService.selected(server,OWNER,carrier);
             require(ref!=null&&ref.maid().equals(tag.getUUID("maid")),"Saved checkpoint was not reauthorized");

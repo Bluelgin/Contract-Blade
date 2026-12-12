@@ -1,5 +1,10 @@
 [
   {
+    "sourcePackage": "com.maidweapon.forge.client.voice",
+    "targetPackage": "com.maidweapon.port.client.voice",
+    "files": ["InventoryVoiceGesturePolicy.java", "PecoVoiceSelectionPolicy.java"]
+  },
+  {
     "sourcePackage": "com.maidweapon.forge.client.tooltip",
     "targetPackage": "com.maidweapon.port.client",
     "files": [

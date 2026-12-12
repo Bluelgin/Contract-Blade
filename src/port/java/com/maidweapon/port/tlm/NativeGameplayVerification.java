@@ -31,6 +31,7 @@ final class NativeGameplayVerification {
   };
   p.getInventory().clearContent();p.getInventory().selected=0;
   var pos=level.getSharedSpawnPos().above(24);level.getChunkAt(pos);p.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+1.5,0,0);
+  verifyPets(level,p,pos);
   level.setBlockAndUpdate(pos,NativeContent.INJECTOR.get().defaultBlockState());
   var maid=new EntityMaid(level);maid.setOwnerUUID(p.getUUID());maid.setModelId("contract_fox:fox_white");maid.moveTo(pos.above(),0,0);
   maid.getMaidInv().setStackInSlot(0,new ItemStack(Items.DIAMOND,19));maid.setExperience(47);
@@ -229,6 +230,33 @@ final class NativeGameplayVerification {
   check(level.addFreshEntity(zombie),"mastery zombie spawn");
   check(zombie.hurt(source,1000)&&zombie.isDeadOrDying(),"mastery zombie death");
   return zombie;
+ }
+ private static void verifyPets(ServerLevel level,net.minecraft.server.level.ServerPlayer owner,net.minecraft.core.BlockPos pos) {
+  var platform=pos.offset(-1,-1,1);
+  var previous=level.getBlockState(platform);
+  level.setBlockAndUpdate(platform,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+  try {
+   for (var item:java.util.List.of(NativeContent.CAT.get(),NativeContent.DOG.get())) {
+    var blade=new ItemStack(item);
+    check(!com.maidweapon.port.item.NativeCarriers.tableWeapon(blade),"pet weapon must reject maid infusion");
+    var pet=item.kind().type().create(level);
+    pet.moveTo(pos.above(),0,0);
+    pet.setTame(true,true);
+    pet.setOwnerUUID(UUID.randomUUID());
+    pet.setCustomName(net.minecraft.network.chat.Component.literal("Test companion"));
+    check(level.addFreshEntity(pet),"pet spawned");
+    check(!com.maidweapon.port.item.PetWeaponSystem.capture(owner,blade,pet) && !pet.isRemoved(),"foreign pet");
+    pet.setOwnerUUID(owner.getUUID());
+    check(com.maidweapon.port.item.PetWeaponSystem.capture(owner,blade,pet) && pet.isRemoved(),"pet capture");
+    var stale=blade.copy();
+    check(com.maidweapon.port.item.PetWeaponSystem.release(owner,blade),"pet release");
+    var live=(net.minecraft.world.entity.TamableAnimal)level.getEntity(pet.getUUID());
+    check(live!=null && owner.getUUID().equals(live.getOwnerUUID()) && live.getName().getString().equals("Test companion"),"pet identity");
+    check(com.maidweapon.port.item.PetWeaponSystem.capture(owner,blade,live),"pet recapture");
+    check(!com.maidweapon.port.item.PetWeaponSystem.release(owner,stale),"stale pet duplicate");
+   }
+  } finally { level.setBlockAndUpdate(platform,previous); }
+  com.mojang.logging.LogUtils.getLogger().info("NATIVE_PET_PASS: cat and wolf capture, release, same owner and UUID, stale copy rejected");
  }
  private static void check(boolean value,String message){if(!value)throw new IllegalStateException("Formal gameplay fixture: "+message);}
 }

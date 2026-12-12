@@ -76,7 +76,7 @@ final class BlackFoxVoidRitual {
     }
 
     private static State state(MinecraftServer server) { return STATES.computeIfAbsent(server, ignored -> new State()); }
-    private static boolean enabled() { return BlackFoxChallengeLifecycle.experimental(); }
+    private static boolean enabled() { return BlackFoxChallengeLifecycle.admissionEnabled(); }
     private static void tell(ServerPlayer player, String key) {
         player.displayClientMessage(Component.translatable("maid_weapon.fox.ritual." + key), true);
     }

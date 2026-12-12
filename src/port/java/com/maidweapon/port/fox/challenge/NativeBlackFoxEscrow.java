@@ -185,7 +185,7 @@ public final class NativeBlackFoxEscrow {
             ||alreadyWon(p.getUUID(),stand.getUUID()));
     }
     public boolean canBegin(ServerPlayer p,BlockPos bed,ItemFrame stand){
-        if(bed==null||!eligibleOriginal(p,stand))return false;
+        if(bed==null||!eligibleOriginal(p,stand)||BlackFoxVoidRitual.protectsOffering(stand))return false;
         if(!NativeShrineRitualSites.nearby(p.serverLevel(),bed).contains(stand.getPos()))return false;
         for(int slot=0;slot<p.getInventory().getContainerSize();slot++)if(whiteEligible(p,p.getInventory().getItem(slot)))return true;
         return false;
@@ -357,7 +357,7 @@ public final class NativeBlackFoxEscrow {
         if (ticket != null && ticket.identifies(stand)) {
             escrow.retry(player.getServer(), player.getUUID());
         } else if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
-            boolean trial = BlackFoxChallengeLifecycle.experimental();
+            boolean trial = supportsClaim(player);
             if (escrow.pickup(player, stand, false, trial)) {
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                         "maid_weapon.fox.black.claim.collect"), true);

@@ -5,6 +5,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /** Server-owned encounter difficulty. Does not configure player blades or their SA. */
 public final class BlackFoxServerConfig {
     public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue CHALLENGE;
+    public static final ModConfigSpec.BooleanValue SHRINE_SLEEP;
     public static final ModConfigSpec.DoubleValue DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue MAX_HEALTH;
     static {
@@ -12,6 +14,10 @@ public final class BlackFoxServerConfig {
         builder.comment("Black Fox challenge only. Values do not affect player weapons, reward SA or other mobs.",
                 "仅调整黑狐挑战，不影响玩家武器、奖励 SA 或其他生物。")
                 .push("blackFoxBoss");
+        CHALLENGE = builder.comment("Allow new Black Fox challenges. Existing returns and claims stay available.")
+                .define("enableChallenge", true);
+        SHRINE_SLEEP = builder.comment("Allow solo entry with the shrine White Fox, a regular Black Fox stand and a nearby bed.")
+                .define("allowShrineSleep", true);
         DAMAGE_MULTIPLIER = builder.comment(
                 "Multiplier applied once before armor to all Boss damage against its challenger.",
                 "1.0 = rebalanced defaults; 0.75 = 25% less damage; 0 = no damage.",

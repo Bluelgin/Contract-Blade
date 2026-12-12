@@ -119,6 +119,7 @@ final class BlackFoxShadowFight {
         else if (pattern==MAW && age<pattern.impact-9) {
             face(center().add(-Math.sin(yaw)*13,0,Math.cos(yaw)*13));
         }
+        if (age==pattern.impact-14) fox.playSound(BlackFoxShadowSound.CUE.get(),.56f,1f);
         if (age==pattern.impact) impact();
         if(voidForm() && pattern==HUNT && age>=pattern.impact && age<=pattern.impact+8) {
             double travel=15*BlackFoxDomainBeat.smooth(0,8,age-pattern.impact);
@@ -147,7 +148,14 @@ final class BlackFoxShadowFight {
     }
     private void impact() {
         var level=(ServerLevel)fox.level();
-        // For this visual iteration the casts are deliberately silent. Existing entrance and reward audio are separate.
+        var effect = switch (pattern) {
+            case SWEEP -> BlackFoxShadowSound.TAIL;
+            case HUNT -> BlackFoxShadowSound.RUSH;
+            case FOLD -> BlackFoxShadowSound.FOLD;
+            case SNARE -> BlackFoxShadowSound.WASH;
+            default -> BlackFoxShadowSound.SNAP;
+        };
+        level.playSound(null,anchor.x,anchor.y,anchor.z,effect.get(),net.minecraft.sounds.SoundSource.HOSTILE,.86f,1f);
         if(pattern!=MAW) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                 anchor.x, anchor.y+.35, anchor.z,11,1.5,.45,1.5,.045);
         resolveHit(fox,pattern,anchor,yaw);
@@ -164,8 +172,10 @@ final class BlackFoxShadowFight {
     private static void resolveHit(BlackFoxBossEntity fox,BlackFoxShadowPattern pattern,Vec3 anchor,double yaw) {
         // Only this tick can hit; dodging doesn't require a specific weapon or skill mod.
         float amount=switch(pattern) { case SWEEP -> 9; case SNARE -> 11; case MAW -> 16; case HUNT -> 12; case FOLD -> 13; default -> 0; };
-        for (var member:targets(fox,pattern,anchor,yaw))
-            member.hurt(fox.damageSources().mobAttack(fox),amount);
+        for (var member:targets(fox,pattern,anchor,yaw)) {
+            if (member.hurt(fox.damageSources().mobAttack(fox),amount))
+                fox.combat().pulse(member,pattern==MAW ? 5 : 4);
+        }
     }
     private void message(String key) {
         for (var member:BlackFoxEncounters.members(fox))

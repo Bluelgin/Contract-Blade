@@ -69,7 +69,7 @@ final class BlackFoxIntegratedClaimVerification {
     }
 
     private static int prepare(ServerPlayer owner, Path path) throws Exception {
-        require(Files.notExists(path) && BlackFoxChallengeLifecycle.experimental() && !owner.isCreative(),
+        require(Files.notExists(path) && BlackFoxChallengeLifecycle.admissionEnabled() && !owner.isCreative(),
                 "fresh survival fixture with the experimental feature");
         var level = owner.serverLevel();
         var server = level.getServer();

@@ -2,6 +2,7 @@ package com.maidweapon.port.fox.challenge;
 
 import com.maidweapon.port.fox.challenge.BlackFoxNativeCombo;
 import net.minecraft.network.chat.Component;
+import com.maidweapon.port.network.BlackFoxFeedback;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
@@ -59,6 +60,7 @@ public final class BlackFoxController {
                 && (incoming == null || incoming == boss() ? parryCredit.accept(fight.skill(), fight.sequence(), fight.parryRound())
                 : BlackFoxAttackOrigin.credit(incoming, parryCredit));
         if (credit) balance.parried(boss().level().getGameTime());
+        pulse(player,credit ? 2 : 0);
         // The real native Guard already awards rank, animation and its own invulnerability.
 
         if (!fight.phaseTwo()) phaseOne.parried(boss().level().getGameTime());
@@ -69,15 +71,33 @@ public final class BlackFoxController {
     /** Presentation only, restricted to the nearby challenger. */
     public void impact(int strength) {
         var target = player();
-        if (target != null && target.level() == boss().level() && target.distanceToSqr(boss()) <= 14 * 14) BlackFoxEffects.heavyStrike(boss());
+        if (target != null && target.level() == boss().level() && target.distanceToSqr(boss()) <= 14 * 14) {
+            BlackFoxEffects.heavyStrike(boss());
+            pulse(target,Math.clamp(strength,0,5));
+        }
     }
-    void hideBar(ServerPlayer player) { bar.removePlayer(player); }
+    void pulse(ServerPlayer player,int strength) {
+        new BlackFoxFeedback(bar.getId(),0,0,0,boss().getId(),strength).send(player);
+    }
+    private void feedback(int marks,int style,int seals) {
+        var state = new BlackFoxFeedback(bar.getId(),marks,style,seals,boss().getId(),-1);
+        for (var viewer : bar.getPlayers()) state.send(viewer);
+    }
+    void hideBar(ServerPlayer player) {
+        new BlackFoxFeedback(bar.getId(),0,-1,0,boss().getId(),-1).send(player);
+        bar.removePlayer(player);
+    }
     public void showBar(ServerPlayer player) { bar.addPlayer(player); updateBar(player, true); }
     private void updateBar(ServerPlayer player, boolean force) {
         if (shadowMode()) {
             int style = shadow().voidForm() ? (fight.skill()==BlackFoxFight.Skill.DEFEATED ? 4 : 3)
                     : corruption.finalStand() ? 2 : shadow().unbound() ? 1 : 0;
-            if (force || displayedStyle != style) {
+            int marks = fight.offBalance() ? BlackFoxBalance.REQUIRED : balance.progress();
+            int remaining = seals.remaining();
+            if (force || displayedStyle != style || displayedMarks!=marks || displayedSeals!=remaining) {
+                displayedMarks=marks;
+                displayedSeals=remaining;
+                feedback(marks,style==3?1:Math.min(2,style),remaining);
                 displayedStyle=style;
                 bar.setName(Component.translatable(style==3 ? "maid_weapon.fox.shadow.void_name" : "entity.maid_weapon.black_fox_boss")
                         .append("  ·  ").append(Component.translatable("maid_weapon.fox.shadow.stage."+style)));
@@ -90,9 +110,11 @@ public final class BlackFoxController {
         if (!force && marks == displayedMarks && style == displayedStyle && remaining == displayedSeals) return;
         displayedSeals = remaining;
         displayedMarks = marks; displayedStyle = style;
-        bar.setName(Component.translatable("entity.maid_weapon.black_fox_boss").append("  "+marks+"/5"+(remaining>0?" · "+remaining:"")));
+        bar.setName(Component.translatable("entity.maid_weapon.black_fox_boss"));
+        feedback(marks,style,remaining);
     }
     public void close() {
+        feedback(0,-1,0);
 
         seals.close(); phaseOne.close(); corruption.close(); nativeCombo.stop(); parryProtectedUntil = Long.MIN_VALUE; bar.removeAllPlayers();
     }
@@ -154,7 +176,7 @@ public final class BlackFoxController {
         else phaseOne.tick(player);
         if(fight.skill() != BlackFoxFight.Skill.SEAL_ARRAY && balance.take() && !corruption.finalStand()) {
             phaseOne.close(); ranged.clear(); nativeCombo.stop(); fight.loseBalance();
-            boss().setDeltaMovement(Vec3.ZERO); BlackFoxEffects.breakMomentum(boss());
+            boss().setDeltaMovement(Vec3.ZERO); BlackFoxEffects.breakMomentum(boss()); pulse(player,3);
             updateBar(player, true);
             player.displayClientMessage(Component.translatable("maid_weapon.fox.boss.balance_break"), true);
         }

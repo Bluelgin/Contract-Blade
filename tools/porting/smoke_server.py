@@ -160,6 +160,9 @@ def boot_and_verify(command, markers, *, crash_stage=None):
                 break
             if "NATIVE_OPTIONAL_WEAPON_FAIL" in line or "PORT_NATIVE_TLM_ROUNDTRIP_FAIL" in line or "PORT_NATIVE_RESTART_FAIL" in line or "NATIVE_SHRINE_FAIL" in line:
                 raise RuntimeError("Native verification failed")
+            if command == "contractportverifyrestart" and "NATIVE_CONTRACT_RESTART_WAITING" in line:
+                time.sleep(0.25)
+                rcon_command(command)
             if command == "contractportverifyshrinerestart" and "NATIVE_BLACK_ESCROW_WAITING" in line:
                 time.sleep(0.25)
                 rcon_command(command)
@@ -286,7 +289,7 @@ boot_and_verify("contractportverify", {
     "PORT_NATIVE_TLM_WORLD_TRANSFER_PASS",
     "PORT_NATIVE_CHANNEL_LIFECYCLE_PASS",
     "PORT_NATIVE_ULTIMATE_BAUBLES_PASS",
-    "PORT_NATIVE_PLAYER_CARRIER_PASS", "NATIVE_FORMAL_ALTAR_PASS", "NATIVE_ALTAR_DROP_PASS", "NATIVE_LETHAL_RECALL_PASS", "NATIVE_CONFIGURATION_PASS", "NATIVE_PROJECTION_PASS", "NATIVE_GUARD_PASS", "NATIVE_REPEAT_SOUL_SLAB_PASS", "NATIVE_BREAK_PHOTO_PASS: vanilla",
+    "PORT_NATIVE_PLAYER_CARRIER_PASS", "NATIVE_PET_PASS", "NATIVE_FORMAL_ALTAR_PASS", "NATIVE_ALTAR_DROP_PASS", "NATIVE_LETHAL_RECALL_PASS", "NATIVE_CONFIGURATION_PASS", "NATIVE_PROJECTION_PASS", "NATIVE_GUARD_PASS", "NATIVE_REPEAT_SOUL_SLAB_PASS", "NATIVE_BREAK_PHOTO_PASS: vanilla",
     "NATIVE_EMBLEM_PASS", "NATIVE_MANKA_PASS", "NATIVE_INTERIOR_PASS", "NATIVE_SHRINE_NO_SLASHBLADE_PASS",
     "PORT_NATIVE_RESTART_FIXTURE_PREPARED", "NATIVE_MASTERY_COMBAT_PASS", "NATIVE_MASTERY_COMMAND_PASS", "NATIVE_OATH_COMBAT_PASS",
 })

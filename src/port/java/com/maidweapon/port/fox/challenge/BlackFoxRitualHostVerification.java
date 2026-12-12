@@ -43,7 +43,7 @@ final class BlackFoxRitualHostVerification {
     }
 
     private static int run(ServerPlayer owner,String action) {
-        if (!BlackFoxIntegratedClaimVerification.fixture(owner) || !BlackFoxChallengeLifecycle.experimental()
+        if (!BlackFoxIntegratedClaimVerification.fixture(owner) || !BlackFoxChallengeLifecycle.admissionEnabled()
                 || owner.isCreative() || owner.isSpectator()) return 0;
         var path = owner.getServer().getWorldPath(LevelResource.ROOT).resolve("cb-host-ritual-fixture.dat");
         try {
