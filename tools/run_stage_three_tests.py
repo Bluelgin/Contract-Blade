@@ -30,7 +30,7 @@ fixtures = [
     ('akatsuki-provider', ['-PakatsukiDomainTest=true','-PfoxBladeTetraTest=true'], ['AKATSUKI_DOMAIN_SERVER_PASS','AKATSUKI_DOMAIN_PROVIDER_PASS']),
     ('architecture', ['-ParchitectureTest=true'], ['CONTRACT_ARCHITECTURE_PASS']),
     ('recovery', ['-PstageThreeTest=true'], ['CONTRACT_STAGE_THREE_PASS']),
-    ('rebirth', ['-PcontractRebirthTest=true'], ['CONTRACT_REBIRTH_PASS','CONTRACT_DESTRUCTION_PASS','MULTI_CARRIER_LOSS_VALIDATION_PASSED','COMPANION_VALIDATION_PASS']),
+    ('rebirth', ['-PcontractRebirthTest=true'], ['CONTRACT_REBIRTH_PASS','NATIVE_STAND_TRANSFER_PASS','CONFIRMED_DROP_LOSS_PASS','CONFIRMED_LIVE_LOSS_PASS','LOSS_ATOMIC_JOURNAL_PASS','CONTRACT_DESTRUCTION_PASS','MULTI_CARRIER_LOSS_VALIDATION_PASSED','COMPANION_VALIDATION_PASS']),
     ('fox', ['-PmasteryFoxTest=true'], ['BLACK_FOX_SHRINE_RETURN_PASS','CONTRACT_MASTERY_FOX_PASS']),
     ('shrine', ['-PfoxTest=true'], ['SHRINE_NATIVE_PASS','FOX_TRANSFER_NATIVE_PASS','FOX_COMPANION_NATIVE_PASS']),
     ('white-se', ['-PwhiteFoxSeTest=true'], ['WHITE_FOX_SE_PASS']),
@@ -62,6 +62,7 @@ for name, flags, markers in fixtures:
         missing = [marker for marker in markers if marker not in content]
         if result.returncode or missing or '_FAIL' in content:
             failed.append(name); print(f'{name}: FAIL missing={missing}; {log}',flush=True)
+            print('\n'.join(content.splitlines()[-120:]), flush=True)
         else:
             print(f'{name}: PASS ({", ".join(markers)})',flush=True)
             if name in ['resonance','recovery','blessing','akatsuki-provider']:
@@ -70,7 +71,11 @@ for name, flags, markers in fixtures:
                     resumed = subprocess.run([*cmd, '-PresonanceResume=true' if name == 'resonance' else '-PstageThreeResume=true' if name == 'recovery' else '-PwhiteBlessingResume=true' if name == 'blessing' else '-PakatsukiDomainResume=true'],cwd=ROOT,env=os.environ.copy(),stdout=output,stderr=subprocess.STDOUT,timeout=900)
                 resumed_text = restart_log.read_text(encoding='utf-8', errors='replace')
                 if runtime_log.exists(): resumed_text += '\n' + runtime_log.read_text(encoding='utf-8', errors='replace')
-                if resumed.returncode or ('OATH_RESTART_PASS' if name == 'resonance' else 'CONTRACT_STAGE_THREE_RESTART_PASS' if name == 'recovery' else 'WHITE_BLESSING_RESTART_PASS' if name == 'blessing' else 'AKATSUKI_RESCUE_RESTART_PASS') not in resumed_text or '_FAIL' in resumed_text:
+                restart_markers = {'resonance': ['OATH_RESTART_PASS'],
+                    'recovery': ['CONTRACT_STAGE_THREE_RESTART_PASS', 'CONFIRMED_LOSS_RESTART_LOGIN_PASS', 'CONFIRMED_GUARDIAN_LOSS_PASS'],
+                    'blessing': ['WHITE_BLESSING_RESTART_PASS'],
+                    'akatsuki-provider': ['AKATSUKI_RESCUE_RESTART_PASS']}[name]
+                if resumed.returncode or any(marker not in resumed_text for marker in restart_markers) or '_FAIL' in resumed_text:
                     failed.append(f'{name}-restart');print(f'{name}-restart: FAIL; {restart_log}',flush=True)
                 else:
                     print(f'{name}-restart: PASS',flush=True)

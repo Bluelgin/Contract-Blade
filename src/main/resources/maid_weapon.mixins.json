@@ -6,6 +6,8 @@
   "mixins": [
     "FoxIngredientProtectionMixin",
     "ContractDurabilityMixin",
+    "ContractDroppedCarrierMixin",
+    "ContractInteriorDeathDropsMixin",
     "ContractCreativeGrowthMixin",
     "ContractEntityPresenceMixin",
     "SoulEventCancellationMixin",

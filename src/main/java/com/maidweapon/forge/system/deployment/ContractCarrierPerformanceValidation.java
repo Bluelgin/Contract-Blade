@@ -97,8 +97,8 @@ public final class ContractCarrierPerformanceValidation {
         results.put("duplicate_256KiB",timed(2000,31,1000,()->ContractCarrierLossService.scheduleDestroyed(
                 owner,large.maidId(),large.bindingId(),large.snapshot())));
         clear(ids);
-        results.put("restore_32_small",recover(32,0));
-        results.put("restore_16_large_256KiB",recover(16,262144));
+        results.put("prepare_claim_32_small",recover(32,0));
+        results.put("prepare_claim_16_large_256KiB",recover(16,262144));
         if(label.equals("after")) validateDirtyTransitions();
         var output=new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(results);
         java.nio.file.Files.writeString(java.nio.file.Path.of("../tmp/carrier-performance-"+label+".json"),output);
@@ -135,6 +135,9 @@ public final class ContractCarrierPerformanceValidation {
             if(payload>0) {byte[] noise=new byte[payload];new Random(3407+i).nextBytes(noise);data.putByteArray("PerformanceArchive",noise);}
             item.getOrCreateTag().putString("MaidUUID",id.toString()); item.getTag().putString("MaidBindingId",binding);
             MaidEntityDataCodec.write(item.getTag(),data);
+            com.maidweapon.forge.system.contract.ContractRecoveryJournal.get(server).destination(
+                    id.toString(), owner.getUUID(), binding, "WEAPON",
+                    com.maidweapon.forge.system.contract.ContractRecoveryJournal.Presence.ABSENT, null);
             ContractCarrierLossService.scheduleDestroyed(owner,id.toString(),binding,item);
         }
         return ids;
@@ -145,24 +148,24 @@ public final class ContractCarrierPerformanceValidation {
         for(int round=0;round<7;round++) {
             var ids=queue(count,payload); advance(45); int[] completed={0}; double sum=0;
             int guard=0;
-            while(ContractCarrierLossService.hasPending(owner)) {
-                require(++guard<=count,"bounded recovery progress"); advance(5);
+            while(journal.pending.get(owner.getUUID()).values().stream().filter(task -> task.ready).count() < count) {
+                require(++guard<=count,"bounded claim-readiness progress"); advance(5);
                 long memory=allocated(),start=System.nanoTime();
                 ContractCarrierLossService.process(owner,ContractWeaponLocator.indexByBinding(owner),(p,c)->completed[0]++);
                 double ns=System.nanoTime()-start; sum+=ns;
                 if(round>=2){calls.add(ns/1000000);bytes.add((double)Math.max(0,allocated()-memory));}
             }
-            require(completed[0]==count,"native restored count");
-            for(UUID id:ids) require(server.overworld().getEntity(id)!=null,"live native restored maid");
+            require(completed[0]==0,"stored claim preparation does not complete delivery");
+            for(UUID id:ids) require(server.overworld().getEntity(id)==null,"claim preparation never spawns a maid");
             if(round>=2)totals.add(sum/1000000);
             clear(ids);
         }
         Collections.sort(calls);Collections.sort(bytes);Collections.sort(totals);
-        var row=new LinkedHashMap<String,Object>(); row.put("median_ms_per_2_restores",calls.get(calls.size()/2));
-        row.put("p95_ms_per_2_restores",calls.get((int)Math.ceil(calls.size()*.95)-1));
+        var row=new LinkedHashMap<String,Object>(); row.put("median_ms_per_2_ready_claims",calls.get(calls.size()/2));
+        row.put("p95_ms_per_2_ready_claims",calls.get((int)Math.ceil(calls.size()*.95)-1));
         row.put("max_ms_per_pass",calls.get(calls.size()-1)); row.put("median_total_work_ms",totals.get(totals.size()/2));
         row.put("median_allocated_bytes_per_pass",allocations==null?null:bytes.get(bytes.size()/2));
-        row.put("native_maids_per_round",count);row.put("measured_rounds",5);
+        row.put("prepared_claims_per_round",count);row.put("measured_rounds",5);
         return row;
     }
     private void clear(List<UUID> ids) {

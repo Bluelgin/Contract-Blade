@@ -2,15 +2,26 @@
 
 ## 仓库范围 / Repository scope
 
-默认分支维护 **Core（契约之刃）Forge 1.20.1**，当前源码版本为 1.2.1。源码版本不代表已经上传发布，请以仓库 Releases 或作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
+默认分支维护 **Core（契约之刃）Forge 1.20.1 和 NeoForge 1.21.1（开发验证）**。源码版本不代表已经上传发布，请以仓库 Releases 或作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
 
-The default branch contains the maintained Forge 1.20.1 Core addon only. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
+The default branch contains both the maintained Forge 1.20.1 Core addon and the NeoForge 1.21.1 development target. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
 
-## 双版本维护 / Version branches
 
-- **Forge 1.20.1**: [`master`](https://github.com/Bluelgin/Contract-Blade/tree/master)（正式维护主线）。
-- **NeoForge 1.21.1**: [`port/1.21.1-neoforge`](https://github.com/Bluelgin/Contract-Blade/tree/port/1.21.1-neoforge)（原生移植基线，开发中）；后续实验分支和验收记录见 [仓库维护指南](docs/development/REPOSITORY_GUIDE.md#分支维护)。
-- 双版本分别构建与验收；开发分支不等于已发布版本。
+## 构建入口 / Build targets
+
+同一默认分支维护两个原生运行目标，**不再使用长期平台分支同步共有代码**。
+两个入口分别使用自己的 Gradle、Java、构建目录和运行存档。
+
+| 目标 | JDK / Gradle | 构建入口 | 产物 |
+| --- | --- | --- | --- |
+| Minecraft 1.20.1 Forge | 17 / 8.7 | 仓库根目录：`./gradlew build -Pci=true` | `build/libs/` |
+| Minecraft 1.21.1 NeoForge（开发验证） | 21 / 8.14.3 | `cd platforms/neoforge-1.21.1 && ./gradlew build` | `platforms/neoforge-1.21.1/build/libs/` |
+
+Windows 使用各自目录的 `gradlew.bat`。构建前按 [维护说明](docs/development/DUAL_TARGET_BUILD.md) 安装 JDK 和依赖。
+NeoForge 的开发 JAR 仍标记 DEV-INCOMPLETE；当前源码状态不等于正式发布、功能完全等价或旧存档可升级。
+
+- [双平台构建与目录职责](docs/development/DUAL_TARGET_BUILD.md)
+- [NeoForge 移植状态、功能边界与验证记录](docs/porting/README.md)
 
 ## 文档入口 / Start here
 

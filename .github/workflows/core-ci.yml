@@ -56,6 +56,11 @@ jobs:
             "https://edge.forgecdn.net/files/8055/552/tacz-1.20.1-1.1.8-release.jar" \
             -o libs/tacz-1.20.1-1.1.8-release.jar
 
+      - name: Java 17 shared boundary and synchronization regression
+        run: |
+          python tools/porting/check_shared.py
+          python tools/porting/test_shared_patch.py
+
       - name: Damage observer MixinExtras overload regression
         run: python tools/run_damage_mixin_fixture.py --java-home "$JAVA_HOME" --output /tmp/cb-damage-mixin
 
@@ -77,6 +82,7 @@ jobs:
           python tools/validate_ordinary_danmaku.py
           python tools/validate_danmaku_visuals.py
           python tools/validate_carrier_loss_recovery.py
+          python tools/validate_interior_death_escrow.py
           python tools/validate_patchouli.py
           python tools/validate_contract_interiors.py
           python tools/validate_home_life.py
@@ -107,6 +113,10 @@ jobs:
 
       - name: Native Manka growth, payment and four-wave fixture
         run: python tools/run_manka_native_validation.py --output /tmp/contract-manka-native
+
+      - name: Shared interior native death escrow and exact same-world restart
+        if: github.event_name == 'workflow_dispatch' && inputs.extended
+        run: python tools/run_shared_interior_native_validation.py --output /tmp/contract-shared-interior-native
 
       - name: Prepare optional BladeTetra provider runtime
         if: github.event_name == 'workflow_dispatch' && inputs.extended
@@ -151,8 +161,12 @@ jobs:
             build/test-results/test/*.xml
             /tmp/cb-damage-mixin*/**/transform.log
             /tmp/contract-stage-three-*/*.log
+            /tmp/contract-stage-three-*/**/logs/latest.log
+            /tmp/contract-stage-three-*/**/crash-reports/
             /tmp/contract-soul-*/server.log
             /tmp/contract-manka-native/server.log
+            /tmp/contract-shared-interior-native/*.log
+            /tmp/contract-shared-interior-native/server/logs/
           retention-days: 14
           if-no-files-found: warn
 

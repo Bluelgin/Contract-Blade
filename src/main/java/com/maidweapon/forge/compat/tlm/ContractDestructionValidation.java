@@ -73,8 +73,9 @@ final class ContractDestructionValidation {
         check(blade.isEmpty() && ContractCarrierLossService.hasPending(owner), "native SlashBlade durability consumption schedules rescue directly");
         net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(owner, snapshot, InteractionHand.MAIN_HAND);
         advance(owner, 50);
-        maid = level.getEntity(identity);
-        check(maid != null && !maid.isRemoved() && !maid.getPersistentData().contains(ContractMaidKeys.ENTITY_BINDING_ID), "explicit destruction releases living spirit");
+        check(level.getEntity(identity) == null, "stored blade loss does not automatically manifest");
+        maid = claimAndRelease(owner, binding, identity);
+        check(maid != null && !maid.isRemoved() && !maid.getPersistentData().contains(ContractMaidKeys.ENTITY_BINDING_ID), "explicit claim and native release restore the original spirit");
         check(!ContractCarrierLossService.hasPending(owner), "destroyed event completed once");
         // No Forge destruction notification is needed to prove vanilla durability consumption.
         var ordinary = new ItemStack(Items.IRON_SWORD); owner.getInventory().setItem(0, ordinary);
@@ -88,20 +89,185 @@ final class ContractDestructionValidation {
         ordinary.hurtAndBreak(100, owner, ignored -> {});
         check(!ordinary.isEmpty() && !ContractCarrierLossService.hasPending(owner), "creative durability immunity never triggers rescue");
         owner.getAbilities().instabuild = false;
+        var synthetic = ordinary.copy();
+        synthetic.hurtAndBreak(2, owner, ignored -> {});
+        check(synthetic.isEmpty() && !ordinary.isEmpty() && !ContractCarrierLossService.hasPending(owner),
+                "actual shrink of synthetic working copy is not physical carrier destruction");
         var original = ordinary.copy();
+        String ordinaryBinding = ContractCarrierData.getBindingId(ordinary);
         ordinary.hurtAndBreak(2, owner, ignored -> {});
         check(ordinary.isEmpty(), "ordinary carrier actually consumed by vanilla durability");
         check(ContractCarrierLossService.hasPending(owner), "durability hook schedules rescue before any generic event");
         net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(owner, original, InteractionHand.MAIN_HAND);
         check(ContractCarrierLossService.hasPending(owner), "Forge destruction hook schedules rescue");
         advance(owner, 50);
-        maid = level.getEntity(identity);
+        check(level.getEntity(identity) == null, "vanilla stored destruction does not spawn before claim");
+        maid = claimAndRelease(owner, ordinaryBinding, identity);
         check(maid != null && !maid.isRemoved(), "vanilla destruction never kills maid");
+        check(!ContractLifecycleService.manifest(owner, original, false), "stale copied destroyed carrier cannot manifest");
         maid.discard();
+        validateDropped(owner);
+        LogUtils.getLogger().info("CONFIRMED_DROP_LOSS_PASS: native fire/explosion kill, nonlethal/discard controls, offline owner claim, full inventory, wrong owner, exact film and replay");
+        validateLiveLoss(owner);
         validateLegacy(owner);
         InfusedMaidDeploymentSystem.onLogout(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(owner));
         owner.getInventory().clearContent();
         LogUtils.getLogger().info("CONTRACT_DESTRUCTION_PASS: native stand insertion/swap/removal, stored/live maid, retained menu carrier, broken SlashBlade, actual destruction and legacy quarantine");
+    }
+
+    static final class RecordingFakePlayer extends net.minecraftforge.common.util.FakePlayer {
+        private final java.util.List<net.minecraft.network.chat.Component> recorded = new java.util.ArrayList<>();
+        RecordingFakePlayer(net.minecraft.server.level.ServerLevel level, com.mojang.authlib.GameProfile profile) {
+            super(level, profile);
+        }
+        @Override public void sendSystemMessage(net.minecraft.network.chat.Component message) {
+            if (recorded != null) recorded.add(message);
+        }
+        boolean loginShowsClaim(java.util.UUID token) {
+            recorded.clear();
+            com.maidweapon.forge.event.ContractRecoveryCommand.onLogin(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(this));
+            for (var message : recorded) {
+                if (!(message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translation)) continue;
+                for (var arg : translation.getArgs()) {
+                    if (!(arg instanceof net.minecraft.network.chat.Component button)) continue;
+                    var click = button.getStyle().getClickEvent();
+                    if (click != null && click.getAction() == net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND
+                            && ("/maidweapon claim-loss " + token).equals(click.getValue())) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    static java.util.UUID readyClaim(net.minecraft.server.level.ServerPlayer owner, String binding) {
+        var saved = ContractCarrierLossJournal.get(owner.getServer()).save(new net.minecraft.nbt.CompoundTag());
+        check(saved.equals(ContractCarrierLossJournal.load(saved).save(new net.minecraft.nbt.CompoundTag())),
+                "claim token survives saved-data serialization");
+        for (var tag : saved.getList("Tasks", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            var task = (net.minecraft.nbt.CompoundTag) tag;
+            if (task.getUUID("Player").equals(owner.getUUID()) && task.getString("Binding").equals(binding)
+                    && task.getBoolean("Ready")) return task.getUUID("Claim");
+        }
+        throw new IllegalStateException("No ready claim for " + binding);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Entity claimAndRelease(net.minecraft.server.level.ServerPlayer owner, String binding, java.util.UUID maidId)
+            throws ReflectiveOperationException {
+        var claim = readyClaim(owner, binding);
+        var server = owner.getServer();
+        var stranger = net.minecraftforge.common.util.FakePlayerFactory.get(owner.serverLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "LossStranger"));
+        check(ContractCarrierLossService.claim(stranger, claim) == 0, "another owner cannot claim");
+        var beforeInventory = new java.util.ArrayList<ItemStack>();
+        for (int i = 0; i < owner.getInventory().items.size(); i++) {
+            beforeInventory.add(owner.getInventory().items.get(i));
+            owner.getInventory().items.set(i, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        check(ContractCarrierLossService.claim(owner, claim) == 0, "full inventory retains claim without overflow");
+        check(ContractCarrierLossService.hasPending(owner), "full inventory claim still pending");
+        for (int i = 0; i < beforeInventory.size(); i++) owner.getInventory().items.set(i, beforeInventory.get(i));
+        check(ContractCarrierLossService.claim(owner, claim) == 1, "owner claims exactly one native film");
+        check(ContractCarrierLossService.claim(owner, claim) == 0, "repeated click never delivers twice");
+        ItemStack film = ItemStack.EMPTY;
+        for (ItemStack item : owner.getInventory().items) {
+            if (item.hasTag() && item.getTag().getCompound(SoulTalismanService.EMERGENCY).hasUUID("LossClaim")
+                    && claim.equals(item.getTag().getCompound(SoulTalismanService.EMERGENCY).getUUID("LossClaim"))) film = item;
+        }
+        check(!film.isEmpty() && film.getCount() == 1, "exact native film in inventory");
+        var replay = film.copy();
+        var field = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID");
+        field.setAccessible(true);
+        var players = (java.util.Map<java.util.UUID,net.minecraft.server.level.ServerPlayer>) field.get(server.getPlayerList());
+        var previous = players.put(owner.getUUID(), owner);
+        try {
+            com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(film, owner.serverLevel(), owner.blockPosition(), owner);
+            var live = owner.serverLevel().getEntity(maidId);
+            check(live != null && TlmEntityAdapter.isOwnedMaid(live, owner), "native film restores exact UUID and owner");
+            com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(replay.copy(), owner.serverLevel(), owner.blockPosition(), owner);
+            check(owner.serverLevel().getEntity(maidId) == live, "copied film cannot duplicate live maid");
+            return live;
+        } finally { if (previous == null) players.remove(owner.getUUID()); else players.put(owner.getUUID(), previous); }
+    }
+
+    private static void validateDropped(net.minecraft.server.level.ServerPlayer owner) throws ReflectiveOperationException {
+        var level = owner.serverLevel();
+        for (int mode = 0; mode < 3; mode++) {
+            var maid = (Entity) TlmEntityAdapter.maidClass().getConstructor(net.minecraft.world.level.Level.class).newInstance(level);
+            TlmEntityAdapter.tame(maid, owner); maid.setPos(owner.position()); level.addFreshEntity(maid);
+            var id = maid.getUUID();
+            var carrier = new ItemStack(Items.IRON_SWORD);
+            owner.getInventory().clearContent();
+            owner.getInventory().setItem(0, carrier);
+            check(ContractLifecycleService.capture(owner, maid, carrier, false), "dropped carrier fixture captured");
+            String binding = ContractCarrierData.getBindingId(carrier);
+            owner.getInventory().setItem(0, ItemStack.EMPTY);
+            var item = new net.minecraft.world.entity.item.ItemEntity(level, owner.getX(), owner.getY(), owner.getZ(), carrier);
+            level.addFreshEntity(item);
+            check(item.hurt(item.damageSources().inFire(), 1) && !item.isRemoved(), "nonlethal item damage");
+            check(!ContractCarrierLossService.hasPending(owner), "nonlethal damage never schedules recovery");
+            if (mode == 0) {
+                item.discard();
+                check(!ContractCarrierLossService.hasPending(owner), "ordinary item discard/despawn is not damage evidence");
+                continue;
+            }
+            var source = mode == 1 ? item.damageSources().inFire() : item.damageSources().explosion((Entity)null, (Entity)null);
+            check(item.hurt(source, 50) && item.isRemoved(), "native fire/explosion actually destroys dropped item");
+            check(ContractCarrierLossService.hasPending(owner), "offline owner UUID receives destruction record");
+            advance(owner, 50);
+            check(level.getEntity(id) == null, "dropped stored loss remains pending without manifestation");
+            var restored = claimAndRelease(owner, binding, id);
+            restored.discard();
+            check(!ContractCarrierLossService.hasPending(owner), "dropped recovery completed exactly once");
+        }
+    }
+
+    private static void validateLiveLoss(net.minecraft.server.level.ServerPlayer owner) throws ReflectiveOperationException {
+        var level = owner.serverLevel();
+        for (boolean dropped : new boolean[]{false, true}) {
+            owner.getInventory().clearContent();
+            var maid = (Entity) TlmEntityAdapter.maidClass().getConstructor(net.minecraft.world.level.Level.class).newInstance(level);
+            TlmEntityAdapter.tame(maid, owner);
+            maid.setPos(owner.position()); level.addFreshEntity(maid);
+            var id = maid.getUUID();
+            var carrier = new ItemStack(Items.IRON_SWORD);
+            owner.getInventory().setItem(0, carrier);
+            check(ContractLifecycleService.capture(owner, maid, carrier, false), "live-loss fixture captures original");
+            carrier.getTag().getCompound("MaidData").putString("LiveLossFixture", dropped ? "explosion" : "durability");
+            check(ContractLifecycleService.manifest(owner, carrier, false), "live-loss fixture manifests original");
+            var live = level.getEntity(id);
+            check(live != null && !MaidInfusion.containsMaid(carrier), "actual live authority before loss");
+            var stale = carrier.copy();
+            String binding = ContractCarrierData.getBindingId(carrier);
+            if (dropped) {
+                owner.getInventory().setItem(0, ItemStack.EMPTY);
+                var item = new net.minecraft.world.entity.item.ItemEntity(level, owner.getX(), owner.getY(), owner.getZ(), carrier);
+                level.addFreshEntity(item);
+                check(item.hurt(item.damageSources().explosion((Entity)null, (Entity)null), 50) && item.isRemoved(),
+                        "live carrier physically destroyed by dropped explosion");
+            } else {
+                carrier.setDamageValue(carrier.getMaxDamage()-1);
+                carrier.hurtAndBreak(2, owner, ignored -> {});
+                check(carrier.isEmpty(), "live carrier physically consumed by durability");
+                owner.getInventory().setItem(0, ItemStack.EMPTY);
+            }
+            check(ContractCarrierLossService.hasPending(owner), "confirmed live loss enters bounded processing");
+            advance(owner, 50);
+            check(level.getEntity(id) == live && !live.isRemoved()
+                    && live.getPersistentData().getString(ContractMaidKeys.ENTITY_BINDING_ID).isEmpty(),
+                    "same manifested maid survives and is unbound");
+            check((dropped ? "explosion" : "durability").equals(live.getPersistentData()
+                        .getCompound(ContractMaidKeys.EMERGENCY_FILM_PROGRESS).getString("LiveLossFixture")),
+                    "live maid retains exact progress after carrier loss");
+            check(!ContractCarrierLossService.hasPending(owner), "live loss completes with no claim");
+            var record = com.maidweapon.forge.system.contract.ContractRecoveryJournal.get(owner.getServer()).transfer(id.toString());
+            check("FREE_MAID".equals(record.getString("Kind")) && record.getBoolean("WorldPresent")
+                    && binding.equals(record.getString("Binding")), "live world destination retains original UUID");
+            check(!ContractLifecycleService.capture(owner, live, stale, false) && level.getEntity(id) == live,
+                    "stale destroyed binding cannot re-capture the released maid");
+            live.discard();
+        }
+        LogUtils.getLogger().info("CONFIRMED_LIVE_LOSS_PASS: actual durability and dropped lethal explosion leave original manifested maid unbound, no claim");
     }
 
     private static ItemStack validateNativeStandTransfer(net.minecraft.server.level.ServerPlayer owner, ItemStack blade) {

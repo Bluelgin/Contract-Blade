@@ -1,0 +1,226 @@
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.95'
+}
+group = mod_group_id
+version = mod_version
+base { archivesName = 'contract-blade-1.21.1-DEV-INCOMPLETE' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Sources/assets stay in the one repository, not in this build project.
+def repositoryRoot = rootDir.parentFile.parentFile
+def repoFile = { String path -> new File(repositoryRoot, path) }
+sourceSets {
+    main {
+        java.setSrcDirs([repoFile('src/port/java'), repoFile('src/shared/java')])
+        resources.setSrcDirs([repoFile('src/port/resources'), repoFile('src/shared/resources')])
+    }
+    test { java.setSrcDirs([repoFile('src/portTest/java'), repoFile('src/sharedTest/java')]) }
+}
+// The 1.20.1 files remain authoritative. Only package and import declarations
+// may be adapted here; any loader or gameplay differences live in src/port.
+def forgeReuseManifest = repoFile('tools/porting/forge_reuse_manifest.json')
+def forgeReuse = new groovy.json.JsonSlurper().parse(forgeReuseManifest)
+def nativeReuseTargets = new HashSet<String>()
+def nativeReuseSources = tasks.register('generateNativePortSources', Sync) {
+    inputs.file(forgeReuseManifest)
+    into(layout.buildDirectory.dir('generated/nativePortSources'))
+    filteringCharset = 'UTF-8'
+    forgeReuse.each { group ->
+        if (!(group.sourcePackage ==~ /com\.maidweapon\.forge(?:\.\w+)+/)
+                || !(group.targetPackage ==~ /com\.maidweapon\.port(?:\.\w+)+/)) {
+            throw new GradleException("Invalid Forge-reuse package: ${group}")
+        }
+        def sourceDir = repoFile("src/main/java/${group.sourcePackage.replace('.', '/')}")
+        def targetDir = group.targetPackage.replace('.', '/')
+        def oldPackage = "package ${group.sourcePackage};".toString()
+        def packageSuffix = group.packageSuffix ?: ''
+        def importLines = group.importLines ?: [:]
+        def importSyntax = /import (?:static )?[\w.]+\*?;/
+        if ((packageSuffix && !(packageSuffix.trim() ==~ importSyntax))
+                || !importLines.every { oldLine, newLine ->
+                    oldLine ==~ importSyntax && (!newLine || newLine ==~ importSyntax)
+                }) {
+            throw new GradleException("Forge reuse may only rewrite package and import declarations: ${group}")
+        }
+        group.files.each { name ->
+            if (!(name ==~ /\w+\.java/) || !nativeReuseTargets.add("${targetDir}/${name}".toString())) {
+                throw new GradleException("Invalid or duplicate Forge-reuse output: ${targetDir}/${name}")
+            }
+        }
+        from(sourceDir) {
+            include(group.files)
+            into(targetDir)
+            filter { line ->
+                if (line == oldPackage) return "package ${group.targetPackage};${packageSuffix}".toString()
+                return importLines.containsKey(line) ? importLines[line] : line
+            }
+        }
+        doFirst {
+            group.files.each { name ->
+                def source = new File(sourceDir, name)
+                def target = new File(repoFile('src/port/java'), "${targetDir}/${name}")
+                if (!source.isFile() || source.readLines('UTF-8').count { it == oldPackage } != 1) {
+                    throw new GradleException("Missing Forge source or unexpected package: ${source}")
+                }
+                def missing = importLines.keySet().findAll { !source.readLines('UTF-8').contains(it) }
+                if (missing || target.exists()) {
+                    throw new GradleException("Stale import alias or second NeoForge copy: ${target}; aliases: ${missing}")
+                }
+            }
+        }
+    }
+}
+sourceSets.main.java.srcDir(nativeReuseSources)
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client()
+            if (project.hasProperty('nativeQuickJoin')) {
+                programArgument '--quickPlayMultiplayer'
+                programArgument project.property('nativeQuickJoin').toString()
+            }
+        }
+        server {
+            server()
+            gameDirectory = project.file(project.findProperty('nativeServerDirectory') ?: 'run/native-gameplay-server')
+            programArgument '--nogui'
+            if (project.hasProperty('nativeGameplayVerification')) systemProperty 'contractblade.nativeGameplayVerify', 'true'
+            if (project.hasProperty('nativeShrineVerification')) systemProperty 'contractblade.shrineVerify', 'true'
+            if (project.hasProperty('nativeEscrowCrash')) {
+                systemProperty 'contractblade.escrowCrash', project.property('nativeEscrowCrash').toString()
+            }
+        }
+        gameTestServer { type = 'gameTestServer' }
+    }
+    mods { maid_weapon { sourceSet sourceSets.main } }
+    // ModDevGradle does not put transformed Minecraft on plain Gradle test classpath.
+    unitTest {
+        enable()
+        testedMod = mods.maid_weapon
+    }
+}
+dependencies {
+    implementation 'maven.modrinth:touhou-little-maid:1.5.3-neoforge+mc1.21.1'
+    // API pin for optional SlashBlade; ordinary builds/servers still run without the mod.
+    compileOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
+    // TaCZ is compile-only. Its runtime adapter is enabled solely for the audited native version.
+    compileOnly(project.hasProperty('nativeTaczApiJar') ? files(project.property('nativeTaczApiJar'))
+            : 'maven.modrinth:timeless-and-classics-zero:tJiZL0He')
+    if (project.hasProperty('nativeSlashBlade')) runtimeOnly 'maven.modrinth:slashblade-resharped:IEvIPjvJ'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+tasks.named('jar', Jar).configure {
+    from(repoFile('LICENSE')) { rename { 'LICENSE_maid_weapon' } }
+    manifest {
+        attributes('Implementation-Title': 'Contract Blade native development, incomplete migration')
+    }
+}
+
+// Reuse current runtime art from its maintained source. Historical packs/music stay excluded.
+def nativeGeneratedResources = layout.buildDirectory.dir('generated/nativeResources')
+tasks.register('generateNativeResources') {
+    inputs.dir(repoFile('src/main/resources/assets/maid_weapon/lang'))
+    inputs.dir(repoFile('src/main/resources/data/maid_weapon/recipes'))
+    inputs.dir(repoFile('src/port/lang'))
+    inputs.files(repoFile('src/main/resources/assets/maid_weapon/sounds.json'), repoFile('src/port/sounds.json'))
+    outputs.dir(nativeGeneratedResources)
+    doLast {
+        def destination = nativeGeneratedResources.get().asFile
+        delete(destination)
+        ['en_us','zh_cn'].each { language ->
+            def text = new groovy.json.JsonSlurper().parse(repoFile("src/main/resources/assets/maid_weapon/lang/${language}.json"))
+            def overlay = repoFile("src/port/lang/${language}.json")
+            if (overlay.exists()) text.putAll(new groovy.json.JsonSlurper().parse(overlay))
+            def output = new File(destination,"assets/maid_weapon/lang/${language}.json")
+            output.parentFile.mkdirs()
+            output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(new TreeMap(text))) + '\n'
+        }
+        def sounds = new groovy.json.JsonSlurper().parse(repoFile('src/main/resources/assets/maid_weapon/sounds.json'))
+        sounds.putAll(new groovy.json.JsonSlurper().parse(repoFile('src/port/sounds.json')))
+        def soundOutput = new File(destination, 'assets/maid_weapon/sounds.json')
+        soundOutput.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(new TreeMap(sounds))) + '\n'
+        ['maid_sword','maid_injector','contract_interior_key','maid_heavy','maid_fast','dog_blade','cat_blade','altar/spirit_crystal','altar/awakening_vein','altar/flowing_vein','altar/endless_vein','altar/resonance_sword_tassel','altar/guardian_ribbon','altar/heartbound_knot','altar/endless_contract','altar/oath_ring','altar/guard_knot','altar/contract_emblem','altar/manka_talisman'].each { name ->
+            def recipe = new groovy.json.JsonSlurper().parse(repoFile("src/main/resources/data/maid_weapon/recipes/${name}.json"))
+            if (recipe.type == 'touhou_little_maid:altar_crafting') {
+                recipe = [type:'touhou_little_maid:altar_recipe_serializers',category:'misc',entity:'minecraft:item',group:'altar_recipe',ingredients:recipe.ingredients,power:recipe.power,lang:'jei.touhou_little_maid.altar_craft.item_craft.result',result:[id:recipe.output.nbt.Item.id,count:recipe.output.nbt.Item.Count]]
+            } else { recipe.result.id=recipe.result.remove('item') }
+            def output = new File(destination,"data/maid_weapon/recipe/${name}.json")
+            output.parentFile.mkdirs()
+            output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(recipe)) + '\n'
+        }
+    }
+}
+tasks.named('processResources', ProcessResources).configure {
+    dependsOn('generateNativeResources')
+    from(nativeGeneratedResources)
+    from(repoFile('src/main/resources/data/minecraft/tags/blocks')) {
+        include 'mineable/pickaxe.json', 'needs_iron_tool.json'
+        into 'data/minecraft/tags/block'
+    }
+    // 1.21 uses singular structure template folder; retain the authored source bytes.
+    from(repoFile('src/main/resources/data/maid_weapon/structures')) {
+        include 'shinkitsu_shrine.nbt'
+        into 'data/maid_weapon/structure'
+    }
+    from(repoFile('src/main/resources')) {
+        include 'data/maid_weapon/worldgen/structure/shinkitsu_shrine.json', 'data/maid_weapon/worldgen/structure_set/shinkitsu_shrine.json', 'data/maid_weapon/tags/worldgen/biome/has_shinkitsu_shrine.json'
+    }
+    from(repoFile('src/main/resources')) {
+        include 'assets/maid_weapon/**', 'licenses/**', 'modelpacks/contract-fox-1.0.1.zip'
+        exclude 'assets/maid_weapon/lang/**', 'assets/maid_weapon/sounds.json', 'assets/maid_weapon/sounds/black_fox/epicbattle_j_*.ogg', 'licenses/black_fox_music/**'
+        // Akatsuki gameplay is deliberately deferred on 1.21.1; keep shared growth and license records.
+        exclude 'assets/maid_weapon/textures/gui/spirit/akatsuki.png'
+    }
+}
+
+// Prevent deferred standalone Akatsuki content from accidentally entering the native jar.
+tasks.register('verifyDeferredNativeContent') {
+    dependsOn(tasks.named('jar'))
+    doLast {
+        def archive = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            // All retained data files must survive the 1.21 singular directory changes.
+            def root = repoFile('src/main/resources/data')
+            fileTree(root) {
+                exclude 'maid_weapon/damage_type/akatsuki_*.json'
+                exclude 'forge/tags/damage_type/**', 'minecraft/tags/damage_type/**'
+            }.files.each { source ->
+                def path = root.toPath().relativize(source.toPath()).toString().replace(File.separator, '/')
+                    .replace('/recipes/', '/recipe/').replace('/structures/', '/structure/')
+                    .replace('/loot_tables/', '/loot_table/').replace('/advancements/', '/advancement/')
+                    .replace('/tags/blocks/', '/tags/block/')
+                if (!zip.getEntry("data/" + path)) throw new GradleException("Missing native data: " + path)
+            }
+            ['en_us', 'zh_cn'].each { lang ->
+                def path = "assets/maid_weapon/lang/" + lang + ".json"
+                def parser = new groovy.json.JsonSlurper()
+                def oldKeys = parser.parse(repoFile("src/main/resources/" + path)).keySet()
+                def keys = zip.getInputStream(zip.getEntry(path)).withCloseable { parser.parse(it).keySet() }
+                if (!keys.containsAll(oldKeys)) throw new GradleException("Missing translations: " + (oldKeys - keys))
+            }
+            if (zip.entries().find { it.name.startsWith('com/tacz/') || it.name.endsWith('.jar') }) {
+                throw new GradleException("Third-party code must not be bundled in the native development JAR")
+            }
+            ['assets/maid_weapon/textures/gui/spirit/akatsuki.png', 'modelpacks/contract-akatsuki-1.0.0.zip'].each { path ->
+                if (zip.getEntry(path) != null) throw new GradleException("Deferred native content in JAR: ${path}")
+            }
+        }
+    }
+}
+tasks.named('check').configure { dependsOn(tasks.named('verifyDeferredNativeContent')) }

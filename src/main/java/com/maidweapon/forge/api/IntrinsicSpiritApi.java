@@ -39,7 +39,7 @@ public final class IntrinsicSpiritApi {
             ItemStack weapon,
             String spiritId,
             String displayName) {
-        if (!valid(owner, weapon, spiritId)) return false;
+        if (!valid(owner, weapon, spiritId) || owner instanceof net.minecraft.server.level.ServerPlayer p && com.maidweapon.forge.system.interior.SharedInteriorService.protectsCarrier(p, weapon)) return false;
         if (weapon.hasTag() && weapon.getTag().getCompound(DETACHED).getBoolean(spiritId)) return false;
         migrateProjectedAuthority(weapon);
         if (hasIntrinsicSpirit(weapon, spiritId)) {
@@ -93,7 +93,7 @@ public final class IntrinsicSpiritApi {
             ItemStack weapon,
             String spiritId,
             boolean active) {
-        if (!valid(owner, weapon, spiritId)) return false;
+        if (!valid(owner, weapon, spiritId) || owner instanceof net.minecraft.server.level.ServerPlayer p && com.maidweapon.forge.system.interior.SharedInteriorService.protectsCarrier(p, weapon)) return false;
         com.maidweapon.forge.system.mastery.ContractMasteryService.observe(owner, weapon);
         migrateProjectedAuthority(weapon);
         if (!hasIntrinsicSpirit(weapon, spiritId)) {

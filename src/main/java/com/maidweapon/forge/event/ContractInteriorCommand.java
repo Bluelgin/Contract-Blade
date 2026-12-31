@@ -16,6 +16,7 @@ public final class ContractInteriorCommand {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
         var choose = Commands.literal("choose");
+        var chooseShared = Commands.literal("choose_shared");
         for (String theme : new String[]{
                 "plains_garden",
                 "sakura_garden",
@@ -23,6 +24,9 @@ public final class ContractInteriorCommand {
                 "lake_islet",
                 "hill_garden"
         }) {
+            chooseShared.then(Commands.literal(theme)
+                    .executes(ctx -> ContractInteriorSelectionService.chooseSharedAndEnter(
+                            ctx.getSource().getPlayerOrException(), theme) ? 1 : 0));
             choose.then(Commands.literal(theme)
                     .executes(ctx -> ContractInteriorSelectionService.chooseAndEnter(
                             ctx.getSource().getPlayerOrException(),
@@ -30,7 +34,7 @@ public final class ContractInteriorCommand {
                     ) ? 1 : 0));
         }
 
-        var root = Commands.literal("contractinterior").then(choose);
+        var root = Commands.literal("contractinterior").then(choose).then(chooseShared);
         com.maidweapon.forge.system.interior.home.ContractHomeCommands.addTo(root);
         dispatcher.register(root);
     }

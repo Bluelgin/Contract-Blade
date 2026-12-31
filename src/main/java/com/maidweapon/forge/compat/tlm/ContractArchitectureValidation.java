@@ -113,6 +113,7 @@ public final class ContractArchitectureValidation {
 
         // Confirmed destruction with a throwing completion observer cannot replay the result.
         String binding = ContractCarrierData.getBindingId(carrier);
+        check(ContractLifecycleService.manifest(player, carrier, false), "live release fixture manifests before destruction");
         ContractCarrierLossService.scheduleDestroyed(player, id.toString(), binding, carrier.copy());
         player.getInventory().clearContent();
         ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(level.getGameTime() + 41);
@@ -184,8 +185,8 @@ public final class ContractArchitectureValidation {
         ContractCarrierLossService.process(owner, Map.of(), (player, result) -> {});
         check(journal.presence(maid) == ContractRecoveryJournal.Presence.UNKNOWN,
                 "unknown legacy loss cannot invent world existence");
-        check(FoxSpiritLedger.get(owner.getServer()).owns(fox, "FREE_MAID"),
-                "unknown loss detaches narrative ownership independently of existence");
+        check(FoxSpiritLedger.get(owner.getServer()).owns(fox, "WEAPON"),
+                "unknown loss retains narrative authority without inventing a free maid");
     }
 
     public static final class ThrowingCapture {

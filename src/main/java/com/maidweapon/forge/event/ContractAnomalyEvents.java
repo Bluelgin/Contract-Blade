@@ -47,9 +47,19 @@ public final class ContractAnomalyEvents {
         var journal = ContractRecoveryJournal.get(entity.getServer());
         String binding = entity.getPersistentData().getString(com.maidweapon.forge.compat.tlm.ContractMaidKeys.ENTITY_BINDING_ID);
         var destination = journal.transfer(entity.getStringUUID());
-        if (destination.getString("Kind").equals("FREE_MAID") && binding.equals(destination.getString("Binding"))) {
+        if (destination.getString("Kind").equals("FREE_MAID") && binding.equals(destination.getString("Binding"))
+                && entity instanceof TamableAnimal tamed && destination.hasUUID("Owner")
+                && destination.getUUID("Owner").equals(tamed.getOwnerUUID())) {
             entity.getPersistentData().remove(com.maidweapon.forge.compat.tlm.ContractMaidKeys.ENTITY_BINDING_ID);
             if (destination.contains("Fox")) entity.getPersistentData().put(com.maidweapon.forge.system.fox.FoxSpiritState.ROOT, destination.getCompound("Fox").copy());
+            if (destination.contains("LossProgress")) entity.getPersistentData().put(ContractMaidKeys.EMERGENCY_FILM_PROGRESS, destination.getCompound("LossProgress").copy());
+            if (destination.contains("LossEmbedded")) entity.getPersistentData().put(ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL, destination.getCompound("LossEmbedded").copy());
+            com.maidweapon.forge.system.deployment.ContractCompanionState.clear(entity);
+            if (destination.contains("LossProgress") || destination.contains("LossEmbedded")) {
+                destination.remove("LossProgress");
+                destination.remove("LossEmbedded");
+                journal.transfer(entity.getStringUUID(), destination);
+            }
         }
         if (event.loadedFromDisk()) journal.markMaidPresent(entity.getStringUUID());
         // Fresh spawns are recorded after successful addEntity, not during a cancellable join event.

@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "touhou_little_maid:smart_slab_empty"
+    },
+    "title": {
+      "translate": "advancements.maid_weapon.capture_maid.title"
+    },
+    "description": {
+      "translate": "advancements.maid_weapon.capture_maid.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "parent": "maid_weapon:root",
+  "criteria": {
+    "capture_maid": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

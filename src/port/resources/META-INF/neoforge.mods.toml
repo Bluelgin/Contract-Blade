@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT (code); bundled assets retain their own licenses"
+[[mixins]]
+config = "maid_weapon.native.mixins.json"
+[[mixins]]
+config = "maid_weapon.native.tacz.mixins.json"
+[[mods]]
+modId = "maid_weapon"
+version = "0.0.0-port-dev"
+displayName = "Contract Blade 1.21.1 Native Development (NOT FOR PLAY)"
+authors = "_Cazs_"
+description = '''Incomplete native gameplay port with isolated development fixtures. NOT a complete gameplay port. NEVER install in an existing Contract Blade world.'''
+[[dependencies.maid_weapon]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.228,)"
+ordering = "NONE"
+side = "BOTH"
+[[dependencies.maid_weapon]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
+[[dependencies.maid_weapon]]
+modId = "touhou_little_maid"
+type = "required"
+versionRange = "[1.5.3,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.maid_weapon]]
+modId = "slashblade"
+type = "optional"
+versionRange = "[2.2.1-1.21.1,2.3)"
+ordering = "AFTER"
+side = "BOTH"

@@ -14,6 +14,9 @@
 
 ## 开发与维护 / Development and maintenance
 
+- [双平台构建与维护](development/DUAL_TARGET_BUILD.md)
+- [NeoForge 移植状态与证据](porting/README.md)
+
 - [开发文档索引](development/README.md)：架构、当前机制与构建入口
 - [验证记录索引](validation/README.md)：发布清单、测试环境及未覆盖边界
 - [历史归档索引](archive/README.md)：旧方案、逐次改动与已撤回功能

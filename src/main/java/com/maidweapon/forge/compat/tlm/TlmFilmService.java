@@ -164,6 +164,8 @@ public final class TlmFilmService {
             if (!progress.isEmpty()) {
                 forgeData.put(ContractMaidKeys.EMERGENCY_FILM_PROGRESS, progress.copy());
             }
+            var intrinsic = com.maidweapon.forge.system.deployment.ContractCarrierLossService.embeddedMetadata(contract);
+            if (!intrinsic.isEmpty()) forgeData.put(ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL, intrinsic);
             maidData.put("ForgeData", forgeData);
 
             ItemStack film = new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation(

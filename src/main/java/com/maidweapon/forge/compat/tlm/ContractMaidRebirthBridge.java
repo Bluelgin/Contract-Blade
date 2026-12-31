@@ -19,7 +19,7 @@ public final class ContractMaidRebirthBridge {
     private static final Set<Entity> REJECTED = Collections.newSetFromMap(new IdentityHashMap<>());
     // Identity, not Entity.hashCode(): the native spawn can assign a new entity ID.
     // Cleared on both successful and rejected addEntity, never publish before success.
-    private record PendingSoulRelease(UUID owner, UUID maid, String binding) { }
+    private record PendingSoulRelease(UUID owner, UUID maid, String binding, UUID lossClaim, CompoundTag fox) { }
     private static final Map<Entity, PendingSoulRelease> PENDING_SOUL_RELEASE = new IdentityHashMap<>();
     public static boolean rejected(Entity entity) { return REJECTED.remove(entity); }
     public static void clearSession() { REJECTED.clear(); PENDING_SOUL_RELEASE.clear(); }
@@ -33,11 +33,18 @@ public final class ContractMaidRebirthBridge {
                 || !pending.owner().equals(tamed.getOwnerUUID())) return;
         var journal = ContractRecoveryJournal.get(entity.getServer());
         var current = journal.transfer(pending.maid().toString());
-        if (!journal.knownSchema() || !"SEAL".equals(current.getString("Kind"))
+        if (!journal.knownSchema()
+                || !(pending.lossClaim() == null ? "SEAL".equals(current.getString("Kind"))
+                    : "LOSS_FILM".equals(current.getString("Kind")) && current.hasUUID("LossClaim")
+                      && pending.lossClaim().equals(current.getUUID("LossClaim")))
                 || !current.hasUUID("Owner") || !pending.owner().equals(current.getUUID("Owner"))
                 || !pending.binding().equals(current.getString("Binding"))) return;
+        if (FoxSpiritState.valid(pending.fox())) {
+            entity.getPersistentData().put(FoxSpiritState.ROOT, pending.fox().copy());
+            FoxSpiritLedger.get(entity.getServer()).record(pending.fox(), "FREE_MAID");
+        }
         journal.destination(pending.maid().toString(), pending.owner(), pending.binding(),
-                "FREE_MAID", ContractRecoveryJournal.Presence.PRESENT, null);
+                "FREE_MAID", ContractRecoveryJournal.Presence.PRESENT, pending.fox());
     }
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, MaidDeathEvent.class, ContractMaidRebirthBridge::death);
@@ -64,6 +71,14 @@ public final class ContractMaidRebirthBridge {
         String id = data.getUUID("UUID").toString();
         var journal = ContractRecoveryJournal.get(maid.getServer());
         boolean collision = journal.isMaidPresent(id);
+        var destination = journal.transfer(id);
+        // Recovery film now owns a concrete claim. Native historical photos and plain
+        // copies cannot silently take that exclusive authority before its release.
+        if ("LOSS_FILM".equals(destination.getString("Kind"))
+                && (!event.getItem().hasTag()
+                    || !event.getItem().getTag().getCompound(SoulTalismanService.EMERGENCY).hasUUID("LossClaim"))) {
+            REJECTED.add(maid); return;
+        }
         for (var level : maid.getServer().getAllLevels()) if (level.getEntity(data.getUUID("UUID")) != null) collision = true;
         if (collision) { REJECTED.add(maid); return; }
         Player owner = data.hasUUID("Owner") ? maid.getServer().getPlayerList().getPlayer(data.getUUID("Owner")) : null;
@@ -75,7 +90,7 @@ public final class ContractMaidRebirthBridge {
             }
             PENDING_SOUL_RELEASE.put(maid, new PendingSoulRelease(owner.getUUID(),
                     data.getUUID("UUID"), event.getItem().getTag()
-                            .getCompound(SoulTalismanService.RECEIPT).getString("Binding")));
+                            .getCompound(SoulTalismanService.RECEIPT).getString("Binding"), null, new CompoundTag()));
             // TLM's native slab restores the maid entity, not Contract Blade's separate
             // weapon progress. Carry that progress on the live maid for a later new contract.
             var progress = event.getItem().getTag().getCompound(ContractMaidKeys.FILM_PROGRESS);
@@ -86,22 +101,41 @@ public final class ContractMaidRebirthBridge {
             }
         }
         boolean emergency = event.getItem().hasTag() && event.getItem().getTag().contains(SoulTalismanService.EMERGENCY);
+        boolean confirmedLoss = false;
         if (emergency) {
             var metadata = event.getItem().getTag().getCompound(SoulTalismanService.EMERGENCY);
             if (!data.hasUUID("Owner") || !metadata.hasUUID("Owner")
                     || !data.getUUID("Owner").equals(metadata.getUUID("Owner"))
                     || !id.equals(metadata.getString("Maid"))) { REJECTED.add(maid); return; }
+            confirmedLoss = metadata.contains("LossClaim");
+            if (confirmedLoss) {
+                var current = journal.transfer(id);
+                if (!metadata.hasUUID("LossClaim") || owner == null || !journal.knownSchema()
+                        || journal.presence(id) != ContractRecoveryJournal.Presence.ABSENT
+                        || !"LOSS_FILM".equals(current.getString("Kind"))
+                        || !current.hasUUID("LossClaim") || !metadata.getUUID("LossClaim").equals(current.getUUID("LossClaim"))
+                        || !current.hasUUID("Owner") || !owner.getUUID().equals(current.getUUID("Owner"))
+                        || !metadata.getString("Binding").equals(current.getString("Binding"))
+                        || ContractCarrierLossJournal.deliveryPending(maid.getServer(), owner.getUUID(),
+                                metadata.getString("Binding"), metadata.getUUID("LossClaim"))) {
+                    REJECTED.add(maid); return;
+                }
+            }
             // Old emergency films carry the entire snapshot; allow copies but never a second real UUID.
             if (!TlmEntityAdapter.restoreEmergencyExtras(maid, data)) { REJECTED.add(maid); return; }
             if (metadata.contains("Fox")) {
                 var fox = metadata.getCompound("Fox");
                 var ledger = FoxSpiritLedger.get(maid.getServer());
                 if (!FoxSpiritState.valid(fox) || !data.getUUID("Owner").equals(fox.getUUID("OwnerUUID"))
-                        || !ledger.owns(fox, "EMERGENCY") && !ledger.owns(fox, "FREE_MAID")
+                        || !ledger.owns(fox, "EMERGENCY") && (confirmedLoss || !ledger.owns(fox, "FREE_MAID"))
                         || !ledger.maid(fox).isEmpty() && !id.equals(ledger.maid(fox))) { REJECTED.add(maid); return; }
                 data.getCompound("ForgeData").put(FoxSpiritState.ROOT, fox.copy());
-                maid.getPersistentData().put(FoxSpiritState.ROOT, fox.copy()); ledger.record(fox, "FREE_MAID");
+                maid.getPersistentData().put(FoxSpiritState.ROOT, fox.copy());
+                if (!confirmedLoss) ledger.record(fox, "FREE_MAID");
             }
+            if (confirmedLoss) PENDING_SOUL_RELEASE.put(maid, new PendingSoulRelease(
+                    owner.getUUID(), data.getUUID("UUID"), metadata.getString("Binding"),
+                    metadata.getUUID("LossClaim"), metadata.getCompound("Fox").copy()));
         }
         maid.setUUID(data.getUUID("UUID")); // ItemFilm does not call Entity.load; ItemPhoto subsequently does.
         data.getCompound("ForgeData").remove("MaidWeaponRecoveryRejected");
@@ -109,7 +143,7 @@ public final class ContractMaidRebirthBridge {
         data.getCompound("ForgeData").remove(ContractMaidKeys.NATIVE_STORAGE_TRANSFER);
         // A deliberately released ordinary soul is free, even if the inventory still
         // contains an older, empty copy of its previous contract weapon.
-        if (owner != null && !ordinarySoulRelease) restoreIdentity(owner, maid, data);
+        if (owner != null && !ordinarySoulRelease && !confirmedLoss) restoreIdentity(owner, maid, data);
         // A native photo is a historical snapshot. The player explicitly requested its restoration.
         if (owner != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(event.getItem().getItem()).getPath().equals("photo"))
             owner.displayClientMessage(net.minecraft.network.chat.Component.translatable("maid_weapon.recovery.historical_snapshot"), false);

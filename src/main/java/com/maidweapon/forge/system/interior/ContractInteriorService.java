@@ -51,7 +51,8 @@ public final class ContractInteriorService {
         ItemStack candidate = keyHand == InteractionHand.MAIN_HAND
                 ? player.getOffhandItem()
                 : player.getMainHandItem();
-        return MaidInfusion.isInfused(candidate) ? candidate : ItemStack.EMPTY;
+        return MaidInfusion.isInfused(candidate) && ContractCarrierData.isOwner(candidate, player)
+                && !ContractCarrierData.isContractSuperseded(candidate) ? candidate : ItemStack.EMPTY;
     }
 
     /**
@@ -64,17 +65,51 @@ public final class ContractInteriorService {
         ItemStack main = player.getMainHandItem();
         ItemStack off = player.getOffhandItem();
 
-        if (main.getItem() instanceof ContractInteriorKeyItem && MaidInfusion.isInfused(off)) {
-            return off;
+        if (main.getItem() instanceof ContractInteriorKeyItem) {
+            return contractForKey(player, InteractionHand.MAIN_HAND);
         }
-        if (off.getItem() instanceof ContractInteriorKeyItem && MaidInfusion.isInfused(main)) {
-            return main;
+        if (off.getItem() instanceof ContractInteriorKeyItem) {
+            return contractForKey(player, InteractionHand.OFF_HAND);
         }
         return ItemStack.EMPTY;
     }
 
+    public static boolean hasKey(ServerPlayer player) {
+        return player.getMainHandItem().getItem() instanceof ContractInteriorKeyItem
+                || player.getOffhandItem().getItem() instanceof ContractInteriorKeyItem;
+    }
+
+    public static boolean enterShared(ServerPlayer player) {
+        return hasKey(player) && contractForSelection(player).isEmpty() && SharedInteriorService.enter(player, null);
+    }
+
+    static String activeReturnBinding(ServerPlayer player) { return returnState(player).getString(TAG_ACTIVE_BINDING); }
+
+    static boolean beginSharedVisit(ServerPlayer player, ContractInteriorSavedData.Plot plot) {
+        saveReturn(player, SharedInteriorService.plotId(player));
+        BlockPos center = origin(plot);
+        player.teleportTo(player.getServer().getLevel(INTERIOR_LEVEL), center.getX() + .5,
+                center.getY() + 1.1, center.getZ() + .5, player.getYRot(), player.getXRot());
+        player.fallDistance = 0.0F;
+        if (isInside(player) && insidePlot(player.blockPosition(), plot)) return true;
+        if (!isInside(player)) clearReturn(player);
+        return false;
+    }
+
+    static boolean finishSharedVisit(ServerPlayer player) {
+        SharedInteriorService.releaseTickets(player);
+        restoreReturn(player);
+        if (isInside(player)) return false;
+        clearReturn(player);
+        return true;
+    }
+
     public static boolean enter(ServerPlayer player, ItemStack contract) {
         if (isInside(player)) return false;
+        if (SharedInteriorService.protectsCarrier(player, contract)) {
+            message(player, "maid_weapon.message.interior.shared_recovery_pending");
+            return false;
+        }
         if (contract.isEmpty() || !MaidInfusion.isInfused(contract)) {
             message(player, "maid_weapon.message.interior.need_contract");
             return false;
@@ -89,6 +124,10 @@ public final class ContractInteriorService {
         }
 
         String bindingId = ContractCarrierData.ensureBindingId(contract);
+        if (bindingId.startsWith("shared:")) {
+            message(player, "maid_weapon.message.interior.unavailable");
+            return false;
+        }
         String maidId = ContractCarrierData.getBoundMaidUUID(contract);
         Entity existingMaid = maidId == null ? null
                 : ContractWeaponLocator.findManifestedMaid(player, maidId);
@@ -160,6 +199,19 @@ public final class ContractInteriorService {
 
     public static boolean exit(ServerPlayer player) {
         if (!isInside(player)) return false;
+        if (SharedInteriorService.session(player)) {
+            SharedInteriorService.prepareRecallReadiness(player);
+            if (!SharedInteriorService.recallAll(player)) {
+                message(player, "maid_weapon.message.interior.shared_recovery_pending");
+                return false;
+            }
+            if (!finishSharedVisit(player)) {
+                message(player, "maid_weapon.message.interior.shared_recovery_pending");
+                return false;
+            }
+            message(player, "maid_weapon.message.interior.left");
+            return true;
+        }
         CompoundTag state = returnState(player);
 
         if (state.getBoolean(TAG_GALLERY)) {
@@ -228,6 +280,11 @@ public final class ContractInteriorService {
 
     public static void prepareForLogout(ServerPlayer player) {
         if (!isInside(player) || isGallerySession(player)) return;
+        if (SharedInteriorService.session(player)) {
+            SharedInteriorService.recallAll(player);
+            finishSharedVisit(player);
+            return;
+        }
         ItemStack contract = findContractByBinding(
                 player,
                 returnState(player).getString(TAG_ACTIVE_BINDING)
@@ -239,6 +296,12 @@ public final class ContractInteriorService {
 
     public static void prepareForDeath(ServerPlayer player) {
         if (!isInside(player)) return;
+        if (SharedInteriorService.session(player)) {
+            SharedInteriorService.recallAll(player);
+            SharedInteriorService.releaseTickets(player);
+            clearReturn(player);
+            return;
+        }
         ItemStack contract = findContractByBinding(
                 player,
                 returnState(player).getString(TAG_ACTIVE_BINDING)
@@ -250,7 +313,7 @@ public final class ContractInteriorService {
     }
 
     public static void recoverFromVoid(ServerPlayer player) {
-        if (!isInside(player)) return;
+        if (!player.isAlive() || !isInside(player)) return;
 
         CompoundTag state = returnState(player);
         if (state.getBoolean(TAG_GALLERY)) {
@@ -276,6 +339,20 @@ public final class ContractInteriorService {
         }
         MinecraftServer server = player.getServer();
         if (server == null) return;
+
+        if (SharedInteriorService.session(player)) {
+            var shared = SharedInteriorService.plot(player);
+            if (shared == null || shared.generatedStage() == 0) {
+                restoreReturn(player); clearReturn(player); return;
+            }
+            if (player.getY() < 30 || !insidePlot(player.blockPosition(), shared)) {
+                var pos = origin(shared);
+                player.teleportTo((ServerLevel) player.level(), pos.getX() + .5, pos.getY() + 1.1,
+                        pos.getZ() + .5, player.getYRot(), player.getXRot());
+                player.fallDistance = 0;
+            }
+            return;
+        }
 
         ItemStack contract = findContractByBinding(player, bindingId);
         if (!contract.isEmpty() && (!MaidInfusion.isInfused(contract)
@@ -346,6 +423,7 @@ public final class ContractInteriorService {
 
     public static boolean isActiveContract(ServerPlayer player, ItemStack stack) {
         if (!isInside(player) || stack.isEmpty()) return false;
+        if (SharedInteriorService.session(player)) return SharedInteriorService.protectsCarrier(player, stack);
         String active = returnState(player).getString(TAG_ACTIVE_BINDING);
         String binding = ContractCarrierData.getBindingId(stack);
         return binding != null && !binding.isEmpty() && binding.equals(active);
@@ -357,7 +435,7 @@ public final class ContractInteriorService {
      * deployment and commits film delivery before removing the live maid.
      */
     public static boolean recoverDestroyedActiveContract(ServerPlayer player, ItemStack destroyed) {
-        if (player == null || destroyed.isEmpty() || isGallerySession(player)
+        if (player == null || destroyed.isEmpty() || isGallerySession(player) || SharedInteriorService.session(player)
                 || !isActiveContract(player, destroyed)
                 || !MaidInfusion.isInfused(destroyed)
                 || !ContractCarrierData.isOwner(destroyed, player)) return false;
@@ -412,7 +490,7 @@ public final class ContractInteriorService {
     }
 
     public static boolean rescueActiveContractFromContainer(ServerPlayer player, boolean closingMenu) {
-        if (!isInside(player) || isGallerySession(player)) return false;
+        if (!isInside(player) || isGallerySession(player) || SharedInteriorService.session(player)) return false;
         String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
         if (binding.isEmpty() || !findPlayerContractByBinding(player, binding).isEmpty()) return false;
 
@@ -486,7 +564,7 @@ public final class ContractInteriorService {
         return false;
     }
 
-    private static BlockPos origin(ContractInteriorSavedData.Plot plot) {
+    static BlockPos origin(ContractInteriorSavedData.Plot plot) {
         return new BlockPos(
                 ContractInteriorSavedData.originX(plot),
                 ContractInteriorTerrainBuilder.ORIGIN_Y,
@@ -496,7 +574,7 @@ public final class ContractInteriorService {
 
     /** Owner/binding validation shared by lifecycle resume and Home Clock commands. */
     public static String activeOwnedBinding(ServerPlayer player) {
-        if (!isInside(player) || isGallerySession(player)) return "";
+        if (!isInside(player) || isGallerySession(player) || SharedInteriorService.session(player)) return "";
         String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
         ItemStack contract = findContractByBinding(player, binding);
         if (contract.isEmpty() || !MaidInfusion.isInfused(contract)
@@ -508,7 +586,7 @@ public final class ContractInteriorService {
         return binding;
     }
 
-    private static boolean insidePlot(BlockPos position, ContractInteriorSavedData.Plot plot) {
+    static boolean insidePlot(BlockPos position, ContractInteriorSavedData.Plot plot) {
         int radius = ContractInteriorTerrainBuilder.radiusForStage(plot.generatedStage());
         double x = Math.abs(position.getX() - ContractInteriorSavedData.originX(plot)) / (double) radius;
         double z = Math.abs(position.getZ() - ContractInteriorSavedData.originZ(plot)) / (double) radius;
@@ -516,6 +594,7 @@ public final class ContractInteriorService {
     }
 
     public static void resumeHome(ServerPlayer player) {
+        if (SharedInteriorService.session(player)) return;
         if (ContractHomeRuntime.attached(player)) return;
         String binding = activeOwnedBinding(player);
         if (binding.isEmpty() || player.getServer() == null) return;
@@ -549,6 +628,12 @@ public final class ContractInteriorService {
 
     /** Commands/portals must not strand a live maid when bypassing the Heart Key exit. */
     public static void leaveUnexpectedly(ServerPlayer player) {
+        if (SharedInteriorService.session(player)) {
+            SharedInteriorService.recallAll(player);
+            SharedInteriorService.releaseTickets(player);
+            clearReturn(player);
+            return;
+        }
         String binding = returnState(player).getString(TAG_ACTIVE_BINDING);
         if (binding.isEmpty()) return;
         ItemStack contract = findContractByBinding(player, binding);

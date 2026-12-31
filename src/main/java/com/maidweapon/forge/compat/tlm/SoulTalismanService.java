@@ -60,15 +60,20 @@ public final class SoulTalismanService {
                     > com.maidweapon.common.MaidWeaponConfig.CONTRACT_NBT_MAX_DEPTH.get()) return false;
         var entity = item.getTag().getCompound("MaidInfo");
         return entity.hasUUID("Owner") && entity.hasUUID("UUID") && owner.getUUID().equals(entity.getUUID("Owner"))
+                && !"LOSS_FILM".equals(ContractRecoveryJournal.get(owner.getServer())
+                        .transfer(entity.getUUID("UUID").toString()).getString("Kind"))
                 && ContractWeaponLocator.mayManifest(owner, entity.getUUID("UUID").toString());
     }
     public static boolean authorizes(Player owner, ItemStack carrier) {
         if (owner == null || !ContractCarrierData.isOwner(carrier, owner)
                 || ContractCarrierData.isContractSuperseded(carrier)) return false;
         if (owner.getServer() == null) return true;
+        if (com.maidweapon.forge.system.deployment.ContractCarrierLossJournal.retired(
+                owner.getServer(), ContractCarrierData.getBindingId(carrier))) return false;
         String maid = ContractCarrierData.getBoundMaidUUID(carrier);
         if (maid == null) return true;
         var record = ContractRecoveryJournal.get(owner.getServer()).transfer(maid);
+        if ("LOSS_FILM".equals(record.getString("Kind"))) return false;
         // Current storage is revalidated by the lifecycle (full owner/UUID/load checks), not a historical receipt.
         if (ContractCarrierData.hasMaidEntityData(carrier)) return true;
         var live = ContractWeaponLocator.findManifestedMaid(owner, maid);

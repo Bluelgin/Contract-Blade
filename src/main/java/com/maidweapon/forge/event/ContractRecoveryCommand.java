@@ -24,8 +24,18 @@ public final class ContractRecoveryCommand {
         root.then(Commands.literal("confirm-absent").then(Commands.argument("player", EntityArgument.player())
                 .then(Commands.literal("after-world-audit").executes(ctx ->
                         confirmAbsent(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))));
-        event.getDispatcher().register(Commands.literal("maidweapon").then(root));
+        event.getDispatcher().register(Commands.literal("maidweapon").then(root)
+                .then(Commands.literal("claim-loss")
+                        .then(Commands.argument("claim", net.minecraft.commands.arguments.UuidArgument.uuid())
+                                .executes(ctx -> com.maidweapon.forge.system.deployment.ContractCarrierLossService.claim(
+                                        ctx.getSource().getPlayerOrException(),
+                                        net.minecraft.commands.arguments.UuidArgument.getUuid(ctx, "claim"))))));
     }
+    @SubscribeEvent public static void onLogin(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player)
+            com.maidweapon.forge.system.deployment.ContractCarrierLossService.remindAll(player);
+    }
+
     private static int execute(CommandSourceStack source, ServerPlayer player, String action) {
         var carrier = player.getMainHandItem();
         if (action.equals("status")) {

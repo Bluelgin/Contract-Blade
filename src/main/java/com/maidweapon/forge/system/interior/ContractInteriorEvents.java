@@ -75,9 +75,9 @@ public final class ContractInteriorEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        if (!event.isCanceled() && event.getEntity() instanceof ServerPlayer player) {
             ContractInteriorService.prepareForDeath(player);
         }
     }
@@ -112,6 +112,7 @@ public final class ContractInteriorEvents {
     public static void onStop(ServerStoppingEvent event) {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers())
             ContractInteriorService.prepareForLogout(player);
+        SharedInteriorService.clearTickets(event.getServer());
         ContractHomeRuntime.clear();
     }
 
@@ -127,8 +128,10 @@ public final class ContractInteriorEvents {
     @SubscribeEvent
     public static void onMaidTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
         if (!event.getEntity().level().isClientSide && event.getEntity().tickCount % 20 == 0
-                && event.getEntity() instanceof net.minecraft.world.entity.Mob maid)
+                && event.getEntity() instanceof net.minecraft.world.entity.Mob maid) {
+            SharedInteriorService.guard(maid);
             ContractHomeRuntime.guardResident(maid);
+        }
     }
     @SubscribeEvent
     public static void onManagedSeatDismount(EntityMountEvent event) {

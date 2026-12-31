@@ -47,9 +47,11 @@ public final class ContractWeaponLocator {
 
     private static void index(java.util.Map<String, ItemStack> result, ItemStack stack) {
         // Consumed stacks can retain NBT until their inventory slot is cleared.
-        if (stack.isEmpty()) return;
-        String binding = ContractCarrierData.getBindingId(stack);
-        if (binding != null && !binding.isEmpty()) result.putIfAbsent(binding, stack);
+        if (stack.isEmpty() || ContractTransferSafetyService.isProjectionPhantom(stack)) return;
+        for (var channel : com.maidweapon.forge.system.contract.ContractChannelStorage.channels(stack)) {
+            String binding = channel.getString("MaidBindingId");
+            if (!binding.isEmpty()) result.putIfAbsent(binding, stack);
+        }
     }
 
     public static ItemStack findBoundWeaponByBinding(Player player, String bindingId) {
@@ -142,6 +144,7 @@ public final class ContractWeaponLocator {
     private static boolean eligible(Player owner, ItemStack carrier) {
         return !carrier.isEmpty() && ContractCarrierData.isOwner(carrier, owner)
                 && !ContractCarrierData.isContractSuperseded(carrier)
+                && !ContractCarrierLossJournal.retired(owner.getServer(), ContractCarrierData.getBindingId(carrier))
                 && !ContractTransferSafetyService.isProjectionPhantom(carrier);
     }
     private ContractWeaponLocator() {}

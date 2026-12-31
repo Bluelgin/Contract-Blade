@@ -9,5 +9,7 @@ public final class ContractMaidKeys {
     public static final String FILM_PROGRESS = "MaidWeaponProgress";
     public static final String EMERGENCY_FILM_PROGRESS = "MaidWeaponEmergencyProgress";
 
+    public static final String EMERGENCY_EMBEDDED_CHANNEL = "MaidWeaponEmergencyEmbeddedChannel";
+
     private ContractMaidKeys() {}
 }

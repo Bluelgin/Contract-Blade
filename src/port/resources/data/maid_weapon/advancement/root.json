@@ -1,0 +1,34 @@
+{
+  "display": {
+    "icon": {
+      "id": "maid_weapon:maid_sword"
+    },
+    "title": {
+      "translate": "advancements.maid_weapon.root.title"
+    },
+    "description": {
+      "translate": "advancements.maid_weapon.root.description"
+    },
+    "background": "minecraft:textures/block/cherry_planks.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "maid_weapon:maid_sword",
+              "maid_weapon:maid_fast",
+              "maid_weapon:maid_heavy"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

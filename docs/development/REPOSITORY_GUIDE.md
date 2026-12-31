@@ -5,7 +5,10 @@
 | 位置 | 内容 | 是否作为发布附件 |
 | --- | --- | --- |
 | `src/main` | 正式代码、运行资源、必要署名许可 | 由构建规则选择进入 JAR |
-| `src/test` | 单元测试 | 否 |
+| `src/test` | Forge 单元测试 | 否 |
+| `src/port`、`src/portTest` | NeoForge 原生实现与测试 | 由 NeoForge 构建规则选择 |
+| `src/shared`、`src/sharedTest` | 共用实现与测试 | 按各目标构建规则 |
+| `platforms/neoforge-1.21.1` | NeoForge 独立构建入口 | 否 |
 | `tools` | 构建、转换、检查和隔离验证入口 | 否 |
 | `docs` | 玩家指南、维护说明和历史验证记录 | 按需链接，不整目录塞入 JAR |
 | `art` | 原始美术、可编辑文件、许可来源和历史试稿 | 不等于运行资源，不整体打包 |
@@ -36,7 +39,7 @@
 
 ## 分支维护
 
-- `master` 为 Core 主线；新增功能或维护使用短期 `codex/...` 分支。
+- `master` 为 Core 双平台的唯一长期开发主线。必要的短期审核分支须最终合入主线；保留历史引用，不再同步长期平台分支。详见 [双平台构建](DUAL_TARGET_BUILD.md)。
 - PR 合并后，仅在分支没有主线之外的提交、没有活动 PR、没有工作目录占用时清理。
 - `codex/part-core-archive` 为旧 Part 源码引用，保留。
 - `codex/core-only-repository`、本地 `codex/1.12.2-legacy` 仍有其他工作目录使用，保留。

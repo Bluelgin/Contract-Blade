@@ -15,11 +15,19 @@ public final class ContractInteriorSelectionService {
     public static void prompt(ServerPlayer player, ItemStack contract) {
         if (player == null || contract.isEmpty() || !MaidInfusion.isInfused(contract)) return;
 
+        promptThemes(player, "/contractinterior choose ", false);
+    }
+
+    static void promptShared(ServerPlayer player) {
+        promptThemes(player, "/contractinterior choose_shared ", true);
+    }
+
+    private static void promptThemes(ServerPlayer player, String command, boolean shared) {
         player.sendSystemMessage(Component.translatable(
                 "maid_weapon.message.interior.choose_theme_title"
         ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         player.sendSystemMessage(Component.translatable(
-                "maid_weapon.message.interior.choose_theme_hint"
+                shared ? "maid_weapon.message.interior.shared_theme_hint" : "maid_weapon.message.interior.choose_theme_hint"
         ).withStyle(ChatFormatting.GRAY));
 
         for (ContractInteriorTerrainTheme theme : ContractInteriorTerrainTheme.values()) {
@@ -30,7 +38,7 @@ public final class ContractInteriorSelectionService {
                             .withColor(ChatFormatting.AQUA)
                             .withClickEvent(new ClickEvent(
                                     ClickEvent.Action.RUN_COMMAND,
-                                    "/contractinterior choose " + theme.id()
+                                    command + theme.id()
                             ))
                             .withHoverEvent(new HoverEvent(
                                     HoverEvent.Action.SHOW_TEXT,
@@ -104,6 +112,13 @@ public final class ContractInteriorSelectionService {
         ).withStyle(ChatFormatting.GREEN));
 
         return ContractInteriorService.enter(player, contract);
+    }
+
+    public static boolean chooseSharedAndEnter(ServerPlayer player, String themeId) {
+        if (player == null || !ContractInteriorService.hasKey(player)
+                || !ContractInteriorService.contractForSelection(player).isEmpty()
+                || ContractInteriorTerrainTheme.byId(themeId).isEmpty()) return false;
+        return SharedInteriorService.enter(player, themeId);
     }
 
     private ContractInteriorSelectionService() {

@@ -36,19 +36,53 @@ assert "maid.discard()" not in bridge
 assert "createEmergencyResurrectionFilm" not in bridge
 
 resolver = loss[loss.index("private static RecoveryResult resolve("):]
-assert "ContractLifecycleService.manifest(player, transientCarrier, false)" in resolver
+assert "ContractLifecycleService.manifest" not in resolver, "stored destruction never spawns automatically"
+assert "WAIT_CLAIM" in resolver and "exactStoredDestination(player, candidate)" in resolver
+assert "RecoveryResult.INVALID_IDENTITY" in resolver
+assert "physicalStack(player, stack)" in bridge
+assert "getItem(i) == stack" in bridge
+assert "flushDestroyedEvidence(server, owner, binding)" in bridge
+dropped = (JAVA / "mixin/ContractDroppedCarrierMixin.java").read_text(encoding="utf-8")
+for witness in ("ItemStack;onDestroyed", "ItemStack;m_150924_", "ItemEntity;discard", "ItemEntity;m_146870_",
+                "DamageTypeTags.IS_FIRE", "DamageTypeTags.IS_EXPLOSION", "item.getItem() == real",
+                "Entity.RemovalReason.DISCARDED", "snapshot.save(new CompoundTag()).equals", "publishLoss"):
+    assert witness in dropped, f"missing native destruction witness: {witness}"
+assert "EntityLeaveLevelEvent" not in dropped and "PlayerDestroyItemEvent" not in dropped
+assert "ItemStack;onDestroyed(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/world/damagesource/DamageSource;)V" in dropped
+assert "stack.onDestroyed(item, source)" in dropped
 assert "ContractMaidKeys.EMERGENCY_FILM_PROGRESS" in resolver
 assert 'snapshot.getTag().getCompound("MaidData").copy()' in resolver
 assert "ContractMaidRuntimeService.cleanupBeforeRecall(player, snapshot, maid)" in resolver
 assert "remove(TouhouLittleMaidHelper.TAG_ENTITY_BINDING_ID)" in resolver
 assert "ContractCompanionState.clear(maid)" in resolver
 assert "maid.discard()" not in resolver
-assert "createEmergencyResurrectionFilm" in resolver, (
-    "recovery film must remain a last-resort fallback when stored manifestation fails"
-)
+assert "createEmergencyResurrectionFilm" not in resolver
+claim = loss[loss.index("public static int claim("):loss.index("private static RecoveryResult resolve(")]
+for token in ("queue = journal.pending.get(player.getUUID())", "t.claimId.equals(claimId)",
+              "getFreeSlot()", "exactStoredDestination(player, candidate)",
+              "createEmergencyResurrectionFilm", "task.deliveryReserved = true",
+              "reservationOnDisk(player, task)", "diskDelivery(player, task)",
+              "persistPublished(player, task)", "queue.remove(candidate.bindingId())",
+              "task.evidenceDurable"):
+    assert token in claim, f"missing claim gate: {token}"
+assert claim.index("reservationOnDisk(player, task)") < claim.index("getInventory().setItem(slot, film)")
+assert claim.index("diskDelivery(player, task)") < claim.index("finishDelivery(player, task)")
+assert claim.index("persistPublished(player, task)") < claim.index("queue.remove(candidate.bindingId())")
+assert "player.drop(" not in claim and "getInventory().add(" not in claim
+assert "getPersistentData().getCompound(Player.PERSISTED_NBT_TAG)" in loss
+assert "NbtIo.readCompressed" in loss and "diskDelivery(online, task)" in loss
+assert "player.connection.disconnect" in loss
+assert "retire(candidate.bindingId())" in loss
+rebirth = (JAVA / "compat/tlm/ContractMaidRebirthBridge.java").read_text(encoding="utf-8")
+for token in ('"LOSS_FILM"', '"LossClaim"', "deliveryPending", "PENDING_SOUL_RELEASE.put", "nativeSoulFinished"):
+    assert token in rebirth, f"missing native one-shot release boundary: {token}"
+commands = (JAVA / "event/ContractRecoveryCommand.java").read_text(encoding="utf-8")
+assert 'Commands.literal("claim-loss")' in commands and 'PlayerLoggedInEvent' in commands
+assert "RUN_COMMAND" in loss and "/maidweapon claim-loss " in loss
 
 assert "public static ItemStack findBoundWeaponByBinding" in locator
-assert "if (stack.isEmpty()) return;" in locator
+assert "if (stack.isEmpty() || ContractTransferSafetyService.isProjectionPhantom(stack)) return;" in locator
+assert "ContractChannelStorage.channels(stack)" in locator
 for carrier_surface in (
     "player.getInventory().getContainerSize()",
     "player.getOffhandItem()",
@@ -63,6 +97,13 @@ assert 'if (!task.durabilityConfirmed) continue;' in loss
 journal = (JAVA / "system/deployment/ContractCarrierLossJournal.java").read_text(encoding="utf-8")
 assert 'entry.getBoolean("DurabilityConfirmed")' in journal
 assert 'entry.putBoolean("DurabilityConfirmed", task.durabilityConfirmed)' in journal
+atomic = (JAVA / "system/deployment/ContractAtomicSavedData.java").read_text(encoding="utf-8")
+assert "ContractAtomicSavedData.write(this, file, super::save)" in journal
+assert "Files.createTempFile(directory" in atomic and "NbtIo.readCompressed(staged.toFile())" in atomic
+assert atomic.index("expected.equals(written.getCompound") < atomic.index("Files.move(staged, destination")
+assert "StandardCopyOption.ATOMIC_MOVE" in atomic and "if (!committed) data.setDirty()" in atomic
+for token in ("ReservedFilm", "Ready", "Claim", "RetiredBindings", "deliveryPending"):
+    assert token in journal, f"missing persisted claim authority: {token}"
 assert 'pending.get(bindingId)' in loss and 'pending.put(bindingId' in loss
 cleanup = deployment.split('private static void clearCarrierLossRuntime', 1)[1].split(
     'public static boolean manifestRequested', 1)[0]
@@ -81,7 +122,7 @@ assert "maid.discard();" not in deployment, (
     "carrier loss must never delete a live maid; losing a weapon is not maid death"
 )
 
-print("Durability-only destruction, no transfer adapters, legacy quarantine and bounded rescue validated.")
+print("Confirmed physical durability/drop destruction, owner-only durable claims, legacy quarantine and bounded readiness source invariants validated.")
 
 
 for token in ("CARRIER_LOSS_CONFIRM_TICKS = 40", "CHECKS_PER_PASS = 32", "RESTORES_PER_PLAYER = 2",

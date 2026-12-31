@@ -33,7 +33,10 @@ public final class ContractCarrierLossValidation {
         var pendingField = ContractCarrierLossJournal.class.getDeclaredField("pending");
         pendingField.setAccessible(true);
         var pending = (Map<UUID, Map<String, Object>>) pendingField.get(journal);
-        try { validateStorage(); }
+        try {
+            validateStorage();
+            com.maidweapon.forge.system.deployment.ContractLossPersistenceValidation.run(level);
+        }
         catch (java.io.IOException failure) { throw new IllegalStateException("storage fixture failed", failure); }
         try {
             for (int i = 0; i < 34; i++) {
@@ -94,16 +97,27 @@ public final class ContractCarrierLossValidation {
             }
             player.tickCount = 5;
             InfusedMaidDeploymentSystem.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-            check(pending.get(player.getUUID()).size() == 31, "only two real restorations per player");
-            int completed = 2;
+            // D can be the 33rd queue member, beyond the bounded first 32 checks.
+            // Count only the actual lost carriers; D must cancel on the next pass.
+            var firstPass = pending.get(player.getUUID());
+            String retainedBinding = com.maidweapon.forge.system.contract.ContractCarrierData.getBindingId(retained);
+            check(firstPass.size() - (firstPass.containsKey(retainedBinding) ? 1 : 0) == 32,
+                    "all true stored losses retained until claimed");
+            check(readyCount(journal, player.getUUID()) == 2, "only two readiness checks per player");
             var budgetField = ContractCarrierLossService.class.getDeclaredField("BUDGETS");
             budgetField.setAccessible(true);
             var budgets = (Map<?, ?>) budgetField.get(null);
-            while (pending.containsKey(player.getUUID())) {
-                budgets.clear(); // Simulate the next budget tick without altering world time.
+            int passes = 0;
+            while (readyCount(journal, player.getUUID()) < 32) {
+                budgets.clear();
                 InfusedMaidDeploymentSystem.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                completed += 2;
-                check(completed <= 32, "batch recovery makes forward progress");
+                check(++passes <= 32, "bounded batch readiness makes forward progress");
+            }
+            check(!pending.get(player.getUUID()).containsKey(retainedBinding), "retained D cancels within the next bounded pass");
+            for (int i = 1; i < 33; i++) {
+                check(level.getEntity(maids[i]) == null, "unclaimed stored loss remains unmanifested");
+                ContractDestructionValidation.claimAndRelease(player,
+                        com.maidweapon.forge.system.contract.ContractCarrierData.getBindingId(carriers[i]), maids[i]);
             }
             for (int i = 1; i < 33; i++) {
                 Entity released = level.getEntity(maids[i]);
@@ -198,14 +212,15 @@ public final class ContractCarrierLossValidation {
                     check(ContractWeaponLocator.findManifestedMaid(p,c.maidId())==null,"missing snapshot creates no default entity"); completed[0]++;
                 });
             }
-            check(completed[0]==8,"global rescue budget across five players");
+            check(completed[0]==0,"unproved no-payload tasks do not publish any recovery");
+            check(totalAttempts(pending, players)==8,"global readiness budget across five players");
             check(pending.get(players[4].getUUID()).size()==2,"over-budget no-snapshot tasks remain for the next pass");
             for(var owner:players) ContractCarrierLossService.process(owner,Map.of(),(p,c)->completed[0]++);
-            check(completed[0]==8,"the same server tick cannot exceed its global budget");
+            check(completed[0]==0 && totalAttempts(pending, players)==8,"same tick cannot exceed global budget");
             budgets.clear();
             for(var owner:players) ContractCarrierLossService.process(owner,Map.of(),(p,c)->completed[0]++);
-            check(completed[0]==10,"next budget pass completes missing-data guidance without endless retries");
-            for(var owner:players) check(!ContractCarrierLossService.hasPending(owner),"no-snapshot completion does not leave blocked tasks");
+            check(completed[0]==0 && totalAttempts(pending, players)==10,"next budget pass inspects remaining unknowns without issuing claims");
+            for(var owner:players) check(ContractCarrierLossService.hasPending(owner),"uncertain records retained for investigation");
             System.out.println("CONTRACT_SERVER_BUDGET_VALIDATION_PASSED");
         } finally {
             for (var owner : players) if (owner != null) pending.remove(owner.getUUID());
@@ -213,6 +228,23 @@ public final class ContractCarrierLossValidation {
         }
     }
 
+    private static long readyCount(ContractCarrierLossJournal journal, UUID owner) {
+        long count = 0;
+        for (var tag : journal.save(new net.minecraft.nbt.CompoundTag()).getList("Tasks", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            var task = (net.minecraft.nbt.CompoundTag) tag;
+            if (owner.equals(task.getUUID("Player")) && task.getBoolean("Ready")) count++;
+        }
+        return count;
+    }
+    private static int totalAttempts(Map<UUID, Map<String,Object>> pending,
+            net.minecraft.server.level.ServerPlayer[] owners) throws ReflectiveOperationException {
+        int count = 0;
+        for (var owner : owners) for (var task : pending.get(owner.getUUID()).values()) {
+            var field = task.getClass().getDeclaredField("attempts"); field.setAccessible(true);
+            count += field.getInt(task);
+        }
+        return count;
+    }
     private static void check(boolean condition, String message) {
         if (!condition) throw new IllegalStateException(message);
     }

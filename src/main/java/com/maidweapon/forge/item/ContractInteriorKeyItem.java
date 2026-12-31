@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 
-/** Reusable key that enters the contract carried in the opposite hand. */
+/** Reusable key: owner shared plot alone, selected contract home in dual wield. */
 public final class ContractInteriorKeyItem extends Item {
     public ContractInteriorKeyItem(Properties properties) {
         super(properties);
@@ -29,7 +29,8 @@ public final class ContractInteriorKeyItem extends Item {
             success = ContractInteriorService.exit(serverPlayer);
         } else {
             ItemStack contract = ContractInteriorService.contractForKey(serverPlayer, hand);
-            success = ContractInteriorService.enter(serverPlayer, contract);
+            success = contract.isEmpty() ? ContractInteriorService.enterShared(serverPlayer)
+                    : ContractInteriorService.enter(serverPlayer, contract);
         }
         return success
                 ? InteractionResultHolder.success(key)

@@ -436,6 +436,31 @@ public final class WhiteFoxBlessingValidation {
         player,
         com.maidweapon.forge.system.deployment.ContractWeaponLocator.indexByBinding(player),
         (p, c) -> {});
+    check(level.getEntity(UUID.fromString(maidId)) == null, "stored fox waits for owner claim");
+    var savedLosses = com.maidweapon.forge.system.deployment.ContractCarrierLossJournal.get(server)
+        .save(new net.minecraft.nbt.CompoundTag());
+    java.util.UUID claim = null;
+    for (var tag : savedLosses.getList("Tasks", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+      var task = (net.minecraft.nbt.CompoundTag) tag;
+      if (player.getUUID().equals(task.getUUID("Player")) && maidId.equals(task.getString("Maid")) && task.getBoolean("Ready"))
+        claim = task.getUUID("Claim");
+    }
+    check(claim != null && com.maidweapon.forge.system.deployment.ContractCarrierLossService.claim(player, claim) == 1,
+        "same original fox delivered only by owner claim");
+    // The native film fixture uses the real TLM restoration path and authoritative owner map.
+    net.minecraft.world.item.ItemStack film = net.minecraft.world.item.ItemStack.EMPTY;
+    for (var stack : player.getInventory().items)
+      if (stack.hasTag() && claim.equals(stack.getTag().getCompound("MaidWeaponEmergencyFilm").hasUUID("LossClaim")
+          ? stack.getTag().getCompound("MaidWeaponEmergencyFilm").getUUID("LossClaim") : null)) film = stack;
+    check(!film.isEmpty(), "fox recovery is a native film");
+    try {
+      var field = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID");
+      field.setAccessible(true);
+      @SuppressWarnings("unchecked") var players = (java.util.Map<UUID,net.minecraft.server.level.ServerPlayer>)field.get(server.getPlayerList());
+      var prior = players.put(player.getUUID(), player);
+      try { com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(film, level, player.blockPosition(), player); }
+      finally { if (prior == null) players.remove(player.getUUID()); else players.put(player.getUUID(), prior); }
+    } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
     var free = level.getEntity(UUID.fromString(maidId));
     check(
         free != null

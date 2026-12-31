@@ -83,6 +83,7 @@ public final class ContractMaidLifecycleService {
                 weaponStack.setTag(originalWeaponTag);
                 return false;
             }
+            SoulTalismanService.captured(player, weaponStack);
             afterCommit("intrinsic origin", () -> com.maidweapon.forge.system.contract.IntrinsicSpiritOriginData.observed(player, maid, weaponStack));
             return true;
         } catch (ReflectiveOperationException | RuntimeException exception) {
@@ -94,7 +95,9 @@ public final class ContractMaidLifecycleService {
 
     /** Rehouse a released, ledger-owned fox through the ordinary full-data capture transaction. */
     public static boolean capture(Player player, Entity entity, ItemStack weaponStack, boolean notifyPlayer) {
-        if (player == null || player.level().isClientSide || entity == null || weaponStack.isEmpty()) return false;
+        if (player == null || player.level().isClientSide || entity == null || weaponStack.isEmpty()
+                || com.maidweapon.forge.system.interior.SharedInteriorService.blocksLifecycle(player, weaponStack)
+                || com.maidweapon.forge.system.interior.SharedInteriorService.blocksMaidCapture(entity, weaponStack)) return false;
         var free = entity.getPersistentData().getCompound(FoxSpiritState.ROOT);
         boolean adopt = !FoxSpiritState.hasResident(weaponStack)
                 && FoxSpiritState.valid(free)
@@ -174,7 +177,19 @@ public final class ContractMaidLifecycleService {
         String originalSchedule = TlmEntityAdapter.scheduleName(entity);
         CompoundTag emergencyProgress = entity.getPersistentData().getCompound(
                 ContractMaidKeys.EMERGENCY_FILM_PROGRESS).copy();
+        var emergencyEmbedded = entity.getPersistentData().getCompound(ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL).copy();
         boolean firstCapture = !ContractCarrierData.hasMaidData(weaponStack);
+        // A recovered intrinsic maid already exists. Retain the exact channel label on
+        // first recapture, so an eligible provider migrates this contract, not a new maid.
+        if (firstCapture && !emergencyEmbedded.isEmpty()) {
+            String spirit = emergencyEmbedded.getString(EmbeddedSpiritApi.TAG_SPIRIT_ID);
+            if (!spirit.isBlank() && spirit.equals(embedded)
+                    && (!EmbeddedSpiritApi.hasSpirit(weaponStack) || EmbeddedSpiritApi.isSpirit(weaponStack, spirit)))
+                for (String key : java.util.List.of(EmbeddedSpiritApi.TAG_SPIRIT_ID,
+                        EmbeddedSpiritApi.TAG_SPIRIT_NAME, EmbeddedSpiritApi.TAG_DORMANT))
+                    if (emergencyEmbedded.contains(key))
+                        weaponStack.getOrCreateTag().put(key, emergencyEmbedded.get(key).copy());
+        }
 
         // Preparation is reversible for identity/task state. Optional projections are cleaned
         // deliberately even on rejection; live runtime maintenance can recreate them next tick.
@@ -195,9 +210,10 @@ public final class ContractMaidLifecycleService {
                         originalTask, originalSchedule);
                 return false;
             }
-            if (!emergencyProgress.isEmpty()) {
+            if (!emergencyProgress.isEmpty() || !emergencyEmbedded.isEmpty()) {
                 CompoundTag storedForgeData = maidEntityTag.getCompound("ForgeData");
                 storedForgeData.remove(ContractMaidKeys.EMERGENCY_FILM_PROGRESS);
+                storedForgeData.remove(ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL);
                 maidEntityTag.put("ForgeData", storedForgeData);
             }
 
@@ -239,6 +255,7 @@ public final class ContractMaidLifecycleService {
         afterCommit("capture mastery", () -> ContractMasteryService.observe(player, weaponStack));
         afterCommit("capture reconciliation", () -> ContractAnomalyRecoveryService.stored(player, weaponStack));
         entity.getPersistentData().remove(ContractMaidKeys.EMERGENCY_FILM_PROGRESS);
+        entity.getPersistentData().remove(ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL);
         entity.getPersistentData().putBoolean(ContractMaidKeys.CORE_STORAGE_TRANSFER, true);
         try { entity.discard(); }
         catch (RuntimeException failure) {
@@ -250,6 +267,8 @@ public final class ContractMaidLifecycleService {
                 entity.getPersistentData().remove(ContractMaidKeys.CORE_STORAGE_TRANSFER);
                 if (!emergencyProgress.isEmpty()) entity.getPersistentData().put(
                         ContractMaidKeys.EMERGENCY_FILM_PROGRESS, emergencyProgress);
+                if (!emergencyEmbedded.isEmpty()) entity.getPersistentData().put(
+                        ContractMaidKeys.EMERGENCY_EMBEDDED_CHANNEL, emergencyEmbedded);
                 var journal = ContractRecoveryJournal.get(player.getServer());
                 if (journal.knownSchema()) journal.transfer(entity.getStringUUID(), previousDestination);
                 LOGGER.error("[Contract Blade] Entity removal failed before commit; live maid retained", failure);
@@ -276,6 +295,7 @@ public final class ContractMaidLifecycleService {
     public static boolean manifest(Player player, ItemStack weaponStack, boolean notifyPlayer,
                                    Consumer<Entity> beforeSpawn) {
         if (player == null || player.level().isClientSide
+                || com.maidweapon.forge.system.interior.SharedInteriorService.blocksLifecycle(player, weaponStack)
                 || !ContractAuthorization.allows(player, weaponStack)
                 || !ContractWeaponLocator.mayManifest(player, ContractCarrierData.getBoundMaidUUID(weaponStack))
                 || weaponStack.isEmpty()
@@ -323,7 +343,9 @@ public final class ContractMaidLifecycleService {
                     ContractInteriorService.INTERIOR_LEVEL)
                     && player.level() instanceof ServerLevel level) {
                 var saved = ContractInteriorSavedData.get(level.getServer());
-                var plot = saved.find(bindingId);
+                var plot = player instanceof net.minecraft.server.level.ServerPlayer owner
+                        ? com.maidweapon.forge.system.interior.SharedInteriorService.manifestationPlot(owner, bindingId) : null;
+                if (plot == null) plot = saved.find(bindingId);
                 // Decide the resident location before publishing a spawn packet.
                 // Never expose the ordinary combat manifestation at the player's feet.
                 if (plot == null || !plot.hasTerrainTheme()) { weaponStack.setTag(originalWeaponTag); return false; }

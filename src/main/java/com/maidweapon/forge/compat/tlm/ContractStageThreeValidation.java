@@ -266,39 +266,49 @@ public final class ContractStageThreeValidation {
             worldData.setGameTime(server.overworld().getGameTime()+45);
             ContractCarrierLossService.process(player,ContractWeaponLocator.indexByBinding(player),(p,c)->{});
         } finally {net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(blockSpawn);}
+        check(ContractCarrierLossService.claim(player, ContractDestructionValidation.readyClaim(player, doomedBinding)) == 1,
+                "confirmed loss delivers only on owner claim");
         ItemStack delivered=ItemStack.EMPTY;
         for(int slot=0;slot<player.getInventory().getContainerSize();slot++) {
             var candidate=player.getInventory().getItem(slot);
             if(candidate.hasTag()&&candidate.getTag().contains(SoulTalismanService.EMERGENCY)
                     &&candidate.getTag().getCompound(SoulTalismanService.EMERGENCY).getString("Binding").equals(doomedBinding))delivered=candidate;
         }
-        check(!delivered.isEmpty(),"failed normal spawn delivers exactly one emergency film");
+        check(!delivered.isEmpty(),"owner claim delivers exactly one emergency film");
         var replay=delivered.copy();
         // Native Forge capabilities verified earlier are present in the canonical film and are restored through the real protected Forge API.
         playerMap.put(player.getUUID(),player);
         com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(delivered,server.overworld(),player.blockPosition(),player);
         var revivedEmergency=server.overworld().getEntity(emergencyId);
         check(revivedEmergency instanceof LivingEntity && ((LivingEntity)revivedEmergency).getMainHandItem().is(Items.DIAMOND_AXE),"native emergency film preserves UUID and equipment");
-        com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(replay,server.overworld(),player.blockPosition(),player);
+        com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(replay.copy(),server.overworld(),player.blockPosition(),player);
         check(server.overworld().getEntity(emergencyId)==revivedEmergency,"spent emergency film cannot create another maid");
         playerMap.remove(player.getUUID());
         player.getInventory().clearContent(); var newCarrier=new ItemStack(Items.IRON_SWORD); player.getInventory().setItem(0,newCarrier);
         check(ContractLifecycleService.capture(player,revivedEmergency,newCarrier,false),"released emergency maid can enter a new normal contract");
+        playerMap.put(player.getUUID(), player);
+        try {
+            com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.filmToMaid(replay.copy(), server.overworld(), player.blockPosition(), player);
+            check(server.overworld().getEntity(emergencyId) == null && MaidInfusion.containsMaid(newCarrier),
+                    "spent claim film cannot replay after maid returned to stored ABSENT state");
+        } finally { playerMap.remove(player.getUUID()); }
         // An active ordinary contract and dormant intrinsic spirit share one physical carrier.
         var guest=maid(player);String guestId=guest.getStringUUID();var multi=new ItemStack(Items.IRON_SWORD);
         player.getInventory().clearContent();player.getInventory().setItem(0,multi);
         check(ContractLifecycleService.capture(player,guest,multi,false),"capture ordinary guest of a multichannel carrier");
         check(com.maidweapon.forge.api.IntrinsicSpiritApi.ensureIntrinsicSpirit(player,multi,"fixture:resident","Resident"),"create independent dormant intrinsic channel");
         String residentId=com.maidweapon.forge.api.IntrinsicSpiritApi.readOnlyContract(multi,"fixture:resident").getString("MaidUUID");
+        String guestBinding=ContractCarrierData.getBindingId(multi);
+        String residentBinding=com.maidweapon.forge.api.IntrinsicSpiritApi.readOnlyContract(multi,"fixture:resident").getString("MaidBindingId");
         check(!residentId.isEmpty()&&!residentId.equals(guestId),"multichannel fixture owns two existing original UUIDs");
         multi.setDamageValue(multi.getMaxDamage()-1);multi.hurtAndBreak(2,player,ignored->{});
         check(multi.isEmpty(),"multichannel carrier actually consumed");
         for(int pass=0;pass<8;pass++) {
             ((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData()).setGameTime(server.overworld().getGameTime()+45);
             ContractCarrierLossService.process(player,ContractWeaponLocator.indexByBinding(player),(p,c)->{});
-            if(server.overworld().getEntity(UUID.fromString(guestId))!=null&&server.overworld().getEntity(UUID.fromString(residentId))!=null) break;
         }
-        var freeGuest=server.overworld().getEntity(UUID.fromString(guestId));var freeResident=server.overworld().getEntity(UUID.fromString(residentId));
+        var freeGuest=ContractDestructionValidation.claimAndRelease(player, guestBinding, UUID.fromString(guestId));
+        var freeResident=ContractDestructionValidation.claimAndRelease(player, residentBinding, UUID.fromString(residentId));
         check(freeGuest!=null&&freeResident!=null,"durability rescue preserves active and dormant original maids");
         check(freeGuest.getPersistentData().getString(ContractMaidKeys.ENTITY_BINDING_ID).isEmpty()
             &&freeResident.getPersistentData().getString(ContractMaidKeys.ENTITY_BINDING_ID).isEmpty(),"both recovered channels become free without lost carrier bindings");
@@ -319,6 +329,25 @@ public final class ContractStageThreeValidation {
         var checkpoint = new CompoundTag(); checkpoint.putUUID("Owner",player.getUUID());
         checkpoint.put("Carrier",backupCarrier.save(new CompoundTag()));
         checkpoint.put("StoredCopy",storedCopy.save(new CompoundTag()));checkpoint.putString("LiveMaid",restartId);
+        // Real persisted pending claim: consume native durability and stop without claiming.
+        var lossMaid = maid(player);
+        lossMaid.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.IRON_INGOT, 3));
+        var lossCarrier = new ItemStack(Items.IRON_SWORD);
+        player.getInventory().setItem(1, lossCarrier);
+        check(ContractLifecycleService.capture(player, lossMaid, lossCarrier, false), "capture restart pending loss");
+        String lossBinding = ContractCarrierData.getBindingId(lossCarrier);
+        UUID lossId = lossMaid.getUUID();
+        lossCarrier.setDamageValue(lossCarrier.getMaxDamage() - 1);
+        lossCarrier.hurtAndBreak(2, player, ignored -> {});
+        check(lossCarrier.isEmpty(), "pending-restart carrier physically consumed");
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        ((net.minecraft.world.level.storage.ServerLevelData) server.overworld().getLevelData()).setGameTime(server.overworld().getGameTime() + 45);
+        ContractCarrierLossService.process(player, ContractWeaponLocator.indexByBinding(player), (p,c)->{});
+        UUID lossToken = ContractDestructionValidation.readyClaim(player, lossBinding);
+        check(server.overworld().getEntity(lossId) == null, "unclaimed loss stays stored across shutdown");
+        checkpoint.putString("LossBinding", lossBinding);
+        checkpoint.putUUID("LossMaid", lossId);
+        checkpoint.putUUID("LossToken", lossToken);
         var committed = ContractAnomalyRecoveryService.incident(player,backupCarrier);
         committed.putBoolean("BackupSpent",true); committed.putString("Status","COMMITTING"); // fault injection: stop after a reserved commit with stored data
         ContractRecoveryJournal.get(server).incident(ContractCarrierData.getBindingId(backupCarrier),committed);
@@ -331,11 +360,11 @@ public final class ContractStageThreeValidation {
         Checkpoint(CompoundTag data){this.data=data.copy();setDirty();}
         @Override public CompoundTag save(CompoundTag root){return data.copy();}
     }
-    private static void resume(net.minecraft.server.MinecraftServer server) {
+    private static void resume(net.minecraft.server.MinecraftServer server) throws ReflectiveOperationException {
         var checkpoint=server.overworld().getDataStorage().computeIfAbsent(Checkpoint::new,
                 ()->new Checkpoint(new CompoundTag()),"maid_weapon_stage_three_fixture").data;
         check(checkpoint.hasUUID("Owner"),"actual prior server checkpoint loaded");
-        var player=net.minecraftforge.common.util.FakePlayerFactory.get(server.overworld(),
+        var player = new ContractDestructionValidation.RecordingFakePlayer(server.overworld(),
                 new com.mojang.authlib.GameProfile(checkpoint.getUUID("Owner"),"RecoveryResume"));
         var liveCopy=ItemStack.of(checkpoint.getCompound("StoredCopy"));
         check(ContractRecoveryJournal.get(server).transfer(checkpoint.getString("LiveMaid")).getBoolean("WorldPresent"),"real live original world presence survives server restart");
@@ -350,8 +379,78 @@ public final class ContractStageThreeValidation {
         check(ContractLifecycleService.manifest(player,carrier,false),"stored original works after a real restart despite old commit marker");
         check(ContractLifecycleService.capture(player,ContractWeaponLocator.findManifestedMaid(player,ContractCarrierData.getBoundMaidUUID(carrier)),carrier,false),"restart original recalls safely");
         player.getInventory().clearContent();
+        String lossBinding = checkpoint.getString("LossBinding");
+        UUID lossToken = checkpoint.getUUID("LossToken");
+        UUID lossId = checkpoint.getUUID("LossMaid");
+        check(lossToken.equals(ContractDestructionValidation.readyClaim(player, lossBinding)), "same pending claim survives actual server restart");
+        check(player.loginShowsClaim(lossToken) && player.loginShowsClaim(lossToken), "repeat logins show exact clickable owner claim");
+        check(server.overworld().getEntity(lossId) == null, "restart does not auto-manifest stored loss");
+        var recovered = ContractDestructionValidation.claimAndRelease(player, lossBinding, lossId);
+        check(recovered instanceof LivingEntity living && living.getOffhandItem().is(Items.IRON_INGOT)
+                && living.getOffhandItem().getCount() == 3, "restart claim preserves exact equipment");
+        check(!player.loginShowsClaim(lossToken), "claimed loss no longer reminds on login");
+        com.mojang.logging.LogUtils.getLogger().info("CONFIRMED_LOSS_RESTART_LOGIN_PASS");
+        validateGuardianLosses(player);
         com.mojang.logging.LogUtils.getLogger().info("CONTRACT_STAGE_THREE_RESTART_PASS");
     }
+    /** Real factory-created existing spirits, not reconstructed metadata or substitute entities. */
+    private static void validateGuardianLosses(ServerPlayer owner) throws ReflectiveOperationException {
+        var server = owner.getServer();
+        var ledger = com.maidweapon.forge.system.fox.FoxSpiritLedger.get(server);
+        for (String spirit : java.util.List.of(com.maidweapon.forge.system.fox.FoxSpiritState.WHITE,
+                com.maidweapon.forge.system.fox.FoxSpiritState.BLACK, PresetSpiritModels.AKATSUKI)) {
+            owner.getInventory().clearContent();
+            var carrier = new ItemStack(Items.IRON_SWORD);
+            var identity = new CompoundTag();
+            if (!PresetSpiritModels.AKATSUKI.equals(spirit)) {
+                identity.putInt("Version", 1);
+                identity.putString("SpiritId", spirit);
+                identity.putUUID("SpiritUUID", UUID.randomUUID());
+                identity.putUUID("OriginUUID", UUID.randomUUID());
+                identity.putUUID("OwnerUUID", owner.getUUID());
+                identity.putUUID("Token", UUID.randomUUID());
+                carrier.getOrCreateTag().put(com.maidweapon.forge.system.fox.FoxSpiritState.ROOT, identity.copy());
+                ledger.record(identity, "WEAPON");
+            }
+            owner.getInventory().setItem(0, carrier);
+            check(com.maidweapon.forge.api.IntrinsicSpiritApi.ensureIntrinsicSpirit(owner, carrier, spirit, "LossFixtureGuardian")
+                    && com.maidweapon.forge.api.IntrinsicSpiritApi.setIntrinsicSpiritActive(owner, carrier, spirit, true),
+                    "create and activate true guardian channel " + spirit);
+            String binding = ContractCarrierData.getBindingId(carrier);
+            UUID maidId = UUID.fromString(ContractCarrierData.getBoundMaidUUID(carrier));
+            carrier.getTag().getCompound("MaidData").putString("RecoveryFixture", spirit);
+            var exactProgress = carrier.getTag().getCompound("MaidData").copy();
+            carrier.setDamageValue(carrier.getMaxDamage() - 1);
+            carrier.hurtAndBreak(2, owner, ignored -> {});
+            check(carrier.isEmpty(), "native guardian physical durability loss " + spirit);
+            owner.getInventory().setItem(0, ItemStack.EMPTY);
+            ((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData()).setGameTime(server.overworld().getGameTime()+45);
+            ContractCarrierLossService.process(owner, ContractWeaponLocator.indexByBinding(owner),(p,c)->{});
+            check(server.overworld().getEntity(maidId) == null, "guardian waits for owner claim " + spirit);
+            var live = ContractDestructionValidation.claimAndRelease(owner, binding, maidId);
+            check(spirit.equals(live.getPersistentData().getString(ContractMaidKeys.EMBEDDED_SPIRIT))
+                    && exactProgress.equals(live.getPersistentData().getCompound(ContractMaidKeys.EMERGENCY_FILM_PROGRESS)),
+                    "guardian exact spirit and complete growth arrive in native free maid " + spirit);
+            if (!identity.isEmpty()) {
+                var recoveredIdentity = live.getPersistentData().getCompound(com.maidweapon.forge.system.fox.FoxSpiritState.ROOT);
+                check(com.maidweapon.forge.system.fox.FoxSpiritState.sameIdentity(identity, recoveredIdentity)
+                        && ledger.owns(recoveredIdentity, "FREE_MAID"), "guardian fox ledger token retained " + spirit);
+            }
+            var newHome = new ItemStack(Items.DIAMOND_SWORD);
+            owner.getInventory().setItem(0, newHome);
+            check(ContractLifecycleService.capture(owner, live, newHome, false), "recover same intrinsic guardian into new carrier " + spirit);
+            check(com.maidweapon.forge.api.IntrinsicSpiritApi.ensureIntrinsicSpirit(owner, newHome, spirit, "LossFixtureGuardian")
+                    && com.maidweapon.forge.api.IntrinsicSpiritApi.setIntrinsicSpiritActive(owner, newHome, spirit, true),
+                    "rehoused channel migrates original instead of regenerating guardian " + spirit);
+            check(maidId.toString().equals(ContractCarrierData.getBoundMaidUUID(newHome))
+                    && spirit.equals(newHome.getTag().getCompound("MaidData").getString("RecoveryFixture"))
+                    && com.maidweapon.forge.system.contract.IntrinsicSpiritOriginData.get(server).matches(
+                    owner.getUUID(), maidId.toString(), ContractCarrierData.getBindingId(newHome), spirit),
+                    "rehoused guardian exact UUID, growth and new authorized binding " + spirit);
+        }
+        com.mojang.logging.LogUtils.getLogger().info("CONFIRMED_GUARDIAN_LOSS_PASS: white, black and Akatsuki factory spirits");
+    }
+
     static void check(boolean valid,String message){ if(!valid)throw new IllegalStateException(message); com.mojang.logging.LogUtils.getLogger().info("Stage three fixture: {}",message); }
     private ContractStageThreeValidation(){ }
 }

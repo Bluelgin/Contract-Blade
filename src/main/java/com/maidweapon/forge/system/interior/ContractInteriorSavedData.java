@@ -32,6 +32,10 @@ public final class ContractInteriorSavedData extends SavedData {
         private int generatedStage;
         private String terrainTheme;
         private long terrainSeed;
+        private String sharedOwner = "";
+        private ListTag sharedRoster = new ListTag();
+        public ListTag sharedRoster() { return sharedRoster.copy(); }
+        public boolean isShared() { return !sharedOwner.isEmpty(); }
         private com.maidweapon.forge.system.interior.home.ContractHomeOfflineState home =
                 new com.maidweapon.forge.system.interior.home.ContractHomeOfflineState();
 
@@ -93,9 +97,42 @@ public final class ContractInteriorSavedData extends SavedData {
         return created;
     }
 
+    public Plot getOrCreateShared(java.util.UUID owner) {
+        String id = "shared:" + owner;
+        Plot existing = plots.get(id);
+        if (existing != null) return owner.toString().equals(existing.sharedOwner) ? existing : null;
+        Plot created = getOrCreate(id);
+        created.sharedOwner = owner.toString();
+        setDirty();
+        return created;
+    }
+
+    public Plot findShared(java.util.UUID owner) {
+        Plot existing = find("shared:" + owner);
+        return existing != null && owner.toString().equals(existing.sharedOwner) ? existing : null;
+    }
+
     /** Read-only lookup for lifecycle guards that must never allocate stale bindings. */
     public Plot find(String bindingId) {
         return bindingId == null || bindingId.isEmpty() ? null : plots.get(bindingId);
+    }
+
+    @Override public void save(java.io.File file) {
+        com.maidweapon.forge.system.deployment.ContractAtomicSavedData.write(this, file, super::save);
+    }
+
+    /** Persist the original identities before publishing the first resident. */
+    public boolean flushSharedRoster(MinecraftServer server) {
+        var path = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .resolve("data").resolve(DATA_NAME + ".dat");
+        return com.maidweapon.forge.system.deployment.ContractAtomicSavedData.write(this, path.toFile(), super::save);
+    }
+
+    public void setSharedRoster(String plotId, ListTag roster) {
+        Plot plot = find(plotId);
+        if (plot == null || !plot.isShared()) throw new IllegalStateException("Shared plot authority missing");
+        plot.sharedRoster = roster.copy();
+        setDirty();
     }
 
     public boolean chooseTerrain(String bindingId, String themeId) {
@@ -155,6 +192,8 @@ public final class ContractInteriorSavedData extends SavedData {
                     binding,
                     new Plot(index, generated, theme, seed)
             );
+            data.plots.get(binding).sharedOwner = entry.getString("SharedOwner");
+            data.plots.get(binding).sharedRoster = entry.getList("SharedRoster", Tag.TAG_COMPOUND).copy();
             data.plots.get(binding).home = com.maidweapon.forge.system.interior.home.ContractHomeOfflineState.load(entry.getCompound("HomeLife"));
             data.nextIndex = Math.max(data.nextIndex, index + 1);
         }
@@ -172,6 +211,10 @@ public final class ContractInteriorSavedData extends SavedData {
             plot.putString("Binding", entry.getKey());
             plot.putInt("Index", value.index);
             plot.put("HomeLife", value.home.save());
+            if (value.isShared()) {
+                plot.putString("SharedOwner", value.sharedOwner);
+                if (!value.sharedRoster.isEmpty()) plot.put("SharedRoster", value.sharedRoster.copy());
+            }
             plot.putInt("GeneratedStage", value.generatedStage);
             // Keep the legacy field for downgrade/debug readability.
             plot.putInt("BuiltSpaceStage", value.generatedStage);
