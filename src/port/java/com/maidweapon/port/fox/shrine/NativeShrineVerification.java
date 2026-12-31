@@ -98,7 +98,13 @@ public final class NativeShrineVerification {
             com.maidweapon.port.fox.challenge.NativeBlackArenaVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackComboVerification.run(level.getServer());
             com.maidweapon.port.fox.challenge.NativeBlackBossVerification.run(level.getServer());
-            com.maidweapon.port.fox.challenge.NativeBlackRecoveryVerification.run(level,origin.offset(64,120,0));
+            // This independent successful victory creates its own persistent Black
+            // Fox identity, even after the recovered maid is released. Abrupt
+            // escrow fixtures must start with no such identities: victory-replace
+            // asserts zero, later victory stages assert exactly one globally.
+            // The normal shrine smoke still requires NATIVE_BLACK_FOX_BREAK_PHOTO_PASS.
+            if (System.getProperty("contractblade.escrowCrash") == null)
+                com.maidweapon.port.fox.challenge.NativeBlackRecoveryVerification.run(level,origin.offset(64,120,0));
             com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.prepare(
                 p,stranger,origin,(mods.flammpfeil.slashblade.entity.BladeStandEntity)stand);
             com.mojang.logging.LogUtils.getLogger().info("NATIVE_SHRINE_PASS: nine clipped chunks, one real native stand, kill threshold, cake, foreign claim, stand attack, original home, white route, native TLM manifest/recall");

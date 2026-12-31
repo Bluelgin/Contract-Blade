@@ -46,7 +46,7 @@ Windows 在对应目录执行 `gradlew.bat`。注意不能在仓库根用 NeoFor
 
 ## 关键机制实机验收
 
-Forge 扩展 CI 或开发者本机（新建隔离测试目录，不使用玩家存档）：
+Forge 常规 CI（master 推送与 PR）或开发者本机（新建隔离测试目录，不使用玩家存档）：
 ```sh
 python tools/run_shared_interior_native_validation.py --output /tmp/contract-shared-interior-native
 ```

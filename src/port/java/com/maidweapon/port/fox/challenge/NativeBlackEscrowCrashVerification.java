@@ -40,6 +40,13 @@ final class NativeBlackEscrowCrashVerification {
         require(STAGES.contains(stage) || NativeBlackVictoryVerification.STAGES.contains(stage), "unknown crash stage");
         var server = owner.getServer();
         var level = owner.serverLevel();
+        // Protect the zero/one global identity assertions against any unrelated
+        // successful Black Fox fixture contaminating a crash-only world.
+        var records = com.maidweapon.port.storage.NativeContractStore.get(server)
+                .save(new CompoundTag(), level.registryAccess()).getCompound("records");
+        require(records.getAllKeys().stream().noneMatch(key -> BlackFoxVictoryCapture.ID.toString()
+                .equals(records.getCompound(key).getString("origin"))), "crash scenario starts with zero existing Black Fox identities");
+        LogUtils.getLogger().info("NATIVE_BLACK_ESCROW_ISOLATED_PASS {}", stage);
         var chunk = stand.chunkPosition();
         level.setChunkForced(chunk.x, chunk.z, true);
         var expected = new CompoundTag();

@@ -115,7 +115,7 @@ jobs:
         run: python tools/run_manka_native_validation.py --output /tmp/contract-manka-native
 
       - name: Shared interior native death escrow and exact same-world restart
-        if: github.event_name == 'workflow_dispatch' && inputs.extended
+        timeout-minutes: 15
         run: python tools/run_shared_interior_native_validation.py --output /tmp/contract-shared-interior-native
 
       - name: Prepare optional BladeTetra provider runtime

@@ -255,7 +255,10 @@ if CRASH:
         if WORLD.exists():
             raise RuntimeError("Escrow crash matrix requires a fresh disposable directory: " + str(WORLD))
         configure_world(WORLD)
-        boot_and_verify("contractportverifyshrine", {"NATIVE_BLACK_ESCROW_CRASH_HALT " + stage}, crash_stage=stage)
+        boot_and_verify("contractportverifyshrine", {
+            "NATIVE_BLACK_ESCROW_ISOLATED_PASS " + stage,
+            "NATIVE_BLACK_ESCROW_CRASH_HALT " + stage,
+        }, crash_stage=stage)
         markers = {"NATIVE_BLACK_ESCROW_CRASH_RECOVERY_PASS " + stage}
         if stage.startswith("claim-"):
             markers.add("NATIVE_BLACK_PICKUP_PASS " + stage)
