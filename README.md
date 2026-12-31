@@ -2,9 +2,15 @@
 
 ## 仓库范围 / Repository scope
 
-默认分支只维护 **Core（契约之刃）1.2.0**。源码版本不代表已经上传发布，请以仓库 Releases 或作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
+默认分支维护 **Core（契约之刃）Forge 1.20.1**，当前源码版本为 1.2.1。源码版本不代表已经上传发布，请以仓库 Releases 或作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
 
-The default branch contains the maintained Core addon only. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
+The default branch contains the maintained Forge 1.20.1 Core addon only. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
+
+## 双版本维护 / Version branches
+
+- **Forge 1.20.1**: [`master`](https://github.com/Bluelgin/Contract-Blade/tree/master)（正式维护主线）。
+- **NeoForge 1.21.1**: [`port/1.21.1-neoforge`](https://github.com/Bluelgin/Contract-Blade/tree/port/1.21.1-neoforge)（原生移植基线，开发中）；后续实验分支和验收记录见 [仓库维护指南](docs/development/REPOSITORY_GUIDE.md#分支维护)。
+- 双版本分别构建与验收；开发分支不等于已发布版本。
 
 ## 文档入口 / Start here
 
@@ -145,6 +151,12 @@ server-thread work is queued. These safeguards are not a general Minecraft NBT f
 ```
 
 The distributable JAR is generated in `build/libs/`.
+
+## Contributors / 贡献者
+
+[查看贡献者与署名 / Contributors](CONTRIBUTORS.md)
+
+<img src="docs/contributors/dona-chan-p9.jpg" width="64" alt="dona chan"> **dona chan** · 一只很神秘的Dona · AI-assisted development & testing
 
 ## License
 

@@ -1,5 +1,9 @@
 # Asset sources
 
+## Contributor avatar (2027-01-01)
+
+`docs/contributors/dona-chan-p9.jpg` is a crop of the project owner's supplied panel P9, authorized for Dona's contributor credit. It is documentation-only; not shipped in the mod JAR and not a new license grant for other assets in the source illustration. The full personal collage is not included.
+
 ## 1.2.0 distribution cleanup (2026-10-24)
 
 The release retains the complete gameplay and current dual-fox runtime pack.

@@ -20,7 +20,7 @@
 - 更新日志统一存放在 `docs/changelog`：中英文完整历史各一份，版本发布介绍按版本单独保存；根目录 README 和文档导航保留链接入口。
 - 代码仍按 MIT；第三方模型和动作遵守各自许可。资源包白名单 ZIP 是有意跟踪的源资源，
   不能因为扩展名是 ZIP 就删除。
-- 正式版本号仍为 1.2.0；YSM 双狐包独立编号 1.1.1。整理仓库不等于上传发布附件。
+- Forge 当前源码版本为 1.2.1，NeoForge 1.21.1 仍为开发移植线；YSM 双狐包独立编号 1.1.1。整理仓库不等于上传发布附件。
 - 发版前执行构建、产物检查，并按验收清单说明未覆盖的实机与多人边界。
 - 不将本地依赖 JAR、私人游戏配置、测试存档或分支备份 bundle 上传到仓库。
 
@@ -43,7 +43,28 @@
 - `codex/contract-interior` 在本次核对时有九个主线未包含的提交，暂不删除或恢复旧行为。
 - 仓库清理不得丢弃工作区改动，不通过 reset、clean 或批量删除来让状态“好看”。
 
-本次分支历史备份位于本机 `tmp/branch-cleanup-20261024-before.bundle`，不作为发布资源。
+历史分支备份位于本机 `tmp/branch-cleanup-20261024-before.bundle`，不作为发布资源。
+
+### 2027-01-01 双版本分支盘点
+
+以下为整理前的分支关系，基于实际 GitHub compare 结果。仅合并或删除已经核实等价并完成验收的分支；本次未删除任何分支或关闭任何草稿 PR。
+
+| 分支 | 当前用途 / 保留理由 |
+| --- | --- |
+| `master` | Forge 1.20.1 主线，盘点基线 `d1429a4` |
+| `1.21.1-neoforge` | 盘点时与 Forge 主线完全相同，保留旧引用；不能误认成原生移植主线 |
+| `port/1.21.1-neoforge` | NeoForge 原生移植历史基线 `1846a50`，草稿 PR #38 |
+| `port/1.21.1-parity` | 上述基线后 8 个提交（`59ca83e`），含家居及其他新功能 |
+| `astra/1.21.1-unbroken-fox` | parity 后 7 个提交（`ab87e50`），专属演出实验；暂停扩大联动不等于删除成果 |
+| `refactor/forge-shared-domain` | 主线后 4 个独立共享业务层提交，草稿 PR #39 |
+| `dona/forge-interior-death-recovery` | 主线后 1 个独立死亡原物找回草稿提交，PR #40；与新领取方案区分 |
+| `OoO/akatsuki-ysm-crimson-slash` | 独立美术资产，PR #36 |
+| `codex/akatsuki-story-draft-20261107` | 创作草案，PR #35 |
+| `codex/contract-interior` | 9 个未纳入主线的历史提交，保留 |
+| `codex/core-only-repository` | 1 个独立归档/重构提交，保留 |
+| `codex/part-core-archive` | 旧 Part 历史档案，README 明确引用 |
+
+对于新双版本功能，先保留各自隔离开发提交；将 NeoForge 新工作与上述较新实验分支进行非破坏性协调并重新构建，不以旧基线覆盖新成果。草稿 PR 可在其方案被实现且通过验收后标记替代，不能仅凭名称关闭。贡献者见 [CONTRIBUTORS.md](../../CONTRIBUTORS.md)。
 
 ## Maintenance summary
 
