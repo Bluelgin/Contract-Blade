@@ -2,9 +2,18 @@
 
 ## 仓库范围 / Repository scope
 
-默认分支维护 **Core（契约之刃）Forge 1.20.1 和 NeoForge 1.21.1（开发验证）**。源码版本不代表已经上传发布，请以仓库 Releases 或作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
+默认分支维护 **Core（契约之刃）Forge 1.20.1 正式版和 NeoForge 1.21.1 Beta**。源码版本不代表已经上传发布，请以作者发布页的实际附件为准。旧版 Part（剧情、七宗罪、世界生成等）暂不更新，也不会随 Core 的发布包提供。旧源码见 [`codex/part-core-archive`](https://github.com/Bluelgin/Contract-Blade/tree/codex/part-core-archive)，仅供历史参考。
 
-The default branch contains both the maintained Forge 1.20.1 Core addon and the NeoForge 1.21.1 development target. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
+The default branch contains the maintained Forge 1.20.1 release and the NeoForge 1.21.1 beta. The legacy Part campaign is paused and retained on the archive branch for reference, not shipped in Core releases.
+
+### 当前版本与下载 / Current versions and downloads
+
+| 平台 / Platform | 版本 / Version | 下载 / Download |
+| --- | --- | --- |
+| Minecraft 1.20.1 Forge · Java 17 | [1.2.2](docs/releases/1.2.2.md) | [Modrinth](https://modrinth.com/mod/contract-blade/version/1.2.2) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/contract-blade/files/10790384) |
+| Minecraft 1.21.1 NeoForge · Java 21 | [1.2.2-beta.1](docs/releases/1.2.2-beta.1.md) | [Modrinth](https://modrinth.com/mod/contract-blade/version/1.2.2-beta.1) · [CurseForge files / 查阅审核与文件状态](https://www.curseforge.com/minecraft/mc-mods/contract-blade/files) |
+
+NeoForge Beta 仅用于新存档，暂不开放黑白狐专属拔刀剑联动（普通拔刀剑契约保留）；不支持直接迁移 Forge 契约存档。NeoForge beta is scoped to new worlds; the exclusive White/Black Fox SlashBlade routes are deferred, ordinary SlashBlade contracts remain supported, and direct Forge-world conversion is not supported.
 
 
 ## 构建入口 / Build targets
@@ -16,9 +25,10 @@ The default branch contains both the maintained Forge 1.20.1 Core addon and the 
 | --- | --- | --- | --- |
 | Minecraft 1.20.1 Forge | 17 / 8.7 | 仓库根目录：`./gradlew build -Pci=true` | `build/libs/` |
 | Minecraft 1.21.1 NeoForge（开发验证） | 21 / 8.14.3 | `cd platforms/neoforge-1.21.1 && ./gradlew build` | `platforms/neoforge-1.21.1/build/libs/` |
+| Minecraft 1.21.1 NeoForge（玩家 Beta） | 21 / 8.14.3 | `cd platforms/neoforge-1.21.1 && ./gradlew build -PnativePlayerPreview=true` | `platforms/neoforge-1.21.1/build/player-preview/libs/` |
 
 Windows 使用各自目录的 `gradlew.bat`。构建前按 [维护说明](docs/development/DUAL_TARGET_BUILD.md) 安装 JDK 和依赖。
-NeoForge 的开发 JAR 仍标记 DEV-INCOMPLETE；当前源码状态不等于正式发布、功能完全等价或旧存档可升级。
+NeoForge 默认开发 JAR 仍标记 DEV-INCOMPLETE，不是玩家发布包；独立玩家 Beta 构建排除开发夹具。Beta 不代表两平台功能完全等价或旧存档可升级。
 
 - [双平台构建与目录职责](docs/development/DUAL_TARGET_BUILD.md)
 - [NeoForge 移植状态、功能边界与验证记录](docs/porting/README.md)
@@ -31,9 +41,9 @@ NeoForge 的开发 JAR 仍标记 DEV-INCOMPLETE；当前源码状态不等于正
 - 开发与发布 / Development: [仓库目录与归档约定](docs/development/REPOSITORY_GUIDE.md) · [构建与验收](docs/development/STABLE_RELEASE.md)
 - 美术来源 / Asset sources: [署名及许可](ASSET_SOURCES.md) · [素材导航](art/README.md)
 
-Version 1.2.0 includes the Black Fox challenge, spirit growth, Akatsuki's domain,
+The Forge 1.2.0 baseline introduced the Black Fox challenge, spirit growth, Akatsuki's domain,
 Manka Talisman, and Resonance progression. Akatsuki's unfinished appearance is
-not shipped. Source version numbers do not imply a published download.
+not shipped. The 1.2.2 release adds shared interiors and recovery improvements; see the scoped NeoForge beta release notes for ported features and limits.
 
 Architecture and extension boundaries are documented in [docs/development/ARCHITECTURE.md](docs/development/ARCHITECTURE.md). Legacy seven-sins NBT from older worlds is preserved as archival metadata, but it no longer affects Core combat, resonance, deployment, or progression.
 
@@ -42,6 +52,8 @@ Contract Blade is a Touhou Little Maid addon that lets maids form persistent con
 契约配置说明见 [docs/player/CONTRACT_CONFIGURATION.md](docs/player/CONTRACT_CONFIGURATION.md)：跟随人数上限、受伤显现开关、共鸣上限，以及每级的击杀条件与攻击力加成。饰品不再自动选择工作，战斗、喂食和作息由玩家手动设置。新规则使用存档的 `serverconfig/maid_weapon-server.toml`，服务器自动同步客户端。将 `Manifestation.maxFollowingMaids` 设为 2 即可双召唤，默认仍为 1。升级与发布验收见 [1.2.0 清单](docs/validation/RELEASE_1_2_0_CHECKLIST.md)。
 
 ## Features
+
+The feature list below describes the Forge Core baseline; see the [NeoForge beta scope](docs/releases/1.2.2-beta.1.md) rather than assuming parity.
 
 - Bind a tamed maid to the dedicated Contract Blade or another supported weapon.
 - Press the configurable call key (default `]`) while holding a contract weapon to call or recall your maid.
