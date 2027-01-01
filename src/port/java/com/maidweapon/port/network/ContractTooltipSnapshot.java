@@ -47,6 +47,9 @@ public record ContractTooltipSnapshot(Kind kind, boolean active, CompoundTag rou
         } else if (BLACK_ORIGIN.equals(origin) && NativeBlackFoxEscrow.isHomeCarrier(stack)) {
             kind = Kind.BLACK;
         } else return NONE; // External maids and unimplemented/add-on routes never inherit fox abilities.
+        // Keep the legacy spirit identity and recovery UI, but do not advertise disabled growth.
+        if (!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled())
+            return new ContractTooltipSnapshot(kind, false, new CompoundTag());
         var id = kind == Kind.WHITE ? WhiteFoxBlessingGrowth.ID : BlackFoxSwordCoreGrowth.ABILITY;
         var definition = ContractAbilityRegistry.definition(id);
         var projection = project(definition, level);

@@ -47,7 +47,7 @@ public final class NativeShrineOffering {
             &&p.level()==stand.level()&&!stand.isRemoved()&&p.distanceToSqr(stand)<=64&&p.containerMenu==p.inventoryMenu;
     }
     public static boolean canClaim(ServerPlayer p,ItemFrame stand){
-        if(!near(p,stand)||!isProtected(stand)||!NativeSlashBladeSupport.isWhite(stand.getItem())
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()||!near(p,stand)||!isProtected(stand)||!NativeSlashBladeSupport.isWhite(stand.getItem())
             ||p.isShiftKeyDown()||!p.getMainHandItem().isEmpty())return false;
         var data=stand.getPersistentData();
         return data.hasUUID(PAYER)&&data.getUUID(PAYER).equals(p.getUUID())&&totalKills(p)>=required();
@@ -58,6 +58,7 @@ public final class NativeShrineOffering {
         // Own this interaction; ordinary blade stands remain entirely in SlashBlade.
         event.setCancellationResult(InteractionResult.SUCCESS);event.setCanceled(true);
         if(!near(p,stand)||event.getHand()!=InteractionHand.MAIN_HAND)return;
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()){hint(p,"unavailable");return;}
         if(!NativeSlashBladeSupport.isWhite(stand.getItem())){hint(p,"unavailable");return;}
         if(p.isShiftKeyDown()){hint(p,"stop_sneaking");return;}
         var data=stand.getPersistentData();

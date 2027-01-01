@@ -35,6 +35,9 @@ public final class NativeCreativeMasteryVerification {
             }
             if(com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded())
                 for(var mode:new GameType[]{GameType.SURVIVAL,GameType.CREATIVE})runMode(level,mode,true);
+            if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()
+                    && com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded())
+                com.maidweapon.port.fox.shrine.NativeShrineVerification.verifyClosed(level);
             verifyPush(level);
             LogUtils.getLogger().info("NATIVE_CREATIVE_MASTERY_PARITY_PASS");
             return 1;
@@ -101,6 +104,7 @@ public final class NativeCreativeMasteryVerification {
             first.discard();
             var view=NativeContractTooltipNetwork.findView(owner,ref.ticket());
             require(view!=null&&view.level()==2&&view.kills()==1,"tooltip request finds actual slot after kill");
+            require(view.fox().kind()==com.maidweapon.port.network.ContractTooltipSnapshot.Kind.ORDINARY, "ordinary contract acquired special route");
             require(view.equals(NativeContractTooltipNetwork.describe(owner,blade.copy(),ref.ticket())),"tooltip snapshot from matching copy");
             var update=NativeContractTooltipNetwork.mastery(owner);
             require(update.owner().equals(owner.getUUID())&&update.level()==2&&update.kills()==1,"authored owner-only mastery update");

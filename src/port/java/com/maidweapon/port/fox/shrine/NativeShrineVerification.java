@@ -113,6 +113,42 @@ public final class NativeShrineVerification {
             com.mojang.logging.LogUtils.getLogger().error("NATIVE_SHRINE_FAIL",failure);return 0;
         }
     }
+    /** Default-release verification: a real legacy named offering stays protected and unclaimed. */
+    public static void verifyClosed(ServerLevel level) {
+        check(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled(),"closed-profile fixture must not opt in");
+        check(NativeSlashBladeSupport.loaded(),"authentic SlashBlade required");
+        var p=FakePlayerFactory.get(level,new com.mojang.authlib.GameProfile(UUID.randomUUID(),"ClosedShrineOwner"));
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&p.containerMenu==p.inventoryMenu,"survival interaction fixture");
+        p.getInventory().selected=0;
+        var stand=(ItemFrame)net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+            .get(ResourceLocation.parse("slashblade:blade_stand_entity")).create(level);
+        check(stand!=null,"native stand missing");
+        try {
+            stand.addTag(NativeShrineOffering.STAND_TAG); stand.setPos(p.getX()+1,p.getY(),p.getZ());
+            check(p.distanceToSqr(stand)<=64,"closed fixture not near stand");
+            var original=NativeSlashBladeSupport.newWhite(level.registryAccess());
+            check(!original.isEmpty(),"native named blade missing");
+            stand.setItem(original.copy());
+            var donor=NativeSlashBladeSupport.newWhite(level.registryAccess());
+            NativeSlashBladeSupport.fixtureKills(donor,MaidWeaponConfig.SHRINE_WHITE_FOX_KILLS.get());
+            var donorBefore=donor.copy();
+            p.setItemInHand(InteractionHand.OFF_HAND,donor);
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CAKE));
+            click(p,stand,InteractionHand.MAIN_HAND);
+            check(p.getMainHandItem().is(Items.CAKE)&&p.getMainHandItem().getCount()==1&&ItemStack.isSameItemSameComponents(donorBefore,p.getOffhandItem()),"closed offering consumed cake or donor");
+            stand.getPersistentData().putUUID("MaidWeaponShrineOfferingPlayer",p.getUUID());
+            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            check(!NativeShrineOffering.canClaim(p,stand),"closed profile allowed eligible legacy offering");
+            check(com.maidweapon.port.tlm.NativeIntrinsicSpirits.claimShrineWhite(p,stand).isEmpty(),"closed profile minted white contract");
+            click(p,stand,InteractionHand.MAIN_HAND);
+            check(p.getMainHandItem().isEmpty() && ItemStack.isSameItemSameComponents(original,stand.getItem())
+                && ItemStack.isSameItemSameComponents(donorBefore,p.getOffhandItem()) && stand.getPersistentData().getUUID("MaidWeaponShrineOfferingPlayer").equals(p.getUUID()),
+                "closed offering altered blade or payment");
+            com.maidweapon.port.network.NativeFoxScopeVerification.verifyClosed(p);
+            com.mojang.logging.LogUtils.getLogger().info("NATIVE_FOX_SCOPE_CLOSED_PASS");
+        }finally { p.getInventory().clearContent(); stand.discard(); }
+    }
     private static void click(ServerPlayer player,ItemFrame stand,InteractionHand hand){
         var event=new PlayerInteractEvent.EntityInteract(player,hand,stand);
         NeoForge.EVENT_BUS.post(event);check(event.isCanceled(),"protected interaction not owned");

@@ -18,7 +18,7 @@ public final class NativeShrineEntityProcessor extends StructureProcessor {
         StructureTemplate.StructureEntityInfo original,StructureTemplate.StructureEntityInfo current,
         StructurePlaceSettings settings,StructureTemplate template){
         if(!"slashblade:blade_stand_entity".equals(current.nbt.getString("id")))return current;
-        if(!NativeSlashBladeSupport.loaded()
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()||!NativeSlashBladeSupport.loaded()
             ||!current.nbt.getList("Tags",Tag.TAG_STRING).contains(StringTag.valueOf(NativeShrineOffering.STAND_TAG)))return null;
         if(settings.getBoundingBox()!=null&&!settings.getBoundingBox().isInside(current.blockPos))return null;
         var blade=NativeSlashBladeSupport.newWhite(level.registryAccess());

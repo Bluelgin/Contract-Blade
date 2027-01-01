@@ -185,7 +185,7 @@ public final class NativeBlackFoxEscrow {
             ||alreadyWon(p.getUUID(),stand.getUUID()));
     }
     public boolean canBegin(ServerPlayer p,BlockPos bed,ItemFrame stand){
-        if(bed==null||!eligibleOriginal(p,stand)||BlackFoxVoidRitual.protectsOffering(stand))return false;
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()||bed==null||!eligibleOriginal(p,stand)||BlackFoxVoidRitual.protectsOffering(stand))return false;
         if(!NativeShrineRitualSites.nearby(p.serverLevel(),bed).contains(stand.getPos()))return false;
         for(int slot=0;slot<p.getInventory().getContainerSize();slot++)if(whiteEligible(p,p.getInventory().getItem(slot)))return true;
         return false;
@@ -204,7 +204,7 @@ public final class NativeBlackFoxEscrow {
     }
 
     boolean canBeginRitual(ServerPlayer player, ItemFrame stand) {
-        return eligibleOriginal(player, stand) && supportsClaim(player) && !player.isCreative()
+        return com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled() && eligibleOriginal(player, stand) && supportsClaim(player) && !player.isCreative()
                 && BlackFoxVoidRitual.offeredBy(stand, player.getUUID())
                 && NativeShrineRitualSites.nearby(player.serverLevel(), stand.getPos()).contains(stand.getPos());
     }

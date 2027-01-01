@@ -12,7 +12,7 @@ public final class NativeShrineStructure extends Structure {
     public static final MapCodec<NativeShrineStructure> CODEC=simpleCodec(NativeShrineStructure::new);
     public NativeShrineStructure(StructureSettings settings){super(settings);}
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext context){
-        if(!NativeSlashBladeSupport.loaded())return Optional.empty();
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()||!NativeSlashBladeSupport.loaded())return Optional.empty();
         int x=context.chunkPos().getMinBlockX(),z=context.chunkPos().getMinBlockZ();
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
         for(int dx:new int[]{0,23,46})for(int dz:new int[]{0,23,46}){

@@ -100,7 +100,12 @@ def boot_and_verify(command, markers, *, crash_stage=None):
     if os.environ.get("CONTRACT_PORT_OFFLINE") == "1":
         args += ["--offline"]
     if SHRINE:
-        args += ["-PnativeSlashBlade", "-PnativeShrineVerification"]
+        args += ["-PnativeSlashBlade"]
+        # Ordinary native SlashBlade verification is a release-scope test, not a shrine opt-in.
+        if os.environ.get("CONTRACT_PORT_CREATIVE_ONLY") == "1":
+            args += ["-PnativeGameplayVerification"]
+        else:
+            args += ["-PnativeShrineVerification"]
     else:
         args += ["-PnativeGameplayVerification"]
     if crash_stage is not None:
@@ -231,7 +236,9 @@ if os.environ.get("CONTRACT_PORT_CREATIVE_ONLY") == "1":
     WORLD=ROOT/"run"/("native-creative-slashblade" if SHRINE else "native-creative-ordinary")
     if WORLD.exists(): raise RuntimeError("Use a fresh creative parity test world")
     configure_world(WORLD)
-    boot_and_verify("contractportverifycreative",{"NATIVE_CREATIVE_MASTERY_PARITY_PASS","NATIVE_CREATIVE_MASTERY_OWNER_PUSH_PASS"})
+    markers={"NATIVE_CREATIVE_MASTERY_PARITY_PASS","NATIVE_CREATIVE_MASTERY_OWNER_PUSH_PASS"}
+    if SHRINE: markers.add("NATIVE_FOX_SCOPE_CLOSED_PASS")
+    boot_and_verify("contractportverifycreative",markers)
     sys.exit(0)
 
 if CRASH:

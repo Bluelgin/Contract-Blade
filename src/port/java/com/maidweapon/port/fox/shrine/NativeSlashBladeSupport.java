@@ -21,7 +21,7 @@ public final class NativeSlashBladeSupport {
     static void fixtureKills(ItemStack stack,int kills){if(!loaded())throw new IllegalStateException("SlashBlade missing");Api.fixtureKills(stack,kills);}
     public static final ResourceLocation PURIFYING_EDGE=ResourceLocation.parse("maid_weapon:purifying_edge");
     public static void registerOptional(net.neoforged.bus.api.IEventBus bus){if(loaded())Api.register(bus);}
-    public static void ensurePurifyingEdge(ItemStack stack){if(loaded()&&NativeShrineOffering.isHomeCarrier(stack))Api.ensureEffect(stack);}
+    public static void ensurePurifyingEdge(ItemStack stack){if(com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()&&loaded()&&NativeShrineOffering.isHomeCarrier(stack))Api.ensureEffect(stack);}
     public static boolean hasPurifyingEdge(ItemStack stack){return loaded()&&NativeShrineOffering.isHomeCarrier(stack)&&Api.hasEffect(stack);}
     public static double strength(ItemStack stack){return loaded()?Api.strength(stack):0;}
 

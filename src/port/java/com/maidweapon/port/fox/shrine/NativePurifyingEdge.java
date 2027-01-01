@@ -25,7 +25,7 @@ public final class NativePurifyingEdge {
         return Double.isFinite(value)?Math.max(0,value):0;
     }
     private static NativeCombatCredits.Attack eligible(DamageSource source,LivingEntity target,float damage){
-        if(!(target instanceof BlackFoxBossEntity boss)||target.level().isClientSide||!target.isAlive()
+        if(!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()||!(target instanceof BlackFoxBossEntity boss)||target.level().isClientSide||!target.isAlive()
                 ||!Float.isFinite(damage)||damage<=0) return null;
         var attack=NativeCombatCredits.resolveNativeBladeHit(source);
         if(attack==null||!boss.acceptsPurifyingEdge(source,attack.owner())) return null;

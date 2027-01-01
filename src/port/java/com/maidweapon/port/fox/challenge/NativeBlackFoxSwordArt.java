@@ -102,7 +102,8 @@ public final class NativeBlackFoxSwordArt {
 
     /** Checked identity usable by pre-existing fox effects, including the offhand White Fox route. */
     public static ContractReference resident(ServerPlayer p, ItemStack blade) {
-        if (!com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()
+        if (!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()
+                || !com.maidweapon.port.fox.shrine.NativeSlashBladeSupport.loaded()
                 || !NativeBlackFoxEscrow.isHomeCarrier(blade)) return null;
         return com.maidweapon.port.fox.NativeFoxResidency.authorized(p,blade,BlackFoxVictoryCapture.ID);
     }

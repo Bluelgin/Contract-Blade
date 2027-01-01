@@ -4,6 +4,12 @@ Scope: original NeoForge port on Minecraft 1.21.1, Java 21, NeoForge 21.1.228,
 TLM 1.5.3 and optional SlashBlade Resharpened 2.2.1. Akatsuki and Blade Tetra
 remain explicitly deferred. This is not authorization to publish or merge.
 
+## Launch scope decision — 2027-01-01
+
+The author has temporarily deferred only the exclusive White/Black Fox SlashBlade routes in 1.21.1. Ordinary SlashBlade contracts remain in scope, alongside ordinary TLM capture, recall, mastery, interiors and other non-exclusive content. Forge 1.20.1 remains unchanged. No new shrine offering generation/claim, Black Fox challenge admission, or exclusive SA/SE/growth is admitted by default; a developer-only JVM opt-in or existing isolated shrine fixture keeps development possible. Existing identities, registered resources, return, transfer, withdrawal and transaction recovery are preserved. Old developer save support is not a promise of Forge-to-NeoForge migration.
+
+The below fox-specific checks remain an archived reopening checklist, not release gates for the deferred routes. Existing receipt and safe return integrity still matter.
+
 Use a clean server, clean client, and copies of any real worlds for acceptance.
 A disposable RCON fixture is not a connected player's playthrough. A working
 optional SlashBlade server is not a substitute for a boot without SlashBlade.

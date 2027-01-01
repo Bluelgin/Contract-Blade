@@ -36,7 +36,7 @@ final class BlackFoxChallengeLifecycle {
             java.util.Collections.newSetFromMap(new WeakHashMap<>());
 
     static boolean admissionEnabled() {
-        return NativeSlashBladeSupport.loaded() && BlackFoxServerConfig.SPEC.isLoaded()
+        return com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled() && NativeSlashBladeSupport.loaded() && BlackFoxServerConfig.SPEC.isLoaded()
                 && BlackFoxServerConfig.CHALLENGE.get();
     }
 
@@ -87,6 +87,11 @@ final class BlackFoxChallengeLifecycle {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (arena(player)) {
             DREAMS.remove(player);
+            // An existing developer save must retain its return and escrow settlement route.
+            if (!com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()) {
+                if (player.isAlive() && player.tickCount % 20 == 0) leave(player);
+                return;
+            }
             if (BlackFoxVoidRitual.isGuest(player) && !DEFEAT_PENDING.contains(player)) return;
             if (player.isAlive() && player.tickCount % 20 == 0
                     && (DEFEAT_PENDING.contains(player) || !BlackFoxEncounters.maintainTrial(player))
