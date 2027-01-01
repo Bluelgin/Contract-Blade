@@ -10,6 +10,11 @@ The author has temporarily deferred only the exclusive White/Black Fox SlashBlad
 
 The below fox-specific checks remain an archived reopening checklist, not release gates for the deferred routes. Existing receipt and safe return integrity still matter.
 
+## Player-preview build boundary (candidate only)
+
+The ordinary build remains `DEV-INCOMPLETE` and keeps the existing disposable fixtures. The explicit `-PnativePlayerPreview=true` build uses `build/player-preview`, version `1.2.2-beta.1`, compile-time disabled developer admission and no fixture item registrations, fixture commands or fixture-only class/assets in its JAR. Its artifact verifier rejects missing internal class dependencies, external mod JARs, incorrect metadata and developer-enabled bytecode. Formal contract data components and ordinary recovery commands remain intact. The production classes historically named `PortContractLifecycleTrial`, `ProbeSpiritVeinItem` and `BlackFoxTrialClientRenderers` are real runtime gameplay/renderer implementations, not fixture-only and must not be stripped by name. Developer fixture-only item worlds are unsupported; this preview is for new NeoForge worlds. A successful preview package is **not** clearance to publish. Real in-scope acceptance and exact dependency/profile documentation remain necessary.
+
+
 Use a clean server, clean client, and copies of any real worlds for acceptance.
 A disposable RCON fixture is not a connected player's playthrough. A working
 optional SlashBlade server is not a substitute for a boot without SlashBlade.

@@ -18,6 +18,11 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 
 /** Opt-in disposable dedicated-server fixture. Real event post, player save and native restore path. */
 public final class NativeInteriorDeathVerification {
+    static void register(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("contractportverifyinteriordeath")
+            .requires(source->source.hasPermission(4)).executes(ctx->run(ctx.getSource().getLevel())));
+    }
+
     private static UUID actor;
     private static int mode;
     private static UUID xpActor;

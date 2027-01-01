@@ -113,7 +113,7 @@ public final class DanmakuShotQueue {
             DanmakuActiveCounter.spawned(owner.getUUID(),
                     owner.level().dimension().location().toString(), owner.level().getGameTime());
             DanmakuRuntimeApi.projectileVisual(owner, bullet, form, false, bullet.position());
-            if (Boolean.getBoolean("contractblade.danmaku.acceptance"))
+            if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.danmaku.acceptance")))
                 org.slf4j.LoggerFactory.getLogger("MankaAcceptance").info(
                         "MANKA_SHOT owner={} volley={} form={} entity={} tick={} homingTicks={} target={}", owner.getUUID(),
                         shot.volley, form, bullet.getId(), owner.level().getGameTime(), shot.homingTicks, shot.target);

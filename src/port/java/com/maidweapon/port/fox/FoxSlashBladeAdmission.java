@@ -7,8 +7,8 @@ package com.maidweapon.port.fox;
  */
 public final class FoxSlashBladeAdmission {
     public static boolean enabled() {
-        return permitted(Boolean.getBoolean("contractblade.developmentFoxSlashBlade"),
-                Boolean.getBoolean("contractblade.shrineVerify"));
+        return permitted((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.developmentFoxSlashBlade")),
+                (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")));
     }
     static boolean permitted(boolean developerOptIn, boolean isolatedShrineFixture) {
         return developerOptIn || isolatedShrineFixture;

@@ -34,10 +34,10 @@ public final class BlackFoxBossCompat{
                 .add(Attributes.SWEEPING_DAMAGE_RATIO).build());
     }
     static BlackFoxBossEntity spawn(ServerPlayer player,BlockPos origin){
-        return Boolean.getBoolean("contractblade.shrineVerify") ? spawn(player, origin, false) : null;
+        return (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")) ? spawn(player, origin, false) : null;
     }
     static BlackFoxBossEntity spawnTrial(ServerPlayer player, BlockPos origin) {
-        if (!BlackFoxChallengeLifecycle.admissionEnabled() && !Boolean.getBoolean("contractblade.shrineVerify")) return null;
+        if (!BlackFoxChallengeLifecycle.admissionEnabled() && !(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))) return null;
         return spawn(player, origin, true);
     }
     private static BlackFoxBossEntity spawn(ServerPlayer player, BlockPos origin, boolean shrineTrial) {

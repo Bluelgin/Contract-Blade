@@ -222,15 +222,15 @@ public final class NativeBlackFoxEscrow {
         inFlight.put(ticket.owner, ticket);
         try {
             if (!checkpoint(stand)) return false;
-            NativeBlackEscrowCrashVerification.boundary(server, "source-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "source-durable");
             if (!commit(server, ticket, "intent")) return false;
-            NativeBlackEscrowCrashVerification.boundary(server, "intent-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "intent-durable");
 
             stand.getPersistentData().putUUID(STAND_MARKER, ticket.operation);
             stand.setItem(ItemStack.EMPTY);
-            NativeBlackEscrowCrashVerification.boundary(server, "capture-mutated");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "capture-mutated");
             if (!checkpoint(stand)) return false;
-            NativeBlackEscrowCrashVerification.boundary(server, "capture-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "capture-durable");
             active.add(ticket.operation);
             return true;
         } finally {
@@ -258,7 +258,7 @@ public final class NativeBlackFoxEscrow {
         if (ticket.victory != null) return evidence.equals(ticket.victory);
         if (alreadyWon(owner, ticket.stand)) return false;
         if (!commit(server, ticket.won(encounter, core), "victory")) return false;
-        NativeBlackEscrowCrashVerification.boundary(server, "victory-intent-durable");
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "victory-intent-durable");
         return true;
     }
 
@@ -304,14 +304,14 @@ public final class NativeBlackFoxEscrow {
             if (ref != null) BlackFoxVictoryCapture.ensureStored(level, ticket.stand, ticket.operation, ref, returned);
             data.putUUID(STAND_MARKER, ticket.operation);
             if (displayed.isEmpty()) stand.setItem(returned.copy());
-            NativeBlackEscrowCrashVerification.boundary(server, "refund-mutated");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "refund-mutated");
             if (!checkpoint(stand)) return false;
-            NativeBlackEscrowCrashVerification.boundary(server, "refund-durable");
-            if (ref != null) NativeBlackEscrowCrashVerification.boundary(server, "victory-stand-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "refund-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && ref != null) NativeBlackEscrowCrashVerification.boundary(server, "victory-stand-durable");
             if (!commit(server, ticket.receipt(), "receipt")) return false;
-            NativeBlackEscrowCrashVerification.boundary(server, "receipt-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "receipt-durable");
             if (ref != null) {
-                NativeBlackEscrowCrashVerification.boundary(server, "victory-receipt-durable");
+                if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "victory-receipt-durable");
                 LogUtils.getLogger().info("Black Fox native recognition settled for stand {}", ticket.stand);
             }
             return true;
@@ -394,7 +394,7 @@ public final class NativeBlackFoxEscrow {
                 || ticket.claim != null && ticket.claim.delivered
                 || !player.isAlive() || player.isSpectator() || player.isCreative()
                 || !fixture && (server.getPlayerList().getPlayer(owner) != player || player.distanceToSqr(stand) > 64)
-                || fixture && !Boolean.getBoolean("contractblade.shrineVerify")) return false;
+                || fixture && !(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))) return false;
         if (!player.containerMenu.getCarried().isEmpty()) return false;
         var ref = BlackFoxVictoryCapture.reference(owner, ticket.stand, ticket.operation);
         var original = BlackFoxVictoryCapture.carrier(ticket.stand, ref, ticket.blade);
@@ -429,14 +429,14 @@ public final class NativeBlackFoxEscrow {
                 BlackFoxStandCheckpoint.confirm(stand);
                 ticket = ticket.claim(slot, false);
                 if (!commit(server, ticket, "claim")) return false;
-                NativeBlackEscrowCrashVerification.boundary(server, "claim-intent-durable");
+                if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-intent-durable");
             }
             if (originalOnStand) {
                 stand.setItem(ItemStack.EMPTY);
-                NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-mutated");
+                if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-mutated");
             }
             BlackFoxStandCheckpoint.confirm(stand);
-            NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-stand-durable");
             if (present == 0) {
                 // Saves can notify other mods. Recheck the slot before writing anything.
                 if (!player.getInventory().getItem(slot).isEmpty()) return false;
@@ -445,14 +445,14 @@ public final class NativeBlackFoxEscrow {
                 wrotePlayerSlot = true;
             }
             if (!proofOfDelivery(player, stand, ticket, slot, delivery)) throw new IOException("Claim state changed before player save");
-            NativeBlackEscrowCrashVerification.boundary(server, "claim-player-mutated");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-player-mutated");
             BlackFoxPlayerCheckpoint.confirm(player);
             playerSaved = true;
             if (!proofOfDelivery(player, stand, ticket, slot, delivery)) throw new IOException("Claim state changed during player save");
-            NativeBlackEscrowCrashVerification.boundary(server, "claim-player-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-player-durable");
             if (!commit(server, ticket.claim(slot, true), "claim-receipt")) throw new IOException("Claim receipt not durable");
             receiptCommitted = true;
-            NativeBlackEscrowCrashVerification.boundary(server, "claim-receipt-durable");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "claim-receipt-durable");
             player.containerMenu.broadcastChanges();
             return true;
         } catch (IOException | RuntimeException blocked) {
@@ -526,8 +526,8 @@ public final class NativeBlackFoxEscrow {
             list.add(write(updated, server.registryAccess()));
             root.put("tickets", list);
             DurableNbtFile.replace(journal, root, MAX_BYTES,
-                    () -> NativeBlackEscrowCrashVerification.boundary(server, stage + "-replace"),
-                    () -> NativeBlackEscrowCrashVerification.boundary(server, stage + "-renamed"));
+                    () -> { if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, stage + "-replace"); },
+                    () -> { if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, stage + "-renamed"); });
             records.put(updated.operation, updated);
             if(updated.victory!=null)victoryOperations.put(updated.owner,updated.operation);
             return true;

@@ -37,7 +37,7 @@ import static com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.re
 /** Only the opt-in disposable shrine command: real victory and original-player claim -> actual destruction -> photo. */
 public final class NativeBlackRecoveryVerification {
     public static void run(ServerLevel level,BlockPos origin) throws Exception{
-        require(Boolean.getBoolean("contractblade.shrineVerify"),"opt-in shrine fixture");
+        require((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")),"opt-in shrine fixture");
         var owner=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BlackPhotoOwner"));
         var stranger=new FakePlayer(level,new GameProfile(UUID.randomUUID(),"BlackPhotoOther"));
         var anchor=origin.offset(NativeShrineRitualSites.BLACK_STAND);

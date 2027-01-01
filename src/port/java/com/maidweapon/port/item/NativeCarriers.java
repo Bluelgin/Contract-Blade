@@ -36,7 +36,7 @@ public final class NativeCarriers {
     }
 
     public static boolean accepts(ItemStack stack) {
-        return usableOne(stack) && (formalWeapon(stack) || stack.getItem() instanceof ProbeContractCarrierItem
+        return usableOne(stack) && (formalWeapon(stack) || com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && stack.getItem() instanceof ProbeContractCarrierItem
                 || stack.has(PortDataTypes.CONTRACT_REFERENCE.get()) && NativeSoulSlabService.filled(stack) || NativeSoulSlabService.recoveryPhoto(stack));
     }
 

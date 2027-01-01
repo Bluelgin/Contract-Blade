@@ -36,7 +36,7 @@ public final class ContractBladeMod {
         PortDataTypes.COMPONENTS.register(bus);
         bus.addListener(com.maidweapon.port.projection.NativeProjection::setup);
         PortDataTypes.ATTACHMENTS.register(bus);
-        ProbeItems.ITEMS.register(bus);
+        if (NativeBuildProfile.DEVELOPMENT) ProbeItems.ITEMS.register(bus);
         com.maidweapon.port.content.NativeContent.register(bus);
         com.maidweapon.port.fox.FoxModelPackBootstrap.install();
         com.maidweapon.port.fox.shrine.NativeShrineWorldgen.register(bus);
@@ -51,7 +51,7 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.item.NativeCarrierInteractions::captureDedicated);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.tlm.NativeSoulSlabService::interact);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.tlm.NativeSoulSlabService::captureInteraction);
-        com.maidweapon.port.tlm.NativeIntrinsicSpirits.registerProbe();
+        if (NativeBuildProfile.DEVELOPMENT) com.maidweapon.port.tlm.NativeIntrinsicSpirits.registerProbe();
         com.maidweapon.port.ability.progression.NativeGrowthBootstrap.register();
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::register);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.ability.progression.ContractAbilityReloadListener::stopped);
@@ -121,12 +121,12 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::tick);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeSharedInterior::tickResident);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeSharedInterior::travel);
-        if(Boolean.getBoolean("contractblade.nativeGameplayVerify"))NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeSharedInteriorVerification::tick);
+        if((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.nativeGameplayVerify")))NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeSharedInteriorVerification::tick);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::dimension);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.interior.NativeInteriorEvents::logout);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,com.maidweapon.port.interior.NativeInteriorEvents::stop);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::login);
-        if(Boolean.getBoolean("contractblade.nativeGameplayVerify")) {
+        if((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.nativeGameplayVerify"))) {
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.interior.NativeInteriorDeathVerification::mutateLast);
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.interior.NativeInteriorDeathVerification::observeExperience);
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,com.maidweapon.port.interior.NativeInteriorDeathVerification::observeOrb);
@@ -141,7 +141,7 @@ public final class ContractBladeMod {
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::place);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.interior.NativeInteriorEvents::breakBlock);
         NeoForge.EVENT_BUS.addListener(com.maidweapon.port.mastery.NativeMasteryCommands::register);
-        NeoForge.EVENT_BUS.addListener(NativeTlmRoundTripCommand::register);
-        LOG.warn("Contract Blade native development build loaded; gameplay migration is incomplete. Do not upgrade existing worlds.");
+        if (NativeBuildProfile.DEVELOPMENT) NeoForge.EVENT_BUS.addListener(NativeTlmRoundTripCommand::register);
+        LOG.warn(NativeBuildProfile.DEVELOPMENT ? "Contract Blade native development build loaded; gameplay migration is incomplete. Do not upgrade existing worlds." : "Contract Blade 1.21.1 beta loaded. New worlds only; do not upgrade existing Forge contract worlds.");
     }
 }

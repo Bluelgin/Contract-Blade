@@ -31,12 +31,12 @@ final class NativeBlackEscrowCrashVerification {
     private NativeBlackEscrowCrashVerification() { }
 
     static boolean requested() {
-        return Boolean.getBoolean("contractblade.shrineVerify") && System.getProperty("contractblade.escrowCrash") != null;
+        return (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")) && com.maidweapon.port.NativeBuildProfile.property("contractblade.escrowCrash") != null;
     }
 
     static void prepare(ServerPlayer owner, ServerPlayer stranger, BladeStandEntity stand, ItemStack blade, Path file)
             throws IOException {
-        String stage = System.getProperty("contractblade.escrowCrash");
+        String stage = com.maidweapon.port.NativeBuildProfile.property("contractblade.escrowCrash");
         require(STAGES.contains(stage) || NativeBlackVictoryVerification.STAGES.contains(stage), "unknown crash stage");
         var server = owner.getServer();
         var level = owner.serverLevel();

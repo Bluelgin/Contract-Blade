@@ -237,7 +237,7 @@ final class BlackFoxVoidRitual {
                 if (stabilizes) tell(p,"stable");
                 var before = l.previous.put(id,p.position());
                 boolean forward = before!=null && l.rift.crossed(before,p.position());
-                if (forward) BlackFoxVoidVerification.recordCrossing(p,age,admitsCrossing(age,true));
+                if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && forward) BlackFoxVoidVerification.recordCrossing(p,age,admitsCrossing(age,true));
                 if (admitsCrossing(age,forward)) {
                     if (l.crossed.add(id)) tell(p,"crossed");
                 } else if (forward) tell(p,"too_early");
@@ -337,7 +337,7 @@ final class BlackFoxVoidRitual {
             var boss = BlackFoxBossCompat.spawnTrial(owner, origin);
             if (boss == null) return false;
             BlackFoxEncounters.addGuests(boss, guests.keySet());
-            BlackFoxVoidVerification.recordParty(owner,guests.keySet().size());
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxVoidVerification.recordParty(owner,guests.keySet().size());
             tear.shrink(1);
             for (var p : arrivals.keySet()) send(p, ARRIVE, 0);
             return true;

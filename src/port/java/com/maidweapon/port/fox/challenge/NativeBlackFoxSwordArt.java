@@ -122,7 +122,7 @@ public final class NativeBlackFoxSwordArt {
             if (event.getSlot() == EquipmentSlot.MAINHAND && event.getEntity() instanceof ServerPlayer player)
                 refreshWeapon(player);
         });
-        if (Boolean.getBoolean("contractblade.shrineVerify")) {
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))) {
             events.addListener(NativeBlackSwordArtVerification::tick);
             events.addListener(NativeBlackSwordArtVerification::landed);
         }

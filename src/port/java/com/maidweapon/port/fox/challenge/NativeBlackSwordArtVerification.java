@@ -70,7 +70,7 @@ final class NativeBlackSwordArtVerification {
     private static final ResourceLocation NONE = ResourceLocation.parse("slashblade:none");
 
     static void start(ServerPlayer owner, ServerPlayer foreign, ItemStack original, BlockPos anchor) {
-        require(Boolean.getBoolean("contractblade.shrineVerify"), "sword-art fixture is isolated");
+        require((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")), "sword-art fixture is isolated");
         var server = owner.getServer();
         if (TRIALS.containsKey(server)) return;
         ItemStack white=owner.getMainHandItem().copy();

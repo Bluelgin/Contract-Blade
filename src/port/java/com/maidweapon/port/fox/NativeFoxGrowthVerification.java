@@ -22,7 +22,7 @@ public final class NativeFoxGrowthVerification {
     private static void refresh(ServerPlayer player){NativeWhiteFoxService.tick(new PlayerTickEvent.Post(player));}
 
     public static void held(ServerPlayer owner,ServerPlayer other,ItemStack white,boolean won){
-        check(Boolean.getBoolean("contractblade.shrineVerify"),"disposable world only");
+        check((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")),"disposable world only");
         var hand=owner.getMainHandItem();
         var foreign=other.getMainHandItem();
         try{
@@ -50,7 +50,7 @@ public final class NativeFoxGrowthVerification {
 
     /** Assertions at Lv10 after real persisted mastery has already been exercised by the black sword-core fixture. */
     public static void dualAndOath(ServerPlayer original,ItemStack black,ItemStack white){
-        check(Boolean.getBoolean("contractblade.shrineVerify"),"disposable world only");
+        check((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")),"disposable world only");
         var server=original.getServer();
         var level=original.serverLevel();
         check(NativeMasteryData.get(server).read(original.getUUID()).level()==10,"actual shared mastery");

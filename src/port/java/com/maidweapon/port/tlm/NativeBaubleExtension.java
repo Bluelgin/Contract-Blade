@@ -16,7 +16,9 @@ public final class NativeBaubleExtension implements ILittleMaid{
         manager.bind(com.maidweapon.port.content.NativeContent.KNOT.get(),new IMaidBauble(){});
         manager.bind(com.maidweapon.port.content.NativeContent.OATH_RING.get(),new IMaidBauble(){});
         manager.bind(com.maidweapon.port.content.NativeContent.ENDLESS.get(),new IMaidBauble(){});
-        manager.bind(ProbeItems.OATH_RING.get(),new IMaidBauble(){});
-        manager.bind(ProbeItems.ENDLESS_CONTRACT.get(),new IMaidBauble(){});
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) {
+            manager.bind(ProbeItems.OATH_RING.get(),new IMaidBauble(){});
+            manager.bind(ProbeItems.ENDLESS_CONTRACT.get(),new IMaidBauble(){});
+        }
     }
 }

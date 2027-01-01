@@ -14,7 +14,7 @@ import java.util.UUID;
 
 /** Native TLM visuals and ordinary damage, but with hit-based volley caps and gentle homing. */
 public class ContractDanmakuProjectile extends EntityDanmaku {
-    private static final boolean ACCEPTANCE = Boolean.getBoolean("contractblade.danmaku.acceptance");
+    private static final boolean ACCEPTANCE = (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.danmaku.acceptance"));
     private boolean acceptanceHomingLogged;
     private int visualForm;
     public void visualForm(int form) { visualForm = form; }

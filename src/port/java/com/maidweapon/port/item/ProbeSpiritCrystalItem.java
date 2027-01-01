@@ -16,6 +16,7 @@ public final class ProbeSpiritCrystalItem extends Item{
     public ProbeSpiritCrystalItem(net.minecraft.resources.ResourceLocation origin){super(new Properties().stacksTo(1));this.origin=origin;}
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
         var stack=player.getItemInHand(hand);
+        if (!com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) return InteractionResultHolder.fail(stack);
         if(level.isClientSide)return InteractionResultHolder.success(stack);
         if(!(player instanceof ServerPlayer p))return InteractionResultHolder.fail(stack);
         var carrier=p.getItemInHand(hand==InteractionHand.MAIN_HAND?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND);

@@ -78,7 +78,7 @@ public final class TlmHomeJoyAdapter implements ContractHomeFurnitureAdapter {
             TlmHomeBehaviorController.holdManagedSeat(maid, sit);
             return true;
         } catch (ReflectiveOperationException | RuntimeException unsupported) {
-            if (Boolean.getBoolean("contractblade.home.validation")) unsupported.printStackTrace();
+            if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.home.validation"))) unsupported.printStackTrace();
             TlmHomeBehaviorController.releaseManagedSeat(maid);
             return false;
         }

@@ -9,7 +9,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /** Disposable GUI-host-only fixture. Presence does not open integrated shrine pickup. */
 final class BlackFoxHostCheckpointVerification {
     static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("contractblade.hostCheckpointVerify")) return;
+        if (!(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostCheckpointVerify"))) return;
         event.getDispatcher().register(Commands.literal("contractportverifyhostcheckpoint")
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> {

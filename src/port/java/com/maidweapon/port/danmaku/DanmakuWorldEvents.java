@@ -23,7 +23,7 @@ public final class DanmakuWorldEvents {
         var cue = new DanmakuVisualEvent(kind, p.getUUID(), entity.getUUID(),
                 p.level().dimension().location(), now, form, phase, entity.getId(), pos, p.getYRot());
         NativeDanmakuNetwork.world(p.serverLevel(), cue);
-        if (Boolean.getBoolean("contractblade.danmaku.acceptance") && kind != DanmakuVisualEvent.Kind.PROJECTILE)
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.danmaku.acceptance")) && kind != DanmakuVisualEvent.Kind.PROJECTILE)
             org.slf4j.LoggerFactory.getLogger("MankaAcceptance").info("MANKA_VISUAL_FACT {}", cue);
     }
     private DanmakuWorldEvents() { }

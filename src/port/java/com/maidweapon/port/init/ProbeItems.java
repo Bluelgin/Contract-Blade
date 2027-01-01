@@ -24,5 +24,14 @@ public final class ProbeItems {
     public static final DeferredItem<Item> ENDLESS_CONTRACT=ITEMS.registerSimpleItem("endless_contract",new Item.Properties().stacksTo(1));
     public static final DeferredItem<com.maidweapon.port.item.ProbeSpiritCrystalItem> SPIRIT_CRYSTAL=ITEMS.register("spirit_crystal",()->new com.maidweapon.port.item.ProbeSpiritCrystalItem());
     public static final DeferredItem<com.maidweapon.port.item.ProbeSpiritCrystalItem> WHITE_FOX_CRYSTAL=ITEMS.register("white_fox_crystal",()->new com.maidweapon.port.item.ProbeSpiritCrystalItem(com.maidweapon.port.tlm.NativeIntrinsicSpirits.WHITE_TEST_ID));
+    public static void registerSpirits(){
+        if (!com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) return;
+        var probe=com.maidweapon.port.tlm.NativeIntrinsicSpirits.PROBE_ID;
+        var white=com.maidweapon.port.tlm.NativeIntrinsicSpirits.WHITE_TEST_ID;
+        com.maidweapon.port.tlm.NativeIntrinsicSpirits.register(new com.maidweapon.port.tlm.NativeIntrinsicSpirits.Definition(probe,"Contract Spirit",
+            (p,carrier)->p.getMainHandItem().is(SPIRIT_CRYSTAL.get())||p.getOffhandItem().is(SPIRIT_CRYSTAL.get()),maid->{}));
+        com.maidweapon.port.tlm.NativeIntrinsicSpirits.register(new com.maidweapon.port.tlm.NativeIntrinsicSpirits.Definition(white,"White Fox (DEV)",
+            (p,carrier)->p.getMainHandItem().is(WHITE_FOX_CRYSTAL.get())||p.getOffhandItem().is(WHITE_FOX_CRYSTAL.get()),maid->{}));
+    }
     private ProbeItems() {}
 }

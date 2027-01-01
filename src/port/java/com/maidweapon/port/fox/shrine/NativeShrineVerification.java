@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 public final class NativeShrineVerification {
     public static int run(ServerLevel level){
         try{
-            check(Boolean.getBoolean("contractblade.shrineVerify")&&NativeSlashBladeSupport.loaded(),"optional runtime required");
+            check((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))&&NativeSlashBladeSupport.loaded(),"optional runtime required");
             var template=level.getStructureManager().get(ResourceLocation.parse("maid_weapon:shinkitsu_shrine")).orElseThrow();
             check(template.getSize().equals(new net.minecraft.core.Vec3i(47,15,47)),"authored dimensions");
             var spawn=new ChunkPos(level.getSharedSpawnPos());
@@ -103,7 +103,7 @@ public final class NativeShrineVerification {
             // escrow fixtures must start with no such identities: victory-replace
             // asserts zero, later victory stages assert exactly one globally.
             // The normal shrine smoke still requires NATIVE_BLACK_FOX_BREAK_PHOTO_PASS.
-            if (System.getProperty("contractblade.escrowCrash") == null)
+            if (com.maidweapon.port.NativeBuildProfile.property("contractblade.escrowCrash") == null)
                 com.maidweapon.port.fox.challenge.NativeBlackRecoveryVerification.run(level,origin.offset(64,120,0));
             com.maidweapon.port.fox.challenge.NativeBlackEscrowVerification.prepare(
                 p,stranger,origin,(mods.flammpfeil.slashblade.entity.BladeStandEntity)stand);

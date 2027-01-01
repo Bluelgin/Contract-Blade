@@ -59,15 +59,15 @@ final class BlackFoxVictoryCapture {
             if (view != null) throw new IOException("Intrinsic ledger exists without its issuing journal");
             snapshot = NativeIntrinsicSpirits.snapshot(level, ref.owner(), ref.maid(), ref.binding(), DEFINITION, blade);
             journal.writeIntent(ref, operation, NativeTransferJournal.Kind.CAPTURE, snapshot);
-            NativeBlackEscrowCrashVerification.boundary(server, "victory-capture-intent");
+            if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "victory-capture-intent");
         }
         if (view == null) store.beginIntrinsic(ref, stand, ID, operation, snapshot);
         if (store.matchesIntrinsicCapture(ref, stand, ID, operation, snapshot, NativeContractStore.Phase.CAPTURING)) {
             store.completeCapture(ref, operation);
         }
         store.confirmIntrinsicStored(server, ref, stand, ID, snapshot);
-        NativeBlackEscrowCrashVerification.boundary(server, "victory-ledger-durable");
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "victory-ledger-durable");
         journal.confirmPreparedIntrinsic(ref, operation, snapshot);
-        NativeBlackEscrowCrashVerification.boundary(server, "victory-contract-durable");
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) NativeBlackEscrowCrashVerification.boundary(server, "victory-contract-durable");
     }
 }

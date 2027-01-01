@@ -17,7 +17,7 @@ public final class NativeGrowthBootstrap {
     public static void register(){
         // White Fox requires the server-owned original-home ledger. Black Fox requires a settled victory receipt; red remains denied.
         // Datapacks cannot turn growth definitions into authorization.
-        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")
+        ContractAbilityRegistry.register(WhiteFoxBlessingGrowth.ID,(p,s)->(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && selectedOrigin(p,s,"maid_weapon_port_probe:white_fox_test")
                 || com.maidweapon.port.fox.FoxSlashBladeAdmission.enabled()
                 && com.maidweapon.port.fox.shrine.NativeShrineOffering.originalHome(p,s)
                 && com.maidweapon.port.fox.challenge.NativeBlackFoxEscrow.get(p.getServer()).hasVictory(p.getUUID())),WhiteFoxBlessingGrowth.FEATURES,
@@ -27,7 +27,7 @@ public final class NativeGrowthBootstrap {
         AkatsukiDomainGrowth.register((p,s)->false);
         var id=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","verification_growth");
         var feature=ResourceLocation.fromNamespaceAndPath("maid_weapon_port_probe","verification");
-        ContractAbilityRegistry.register(id,(p,s)->selectedOrigin(p,s,"maid_weapon_port_probe:spirit"),java.util.Set.of(feature),
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) ContractAbilityRegistry.register(id,(p,s)->selectedOrigin(p,s,"maid_weapon_port_probe:spirit"),java.util.Set.of(feature),
             java.util.Map.of(),new ContractAbilityDefinition(id,java.util.List.of(
                 new ContractAbilityMilestone(2,java.util.Set.of(feature),java.util.Map.of()))));
     }

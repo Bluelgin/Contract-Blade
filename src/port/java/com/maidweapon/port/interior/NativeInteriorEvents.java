@@ -13,8 +13,8 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 public final class NativeInteriorEvents {
     public static void commands(RegisterCommandsEvent e){
-        if(Boolean.getBoolean("contractblade.nativeGameplayVerify"))e.getDispatcher().register(Commands.literal("contractportverifyinteriordeath")
-            .requires(source->source.hasPermission(4)).executes(ctx->NativeInteriorDeathVerification.run(ctx.getSource().getLevel())));
+        if(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.nativeGameplayVerify"))
+            NativeInteriorDeathVerification.register(e);
         var root=Commands.literal("contractinterior")
             .then(Commands.literal("choose").then(Commands.argument("theme",StringArgumentType.word())
                 .suggests((ctx,b)->{for(var t:ContractInteriorTerrainTheme.values())b.suggest(t.id());return b.buildFuture();})

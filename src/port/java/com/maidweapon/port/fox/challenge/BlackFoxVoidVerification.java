@@ -31,7 +31,7 @@ final class BlackFoxVoidVerification {
     private static final String NAME = "Void QA Original";
 
     static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("contractblade.voidRitualVerify")) return;
+        if (!(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.voidRitualVerify"))) return;
         event.getDispatcher().register(Commands.literal("contractportverifyvoid")
             .requires(source -> source.hasPermission(4) && source.getServer().isDedicatedServer()
                     && "CBVoidFixture".equals(source.getServer().getWorldData().getLevelName()))
@@ -54,7 +54,7 @@ final class BlackFoxVoidVerification {
     }
 
     private static boolean fixture(ServerPlayer player) {
-        return Boolean.getBoolean("contractblade.voidRitualVerify") && player.getServer().isDedicatedServer()
+        return (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.voidRitualVerify")) && player.getServer().isDedicatedServer()
                 && "CBVoidFixture".equals(player.getServer().getWorldData().getLevelName());
     }
 

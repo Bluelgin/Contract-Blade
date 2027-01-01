@@ -39,10 +39,10 @@ public final class NativeTlmRoundTripCommand {
     private static final UUID BINDING = UUID.fromString("33333333-3333-4333-8333-333333333333");
 
     public static void register(RegisterCommandsEvent event) {
-        if(Boolean.getBoolean("contractblade.nativeGameplayVerify")||Boolean.getBoolean("contractblade.shrineVerify"))
+        if((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.nativeGameplayVerify"))||(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify")))
             event.getDispatcher().register(Commands.literal("contractportverifycreative")
                 .requires(source->source.hasPermission(4)).executes(ctx->com.maidweapon.port.mastery.NativeCreativeMasteryVerification.run(ctx.getSource().getLevel())));
-        if (Boolean.getBoolean("contractblade.nativeGameplayVerify")) {
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.nativeGameplayVerify"))) {
             event.getDispatcher().register(Commands.literal("contractportverifysharedrestart")
                 .requires(source->source.hasPermission(4)).executes(ctx->com.maidweapon.port.interior.NativeSharedInteriorVerification.restart(ctx.getSource().getLevel())));
             event.getDispatcher().register(Commands.literal("contractportverifyshared")
@@ -55,7 +55,7 @@ public final class NativeTlmRoundTripCommand {
             event.getDispatcher().register(Commands.literal("contractportverifyrestart")
                 .requires(source->source.hasPermission(4)).executes(ctx->verifyRestart(ctx.getSource())));
         }
-        if (Boolean.getBoolean("contractblade.shrineVerify")) {
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))) {
             event.getDispatcher().register(Commands.literal("contractportverifyshrine")
                 .requires(source -> source.hasPermission(4))
                 .executes(ctx -> com.maidweapon.port.fox.shrine.NativeShrineVerification.run(ctx.getSource().getLevel())));

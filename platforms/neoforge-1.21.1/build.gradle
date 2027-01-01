@@ -5,8 +5,11 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.95'
 }
 group = mod_group_id
-version = mod_version
-base { archivesName = 'contract-blade-1.21.1-DEV-INCOMPLETE' }
+def playerPreview = providers.gradleProperty('nativePlayerPreview').map { it.toBoolean() }.orElse(false).get()
+version = playerPreview ? '1.2.2-beta.1' : mod_version
+base { archivesName = playerPreview ? 'contract-blade-neoforge-1.21.1' : 'contract-blade-1.21.1-DEV-INCOMPLETE' }
+if (playerPreview) layout.buildDirectory.set(file('build/player-preview'))
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
@@ -75,6 +78,26 @@ def nativeReuseSources = tasks.register('generateNativePortSources', Sync) {
     }
 }
 sourceSets.main.java.srcDir(nativeReuseSources)
+// Built into bytecode: no JVM flag can awaken development-only fixtures in the preview.
+def nativeProfileSources = layout.buildDirectory.dir('generated/nativeBuildProfile')
+def nativeProfile = tasks.register('generateNativeBuildProfile') {
+    inputs.property('development', !playerPreview)
+    outputs.dir(nativeProfileSources)
+    doLast {
+        def output = new File(nativeProfileSources.get().asFile, 'com/maidweapon/port/NativeBuildProfile.java')
+        output.parentFile.mkdirs()
+        output.text = '''package com.maidweapon.port;
+public final class NativeBuildProfile {
+    public static final boolean DEVELOPMENT = ''' + (!playerPreview).toString() + ''';
+    public static boolean flag(String name) { return DEVELOPMENT && Boolean.getBoolean(name); }
+    public static String property(String name) { return DEVELOPMENT ? System.getProperty(name) : null; }
+    private NativeBuildProfile() {}
+}
+'''
+    }
+}
+sourceSets.main.java.srcDir(nativeProfile)
+
 
 repositories {
     mavenCentral()
@@ -126,9 +149,18 @@ dependencies {
 }
 tasks.withType(Test).configureEach { useJUnitPlatform() }
 tasks.named('jar', Jar).configure {
+    if (playerPreview) {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+        exclude '**/*Verification.class', '**/*Verification$*.class'
+        ['NativeTlmRoundTripCommand','ProbeItems','TlmApiProbe','ProbeContractCarrierItem','ProbeSpiritCrystalItem','NativeAbilityService'].each { fixture ->
+            exclude "**/${fixture}.class", "**/${fixture}\$*.class"
+        }
+        exclude 'assets/maid_weapon_port_probe/**', 'data/maid_weapon_port_probe/**'
+    }
     from(repoFile('LICENSE')) { rename { 'LICENSE_maid_weapon' } }
     manifest {
-        attributes('Implementation-Title': 'Contract Blade native development, incomplete migration')
+        attributes('Implementation-Title': playerPreview ? 'Contract Blade native player preview (new worlds only)' : 'Contract Blade native development, incomplete migration', 'Implementation-Version': project.version, 'Contract-Blade-Build-Profile': playerPreview ? 'player-preview' : 'development')
     }
 }
 
@@ -169,6 +201,14 @@ tasks.register('generateNativeResources') {
 tasks.named('processResources', ProcessResources).configure {
     dependsOn('generateNativeResources')
     from(nativeGeneratedResources)
+    if (playerPreview) {
+        filesMatching('META-INF/neoforge.mods.toml') {
+            filter { line -> line.replace('version = "0.0.0-port-dev"', 'version = "' + project.version + '"')
+                    .replace('Contract Blade 1.21.1 Native Development (NOT FOR PLAY)', 'Contract Blade (1.21.1 Beta)')
+                    .replace('Incomplete native gameplay port with isolated development fixtures. NOT a complete gameplay port. NEVER install in an existing Contract Blade world.', 'Early native NeoForge beta for new worlds only. Experimentally ported features and optional ordinary SlashBlade contracts. Exclusive White/Black Fox SlashBlade routes and unverified cross-loader world migration are not supported.') }
+        }
+    }
+
     from(repoFile('src/main/resources/data/minecraft/tags/blocks')) {
         include 'mineable/pickaxe.json', 'needs_iron_tool.json'
         into 'data/minecraft/tags/block'

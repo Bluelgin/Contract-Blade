@@ -25,8 +25,8 @@ public final class NativeBaubleCapabilities {
         for(int i=0;i<slots.getSlots();i++){
             var s=slots.getStackInSlot(i);
             if(com.maidweapon.port.projection.NativeProjection.isCopy(s))continue;
-            if((s.is(ProbeItems.OATH_RING.get())||s.is(com.maidweapon.port.content.NativeContent.OATH_RING.get())))return Ultimate.OATH;
-            if((s.is(ProbeItems.ENDLESS_CONTRACT.get())||s.is(com.maidweapon.port.content.NativeContent.ENDLESS.get())))return Ultimate.ENDLESS;
+            if((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT&&s.is(ProbeItems.OATH_RING.get())||s.is(com.maidweapon.port.content.NativeContent.OATH_RING.get())))return Ultimate.OATH;
+            if((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT&&s.is(ProbeItems.ENDLESS_CONTRACT.get())||s.is(com.maidweapon.port.content.NativeContent.ENDLESS.get())))return Ultimate.ENDLESS;
         }
         return Ultimate.NONE;
     }

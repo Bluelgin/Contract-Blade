@@ -23,7 +23,7 @@ public final class NativeAbilityService {
         });
     }
     public static AbilityEngine.Result executeProbe(MinecraftServer server,UUID owner,ItemStack carrier) {
-        if(!server.isSameThread() || owner==null || carrier==null) return AbilityEngine.Result.UNAUTHORIZED;
+        if(!com.maidweapon.port.NativeBuildProfile.DEVELOPMENT || !server.isSameThread() || owner==null || carrier==null) return AbilityEngine.Result.UNAUTHORIZED;
         var ref=NativeChannelService.selected(server,owner,carrier);
         if(ref==null || !owner.equals(ref.owner())) return AbilityEngine.Result.UNAUTHORIZED;
         var e=engine(server);

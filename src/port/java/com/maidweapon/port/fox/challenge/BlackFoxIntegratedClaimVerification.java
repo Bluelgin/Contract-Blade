@@ -42,12 +42,12 @@ final class BlackFoxIntegratedClaimVerification {
 
     static boolean fixture(ServerPlayer owner) {
         var server = owner.getServer();
-        return Boolean.getBoolean(FLAG) && server != null && server.isSameThread() && !server.isDedicatedServer()
+        return (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag(FLAG)) && server != null && server.isSameThread() && !server.isDedicatedServer()
                 && server.isSingleplayerOwner(owner.getGameProfile()) && WORLD.equals(server.getWorldData().getLevelName());
     }
 
     static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean(FLAG)) return;
+        if (!(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag(FLAG))) return;
         event.getDispatcher().register(Commands.literal("contractportverifyhostclaim")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("prepare").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"prepare")))

@@ -31,7 +31,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /** Real connected owner; native sleep/transport/return/claim. Fight damage is accelerated, not a manual playthrough. */
 final class BlackFoxRitualHostVerification {
     static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("contractblade.hostClaimVerify")) return;
+        if (!(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostClaimVerify"))) return;
         event.getDispatcher().register(Commands.literal("contractportverifyhostritual")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("setup").executes(ctx -> run(ctx.getSource().getPlayerOrException(),"setup")))
@@ -142,7 +142,7 @@ final class BlackFoxRitualHostVerification {
         NativeResonanceService.recoverStored(owner.getServer(),owner.getUUID(),blade,NativeRules.resonance().maximum());
         saved.putInt("claimed_slot",slot);
         NativeBlackEscrowCrashVerification.saveFixture(path,saved);
-        if (Boolean.getBoolean("contractblade.hostRitualInputVerify")) {
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostRitualInputVerify"))) {
             LogUtils.getLogger().info("NATIVE_BLACK_HOST_RITUAL_INPUT_READY slot={}",slot);
             return;
         }
@@ -154,7 +154,7 @@ final class BlackFoxRitualHostVerification {
 
     private static void verifyInput(ServerPlayer owner,Path path) throws Exception {
         var saved = info(owner,path);
-        require(Boolean.getBoolean("contractblade.hostRitualInputVerify"),"explicit native-input fixture");
+        require((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostRitualInputVerify")),"explicit native-input fixture");
         require(NativeBlackFoxSwordArt.active(owner)
                 && BladeStateAccess.of(owner.getInventory().getItem(saved.getInt("claimed_slot"))).orElseThrow().getProudSoulCount()==80,
                 "real client release produced a formation and paid the expected souls");
@@ -182,7 +182,7 @@ final class BlackFoxRitualHostVerification {
     }
 
     private static void viewSwordCore(ServerPlayer owner) {
-        if (Boolean.getBoolean("contractblade.hostSwordCoreCapture"))
+        if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostSwordCoreCapture")))
             owner.connection.teleport(owner.getX(),owner.getY(),owner.getZ(),0,-48);
     }
 

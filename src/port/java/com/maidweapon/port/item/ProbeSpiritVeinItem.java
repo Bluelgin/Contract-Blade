@@ -23,6 +23,7 @@ public final class ProbeSpiritVeinItem extends Item {
     public int stage(){return stage;}
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
         ItemStack stack=player.getItemInHand(hand);
+        if (!com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this).getNamespace().equals("maid_weapon_port_probe")) return InteractionResultHolder.fail(stack);
         if(level.isClientSide)return InteractionResultHolder.success(stack);
         if(!(player instanceof ServerPlayer serverPlayer)||serverPlayer.getServer()==null||stack.isEmpty())
             return InteractionResultHolder.fail(stack);

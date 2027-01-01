@@ -224,11 +224,11 @@ final class BlackFoxChallengeLifecycle {
     }
 
     private static void commands(RegisterCommandsEvent event) {
-        BlackFoxHostCheckpointVerification.register(event);
-        BlackFoxIntegratedClaimVerification.register(event);
-        BlackFoxVisualVerification.register(event);
-        BlackFoxRitualHostVerification.register(event);
-        BlackFoxVoidVerification.register(event);
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxHostCheckpointVerification.register(event);
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxIntegratedClaimVerification.register(event);
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxVisualVerification.register(event);
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxRitualHostVerification.register(event);
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) BlackFoxVoidVerification.register(event);
         event.getDispatcher().register(Commands.literal("foxchallenge")
                 .then(Commands.literal("leave").executes(context ->
                         leave(context.getSource().getPlayerOrException()) ? 1 : 0)));

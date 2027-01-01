@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** One local positional cue at a time. Timing remains owned by the existing ritual, not the sound device. */
 final class BlackFoxRiftAudio {
-    private static final boolean VERIFY = Boolean.getBoolean("contractblade.voidRitualVerify");
+    private static final boolean VERIFY = (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.voidRitualVerify"));
 
     private BlackFoxRiftBeat.Cue observed;
     private SimpleSoundInstance playing;

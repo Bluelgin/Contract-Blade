@@ -30,7 +30,7 @@ final class BlackFoxShadowFight {
     BlackFoxShadowFight(BlackFoxBossEntity fox,LongSupplier clock) {
         this.fox=fox;
         this.clock=clock;
-        diagnostics=Boolean.getBoolean("contractblade.voidRitualVerify")
+        diagnostics=(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.voidRitualVerify"))
                 && fox.getServer()!=null && fox.getServer().isDedicatedServer()
                 && "CBVoidFixture".equals(fox.getServer().getWorldData().getLevelName());
     }

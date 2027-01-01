@@ -45,7 +45,7 @@ public final class TlmHomeBehaviorController {
             restore(maid);
             return false;
         } catch (ReflectiveOperationException | RuntimeException unsupported) {
-            if (Boolean.getBoolean("contractblade.home.validation")) unsupported.printStackTrace();
+            if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.home.validation"))) unsupported.printStackTrace();
             restore(maid);
             return false;
         }
@@ -187,7 +187,7 @@ public final class TlmHomeBehaviorController {
             maid.getPersistentData().remove(NATIVE_LIVING);
             return true;
         } catch (ReflectiveOperationException | RuntimeException unsupported) {
-            if (Boolean.getBoolean("contractblade.home.validation")) unsupported.printStackTrace();
+            if ((com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.home.validation"))) unsupported.printStackTrace();
             return false;
         }
     }

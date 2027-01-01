@@ -8,10 +8,10 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /** A short real-client preview of the original OBJ renderers in a disposable integrated world. */
 final class BlackFoxVisualVerification {
     static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("contractblade.shrineVerify")
-                || !Boolean.getBoolean("contractblade.hostClaimVerify")) return;
+        if (!(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shrineVerify"))
+                || !(com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.hostClaimVerify"))) return;
         event.getDispatcher().register(Commands.literal("contractportshadowvisual")
-                .requires(source -> source.hasPermission(2) && Boolean.getBoolean("contractblade.shadowVisualVerify"))
+                .requires(source -> source.hasPermission(2) && (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT && com.maidweapon.port.NativeBuildProfile.flag("contractblade.shadowVisualVerify")))
                 .executes(context -> {
                     var host=context.getSource().getPlayerOrException();
                     if(!BlackFoxIntegratedClaimVerification.fixture(host)) return 0;

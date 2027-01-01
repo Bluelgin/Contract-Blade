@@ -38,11 +38,7 @@ public final class NativeIntrinsicSpirits {
         if(DEFINITIONS.putIfAbsent(definition.id(),definition)!=null)throw new IllegalStateException("Duplicate spirit id");
     }
     public static void registerProbe(){
-        register(new Definition(PROBE_ID,"Contract Spirit",
-            (p,carrier)->p.getMainHandItem().is(ProbeItems.SPIRIT_CRYSTAL.get())||p.getOffhandItem().is(ProbeItems.SPIRIT_CRYSTAL.get()),
-            maid->{}));
-        register(new Definition(WHITE_TEST_ID,"White Fox (DEV)",
-            (p,carrier)->p.getMainHandItem().is(ProbeItems.WHITE_FOX_CRYSTAL.get())||p.getOffhandItem().is(ProbeItems.WHITE_FOX_CRYSTAL.get()),maid->{}));
+        if (com.maidweapon.port.NativeBuildProfile.DEVELOPMENT) ProbeItems.registerSpirits();
     }
     /** Only the real reserved native shrine stand may mint a production White Fox.
      * The deterministic stand UUID is the one-shot grant; a copied blade cannot grant again.
